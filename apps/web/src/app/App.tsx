@@ -1,4 +1,5 @@
-import { Route, Switch } from "wouter";
+import { useEffect, useRef } from "react";
+import { Route, Switch, useLocation } from "wouter";
 import { useAuth } from "./auth.tsx";
 import { TodayScreen } from "../screens/Today.tsx";
 import { WeekScreen } from "../screens/Week.tsx";
@@ -17,6 +18,25 @@ import { OnboardingScreen } from "../screens/Onboarding.tsx";
 import { ChangePasswordScreen, SignInScreen } from "../screens/SignIn.tsx";
 import { TaskPanel } from "../screens/TaskDetail.tsx";
 import { CommandBar } from "../components/CommandBar.tsx";
+import { ReminderHost } from "../components/ReminderHost.tsx";
+import { useNeedsOnboarding } from "../data/onboarding.ts";
+import { ambientPrefs } from "../data/ambient.ts";
+
+/** One-time redirects after sign-in: onboarding for a new account, ambient for a display-only device. */
+function StartupRedirects() {
+  const [loc, navigate] = useLocation();
+  const needsOnboarding = useNeedsOnboarding();
+  const launched = useRef(false);
+  useEffect(() => {
+    if (needsOnboarding && loc !== "/onboarding") navigate("/onboarding");
+  }, [needsOnboarding, loc, navigate]);
+  useEffect(() => {
+    if (launched.current) return;
+    launched.current = true;
+    if (ambientPrefs().startOnLaunch && loc === "/") navigate("/ambient");
+  }, [loc, navigate]);
+  return null;
+}
 
 export function App() {
   const { status } = useAuth();
@@ -45,6 +65,8 @@ export function App() {
       </Switch>
       <TaskPanel />
       <CommandBar />
+      <ReminderHost />
+      <StartupRedirects />
     </>
   );
 }

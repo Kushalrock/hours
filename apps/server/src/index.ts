@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { createApp } from "./app.ts";
 import { migrate } from "./migrate.ts";
+import { startJobs } from "./jobs.ts";
 
 const applied = await migrate();
 if (applied.length) console.log(`Migrations applied: ${applied.join(", ")}`);
@@ -15,3 +16,4 @@ const app = createApp({
 const port = Number(process.env.PORT ?? 8787);
 Bun.serve({ port, fetch: app.fetch });
 console.log(`Hours server on http://localhost:${port}`);
+startJobs();

@@ -41,7 +41,7 @@ export interface SlotOptions {
   limit?: number;
 }
 
-export const DEFAULT_WINDOW = { start: 8 * 60, end: 21 * 60 };
+export const DEFAULT_PLAN_WINDOW = { start: 8 * 60, end: 21 * 60 };
 
 function roundUp(min: number, step: number): number {
   return Math.ceil(min / step) * step;
@@ -56,7 +56,7 @@ export function dayWindow(date: DateStr, opts: SlotOptions = {}): { start: numbe
     if (!wh.days.includes(dow)) return null;
     return { start: minutesOf(wh.start), end: minutesOf(wh.end) };
   }
-  return opts.window ?? DEFAULT_WINDOW;
+  return opts.window ?? DEFAULT_PLAN_WINDOW;
 }
 
 /**

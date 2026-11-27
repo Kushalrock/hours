@@ -1,0 +1,104 @@
+import { describe, expect, test } from "bun:test";
+import { newTask, type Task } from "@hours/shared";
+import {
+  decideTimeChange, eventBody, eventRecordId, eventSnapshot, eventToRecord, localParts, planTaskPush, taskSnapshot,
+  taskTimeFromSnapshot, unscheduledFields, type TaskEventLink,
+} from "./google-map.ts";
+
+const settings = { completed_event: "mark_done" as const, default_duration: 30 };
+const task = (p: Partial<Task> = {}): Task => ({ ...newTask({ title: "Write", date: "2026-11-27", start_time: "16:00", duration: 60 }), updated_at: "", ...p }) as Task;
+
+describe("events in", () => {
+  test("timed event in the account zone", () => {
+    const r = eventToRecord(
+      { id: "e1", summary: "Standup", start: { dateTime: "2026-11-27T09:30:00Z" }, end: { dateTime: "2026-11-27T10:00:00Z" } },
+      "cal1", "Asia/Kolkata",
+    );
+    expect(r).toMatchObject({ date: "2026-11-27", start_time: "15:00", end_time: "15:30", all_day: false, owned_by_hours: false, title: "Standup" });
+  });
+
+  test("all-day and cancelled", () => {
+    expect(eventToRecord({ id: "e", start: { date: "2026-11-28" }, end: { date: "2026-11-29" } }, "c", "UTC")).toMatchObject({ all_day: true, start_time: null, date: "2026-11-28" });
+    expect(eventToRecord({ id: "e", status: "cancelled" }, "c", "UTC")).toBeNull();
+  });
+
+  test("overnight event ends at end of first day; hours-owned flag", () => {
+    const r = eventToRecord({
+      id: "e", start: { dateTime: "2026-11-27T22:00:00Z" }, end: { dateTime: "2026-11-28T01:00:00Z" },
+      extendedProperties: { private: { hours_task_id: "t1" } },
+    }, "c", "UTC");
+    expect(r).toMatchObject({ end_time: "23:59", owned_by_hours: true });
+  });
+
+  test("record ids are stable and short", () => {
+    const id = eventRecordId("cal", "x".repeat(500));
+    expect(id).toBe(eventRecordId("cal", "x".repeat(500)));
+    expect(id.length).toBeLessThanOrEqual(64);
+  });
+
+  test("localParts handles zones", () => {
+    expect(localParts(new Date("2026-11-27T23:30:00Z"), "America/New_York")).toEqual({ date: "2026-11-27", time: "18:30" });
+  });
+});
+
+describe("tasks out", () => {
+  test("snapshot and body", () => {
+    const s = taskSnapshot(task(), settings)!;
+    expect(s).toEqual({ summary: "Write", description: "", start: "2026-11-27T16:00", end: "2026-11-27T17:00" });
+    const b = eventBody(s, "t1", "Europe/London");
+    expect(b.start).toEqual({ dateTime: "2026-11-27T16:00:00", timeZone: "Europe/London" });
+    expect(b.extendedProperties.private.hours_task_id).toBe("t1");
+  });
+
+  test("snapshot crosses midnight and uses default duration", () => {
+    expect(taskSnapshot(task({ start_time: "23:45", duration: null }), settings)!.end).toBe("2026-11-28T00:15");
+  });
+
+  test("completed: Done prefix or delete", () => {
+    const t = task({ completed_at: "2026-11-27T17:00:00Z" });
+    expect(taskSnapshot(t, settings)!.summary).toBe("Done: Write");
+    const link: TaskEventLink = { calendar_id: "c1", google_event_id: "g1", snapshot: taskSnapshot(task(), settings)! };
+    expect(planTaskPush(t, true, "c1", link, settings)).toMatchObject({ kind: "update" });
+    expect(planTaskPush(t, true, "c1", link, { ...settings, completed_event: "delete" })).toEqual({ kind: "delete", calendar: "c1", eventId: "g1" });
+    expect(planTaskPush(t, true, "c1", undefined, { ...settings, completed_event: "delete" })).toEqual({ kind: "none" });
+  });
+
+  test("create, none, move, sync off removes", () => {
+    const t = task();
+    expect(planTaskPush(t, true, "c1", undefined, settings).kind).toBe("create");
+    expect(planTaskPush(t, false, null, undefined, settings).kind).toBe("none");
+    const link: TaskEventLink = { calendar_id: "c1", google_event_id: "g1", snapshot: taskSnapshot(t, settings)! };
+    expect(planTaskPush(t, true, "c1", link, settings).kind).toBe("none");
+    expect(planTaskPush(t, true, "c2", link, settings)).toMatchObject({ kind: "move", from: "c1", to: "c2" });
+    expect(planTaskPush(t, false, null, link, settings).kind).toBe("delete");
+    expect(planTaskPush({ ...t, deleted: true }, true, "c1", link, settings).kind).toBe("delete");
+    expect(planTaskPush({ ...t, start_time: null }, true, "c1", link, settings).kind).toBe("delete");
+  });
+});
+
+describe("two-way decisions", () => {
+  const last = { summary: "Write", description: "", start: "2026-11-27T16:00", end: "2026-11-27T17:00" };
+  const moved = { ...last, start: "2026-11-27T18:00", end: "2026-11-27T19:30" };
+
+  test("moved in Google only: Google wins", () => {
+    expect(decideTimeChange({ last, google: moved, googleUpdatedMs: 1, task: last, taskChangedMs: 2 })).toBe("google");
+  });
+  test("nothing moved in Google", () => {
+    expect(decideTimeChange({ last, google: { ...last, summary: "Renamed" }, googleUpdatedMs: 9, task: last, taskChangedMs: 1 })).toBe("none");
+  });
+  test("both moved: later change wins", () => {
+    const hours = { ...last, start: "2026-11-27T10:00", end: "2026-11-27T11:00" };
+    expect(decideTimeChange({ last, google: moved, googleUpdatedMs: 200, task: hours, taskChangedMs: 100 })).toBe("google");
+    expect(decideTimeChange({ last, google: moved, googleUpdatedMs: 100, task: hours, taskChangedMs: 200 })).toBe("hours");
+  });
+  test("task fields from a moved event", () => {
+    expect(taskTimeFromSnapshot(moved)).toEqual({ date: "2026-11-27", start_time: "18:00", duration: 90 });
+  });
+  test("deleted in Google: back to Today anytime", () => {
+    expect(unscheduledFields("2026-11-28")).toEqual({ date: "2026-11-28", start_time: null, google_event_id: null });
+  });
+  test("event snapshot", () => {
+    expect(eventSnapshot({ id: "e", summary: "A", start: { dateTime: "2026-11-27T16:00:00+00:00" }, end: { dateTime: "2026-11-27T17:00:00+00:00" } }, "UTC"))
+      .toEqual({ summary: "A", description: "", start: "2026-11-27T16:00", end: "2026-11-27T17:00" });
+  });
+});

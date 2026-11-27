@@ -1,9 +1,9 @@
 // First-run setup tracking. Completion is stored per user id in localStorage["hours.onboarded"]
 // (a map of user id to the time setup was finished or skipped), so it is per device and per person.
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "../app/auth.tsx";
-import { store, useAll } from "./store.ts";
+import { useAll } from "./store.ts";
 
 const KEY = "hours.onboarded";
 const listeners = new Set<() => void>();
@@ -60,18 +60,21 @@ export function useNeedsOnboarding(): boolean {
   const { session, status, firstSyncDone } = useAuth();
   const done = useSyncExternalStore(subscribe, () => snapshot);
   const tasks = useAll("task");
-  if (status !== "ready" || !session || !firstSyncDone) return false;
+  const habits = useAll("habit");
   let map: Record<string, string> = {};
   try {
     map = JSON.parse(done) as Record<string, string>;
   } catch {
     /* corrupt value: treat as not onboarded */
   }
-  if (map[session.userId]) return false;
-  if (tasks.length > 0 || store.all("habit").length > 0) {
-    // Existing account: never interrupt it with first-run setup.
-    queueMicrotask(() => markOnboarded(session.userId));
-    return false;
-  }
-  return true;
+  const ready = status === "ready" && !!session && firstSyncDone;
+  const marked = !!session && !!map[session.userId];
+  const existing = tasks.length > 0 || habits.length > 0;
+
+  // Existing account on a new device: never interrupt it with first-run setup.
+  useEffect(() => {
+    if (ready && !marked && existing && session) markOnboarded(session.userId);
+  }, [ready, marked, existing, session]);
+
+  return ready && !marked && !existing;
 }

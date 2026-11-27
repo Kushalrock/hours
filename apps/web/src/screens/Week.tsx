@@ -1,7 +1,7 @@
 // Week: a seven-column planner spread with the "this week, no day yet" tray.
 // Desktop moves tasks by drag and drop; every task can also be moved from a small menu (phone, keyboard).
 
-import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import {
   addDays, dayMet, dayName, formatTime, fromDateStr, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
@@ -496,7 +496,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Legend() {
-  const shape = (s: React.CSSProperties) => <span style={{ width: 8, height: 8, display: "inline-block", ...s }} />;
+  const shape = (s: CSSProperties) => <span style={{ width: 8, height: 8, display: "inline-block", ...s }} />;
   return (
     <p className="quiet" style={{ margin: 0, fontSize: 13, display: "flex", gap: "1.25rem", flexWrap: "wrap" }}>
       <span style={{ display: "flex", alignItems: "center", gap: 6 }}>{shape({ borderRadius: "50%", border: "1.5px solid var(--quiet)" })}task</span>

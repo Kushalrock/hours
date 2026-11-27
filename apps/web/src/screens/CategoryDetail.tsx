@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
-import { mondayOf, toDateStr, type Calendar, type Category, type CalendarEvent, type SyncMode, type TriState } from "@hours/shared";
+import { addDays, mondayOf, toDateStr, type Calendar, type Category, type CalendarEvent, type SyncMode, type TriState } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
 import { AddBar } from "../components/AddBar.tsx";
 import { BackLink, SectionLabel, SettingRow, Switch, TaskLine, TriToggle, focusAddBar } from "../components/OrgParts.tsx";
@@ -14,7 +14,7 @@ import { settings } from "../data/actions.ts";
 import { eventCategory } from "../data/day.ts";
 import {
   CATEGORY_PALETTE, WEEKDAY_SHORT, archiveCategory, calendarLabel, cap, categoryCalendar, categoryCalendars, categoryEntries,
-  categorySyncs, compareWhen, entryProject, eventProject, eventWhen, hoursLabel, lastWeeks, linkMeeting, plural, projectSummary,
+  categorySyncs, compareWhen, entryMinutes, entryProject, isPlanned, eventProject, eventWhen, hoursLabel, lastWeeks, linkMeeting, plural, projectSummary,
   projectsIn, setCalendarCategory, spell, updateCategory, upcomingEvents, weekTotals, workingHoursLabel,
 } from "../data/projects.ts";
 import { store, useAll, useRecord } from "../data/store.ts";
@@ -46,16 +46,16 @@ export function CategoryDetailScreen() {
   }
 
   const c = colour(category.colour);
-  const projects = projectsIn(category.archived ? "__none__" : category.id).length
-    ? projectsIn(category.id)
-    : store.all("project").filter((p) => p.category === category.id && !p.archived).sort((a, b) => a.order - b.order);
+  // Read projects directly so an archived category still lists its own projects here.
+  const projects = store.all("project").filter((p) => p.category === category.id && !p.archived).sort((a, b) => a.order - b.order);
   const summaries = projects.map((p) => projectSummary(p, day, now));
   const loose = tasks.filter((t) => t.category === category.id && !t.project && !t.completed_at).sort(compareWhen);
   const meetings = upcomingEvents(day, 14).filter((e) => eventCategory(e) === category.id);
   const monday = mondayOf(day);
+  const weekEnd = addDays(monday, 7);
   const meetingsThisWeek = store
     .all("event")
-    .filter((e) => e.date >= monday && e.date < toDateStr(new Date(new Date(monday + "T00:00").getTime() + 7 * 864e5)) && !e.all_day && eventCategory(e) === category.id).length;
+    .filter((e) => e.date >= monday && e.date < weekEnd && !e.all_day && eventCategory(e) === category.id).length;
 
   // Time this week, split by project.
   const entries = categoryEntries(category.id);
@@ -64,13 +64,11 @@ export function CategoryDetailScreen() {
   const taskMap = store.map("task");
   const byProject = new Map<string | null, number>();
   for (const e of entries) {
-    if (e.source === "planned" || e.skipped) continue;
+    if (isPlanned(e)) continue;
     const d = toDateStr(new Date(e.start));
-    if (d < monday || weeks[weeks.length - 1]!.monday !== monday) continue;
-    if (d >= toDateStr(new Date(new Date(monday + "T00:00").getTime() + 7 * 864e5))) continue;
+    if (d < monday || d >= weekEnd) continue;
     const pid = entryProject(e, taskMap);
-    const mins = Math.max(0, Math.round(((e.end ? new Date(e.end).getTime() : now.getTime()) - new Date(e.start).getTime()) / 60000));
-    byProject.set(pid, (byProject.get(pid) ?? 0) + mins);
+    byProject.set(pid, (byProject.get(pid) ?? 0) + entryMinutes(e, now));
   }
   const split = [...byProject.entries()]
     .filter(([, m]) => m > 0)

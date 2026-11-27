@@ -9,6 +9,7 @@ import {
 import { sql } from "./db.ts";
 import { SyncError, pull, push, validateChanges } from "./sync.ts";
 import { exportRoutes } from "./export.ts";
+import { googlePublicRoutes, googleRoutes } from "./google.ts";
 import { assistantRoutes } from "./assistant.ts";
 
 export type Env = { Variables: { user: User; session: SessionRow } };
@@ -51,7 +52,7 @@ export function createApp(opts: { webDist?: string; corsOrigins?: string[] } = {
         return allowed.includes(origin) ? origin : null;
       },
       allowHeaders: ["authorization", "content-type"],
-      allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
 
@@ -152,6 +153,8 @@ export function createApp(opts: { webDist?: string; corsOrigins?: string[] } = {
   });
 
   authed.route("/", exportRoutes());
+  authed.route("/", googleRoutes());
+  api.route("/", googlePublicRoutes());
   authed.route("/", assistantRoutes());
 
   api.route("/", authed);

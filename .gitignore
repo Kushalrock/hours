@@ -7,3 +7,8 @@ dist/
 apps/desktop/src-tauri/target/
 apps/android/android/app/build/
 .DS_Store
+apps/desktop/src-tauri/gen/schemas/
+apps/android/android/local.properties
+apps/android/android/.gradle/
+apps/android/android/build/
+apps/android/android/app/src/main/assets/public/

@@ -63,3 +63,19 @@ describe("tasks", () => {
     expect(list.map((x) => x.title)).toEqual(["at9", "at4", "by6", "any-high", "any-low"]);
   });
 });
+
+import { daySentence, setProperNouns } from "./sentence.ts";
+describe("daySentence", () => {
+  test("keeps project names capitalised mid-sentence", () => {
+    setProperNouns(["Exo app"]);
+    const items = [
+      { id: "a", title: "Design sync", start: 930, category: null, done: false, kind: "task" as const },
+      { id: "b", title: "Exo onboarding flow", start: 1000, category: null, done: false, kind: "task" as const },
+      { id: "c", title: "Gym", start: 1080, category: null, done: false, kind: "task" as const },
+    ];
+    const text = daySentence(items, 900).map((s) => s.text).join("");
+    expect(text).toContain("Exo onboarding flow");
+    expect(text).toContain("before gym");
+    setProperNouns([]);
+  });
+});

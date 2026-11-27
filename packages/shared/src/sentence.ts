@@ -32,9 +32,19 @@ export function dayItems(tasks: Task[], events: CalendarEvent[], day: DateStr, c
   return items;
 }
 
+/** First words that are names (projects, categories, people) and must keep their capital. */
+let properNouns = new Set<string>();
+
+/** Tell the sentence builder which first words are names, e.g. project and category names. */
+export function setProperNouns(names: Iterable<string>) {
+  properNouns = new Set([...names].map((n) => n.trim().split(/\s+/)[0]!.toLowerCase()).filter(Boolean));
+}
+
 function lc(s: string): string {
-  // Lowercase the first letter unless it looks like a proper noun/acronym (two capitals).
+  // Keep acronyms (two capitals) and known names; otherwise lowercase mid-sentence.
   if (/^[A-Z]{2}/.test(s)) return s;
+  const first = s.split(/\s+/)[0]!.toLowerCase();
+  if (properNouns.has(first)) return s;
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 

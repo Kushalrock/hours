@@ -19,7 +19,9 @@ const NAV = [
 export function AppShell({ children, filter = false, footer }: { children: ReactNode; filter?: boolean; footer?: ReactNode }) {
   const [loc] = useLocation();
   const phone = useIsPhone();
-  const nav = phone ? NAV.filter((n) => ["/", "/week", "/projects", "/habits", "/inbox"].includes(n.href)) : NAV;
+  // Phones show every section; the nav scrolls sideways when it doesn't fit.
+  const nav = NAV;
+  void phone;
   return (
     <div className="page">
       <header className="topbar">

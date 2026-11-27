@@ -178,7 +178,7 @@ export function plannedBlocks(input: DayTimeInput, clipToNow = false): TimeBlock
   const out: TimeBlock[] = input.plans.map(fromPlan);
   for (const { e, span } of entriesOn(input)) {
     if (e.source !== "planned" || refs.has(e.id)) continue;
-    out.push({ ...fromEntry(e, span, e.task, undefined), skipped: false, reviewed: true });
+    out.push({ ...fromEntry(e, span, refOf(e, input.date), undefined), skipped: false, reviewed: true });
   }
   const list = clipToNow ? out.map((b) => clip(b, input.until)).filter((b): b is TimeBlock => !!b) : out;
   return list.sort((a, b) => a.start - b.start);
@@ -214,7 +214,7 @@ export function actualBlocks(input: DayTimeInput): TimeBlock[] {
   }
   for (const x of own) {
     if (x.e.source === "planned" && used.has(x.e.id)) continue;
-    out.push(fromEntry(x.e, x.span, x.e.source === "planned" ? x.e.task : null));
+    out.push(fromEntry(x.e, x.span, x.e.source === "planned" ? refOf(x.e, input.date) : null));
   }
   return out.sort((a, b) => a.start - b.start);
 }
@@ -565,4 +565,10 @@ export function reviewSummary(input: SummaryInput): SentenceSegment[] {
   const last = seg[seg.length - 1]!;
   last.text = last.text.replace(/\s+$/, "");
   return seg;
+}
+
+/** Task or event id a stored planned correction belongs to, read back from its predictable id. */
+function refOf(e: TimeEntry, date: DateStr): string | null {
+  const prefix = `plan-${date}-`;
+  return e.id.startsWith(prefix) ? e.id.slice(prefix.length) : e.task;
 }

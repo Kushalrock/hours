@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   addDays, dayName, daySentence, formatDuration, formatLongDate, formatLongDateStudy, formatTime,
-  fromDateStr, minutesOf, nowMinutes, progressLine, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr,
+  fromDateStr, minutesOf, nowMinutes, progressLine, setProperNouns, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr,
   type DayItem,
 } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
@@ -34,10 +34,12 @@ export function TodayScreen() {
   const logs = useAll("habit_log");
   const [showDone, setShowDone] = useState(false);
 
-  // Carry-over at the start of a new day.
-  useEffect(() => runCarryOver(day), [day]);
+  // Carry-over at the start of a new day, and again whenever tasks change (e.g. after the first pull
+  // on a fresh device). Idempotent: carried tasks already have today's date.
+  useEffect(() => runCarryOver(day), [day, allTasks]);
 
   const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done, kind: i.kind }));
+  setProperNouns([...store.all("project").map((p) => p.name), ...store.all("category").map((c) => c.name)]);
   const sentence = daySentence(sentenceItems, nowMin, study);
   const progress = progressLine(sentenceItems, nowMin, study);
 
@@ -50,6 +52,12 @@ export function TodayScreen() {
   const weekCount = tasksThisWeek(allTasks, day).length;
   const carried = items.filter((i) => i.carried && !i.done).length;
   const unslotted = tomorrow.filter((i) => i.start == null && !i.done).length;
+  const s = settings();
+  const closed = useAll("day_close").some((c) => c.date === day);
+  const looksOff = timed.some((i) => i.kind === "task" && !i.done && i.end! <= nowMin);
+  const offerClose =
+    !closed && nowMin >= 18 * 60 && timed.length > 0 &&
+    (s.close_day_prompt === "every_evening" || (s.close_day_prompt === "when_off" && looksOff));
 
   const blocks: DayBlock[] = timed.map((i) => ({ id: i.id, start: i.start!, end: i.end!, colour: colour(i.colour) }));
   const slots: DaySlot[] = habits
@@ -184,6 +192,17 @@ export function TodayScreen() {
             </div>
           )}
 
+          {offerClose && (
+            <Link
+              href="/close"
+              className={study ? "serif" : undefined}
+              style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 0", minHeight: 44, borderTop: "1px solid var(--rule)", borderBottom: "1px solid var(--rule)", textDecoration: "none", fontSize: 16, fontStyle: study ? "italic" : undefined }}
+            >
+              <span>Close the day. Under a minute to set what really happened.</span>
+              <IconArrowRight size={18} />
+            </Link>
+          )}
+
           {evening && !phone && tomorrow.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column" }}>
               <p className="label" style={{ marginBottom: "0.75rem" }}>
@@ -199,7 +218,7 @@ export function TodayScreen() {
                 ))}
               {unslotted > 0 && (
                 <Link
-                  href="/week"
+                  href={`/chat?find=1&date=${addDays(day, 1)}&ids=${tomorrow.filter((i) => i.start == null && !i.done && i.task).map((i) => i.id).join(",")}`}
                   style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 0", borderTop: "1px solid var(--rule)", borderBottom: "1px solid var(--rule)", textDecoration: "none", color: colour("work"), fontSize: 16 }}
                 >
                   <span>{unslotted} {unslotted === 1 ? "task still needs" : "tasks still need"} a slot. Find time for {unslotted === 1 ? "it" : "them"}</span>

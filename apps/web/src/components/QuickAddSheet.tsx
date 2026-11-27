@@ -309,6 +309,9 @@ function LineChips({ p, edits, active, onPick }: { p: Preview; edits?: LineEdits
       {!has("category") && !has("project") && (
         <button type="button" className="chip default" onClick={() => onPick("category")}>+ Category</button>
       )}
+      {!has("project") && projects.some((x) => !x.archived) && (
+        <button type="button" className="chip default" onClick={() => onPick("project")}>+ Project</button>
+      )}
       {f.start_time && !has("reminder") && (
         <button type="button" className="chip default" onClick={() => onPick("reminder")}>+ Reminder</button>
       )}
@@ -368,7 +371,6 @@ function ChipPicker({ kind, fields, onChange, onDone }: { kind: PickerKind; fiel
             {c.name}
           </button>
         ))}
-        {projects.length > 0 && <button type="button" className="pill" onClick={() => onChange({})}>Project…</button>}
         <button type="button" className="pill" onClick={() => pick({ fields: { category: null, project: null } })}>None</button>
       </div>
     );

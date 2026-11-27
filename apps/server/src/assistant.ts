@@ -207,6 +207,9 @@ export function planPrompt(kind: PlanKind, body: Record<string, unknown>, ctx: C
           `Find time on ${date}${body.range ? ` (or later, up to ${addDays(date, 6)})` : ""} for these.`,
           ids.length ? `Existing task ids: ${ids.join(", ")}. Look them up with search_tasks or get_schedule and use kind "schedule".` : "",
           str(body.text) ? `In the person's words: ${str(body.text)}` : "",
+          Array.isArray(body.avoid) && body.avoid.length
+            ? `They did not like these start times, so suggest different ones: ${body.avoid.filter((x): x is string => typeof x === "string").slice(0, 30).map((x) => x.slice(0, 20)).join(", ")}.`
+            : "",
           "Use find_free_slots, avoid overlaps, keep the evening free when you can, then call propose_changes once with every suggestion and a short reason each.",
         ].filter(Boolean).join("\n"),
         job: "planning", allowProposals: true, tools: true,
