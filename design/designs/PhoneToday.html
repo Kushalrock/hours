@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hours · Today — Android, light</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#17160F}a:hover{color:#B04A22}
+</style>
+
+</head>
+<body>
+<template id="dc-template">
+
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #F3F0E8; color: #17160F; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 28px 22px 22px; display: flex; flex-direction: column; gap: 22px">
+
+  <nav aria-label="Main" style="display: flex; gap: 22px; font-size: 15px">
+    <a href="#" style="text-decoration: none; color: #17160F; font-weight: 500; padding-bottom: 5px; border-bottom: 1.5px solid #17160F">Today</a>
+    <a href="#" style="text-decoration: none; color: #66625A">Week</a>
+    <a href="#" style="text-decoration: none; color: #66625A">Projects</a>
+    <a href="#" style="text-decoration: none; color: #66625A">Habits</a>
+  </nav>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <p style="margin: 0; font-size: 13px; color: #66625A">Fri 27 Nov &#160;·&#160; 2:14 pm</p>
+    <h1 style="margin: 0; font-size: 35px; font-weight: 300; line-height: 1.08; letter-spacing: -0.03em"><span style="color: {{work}}; font-weight: 400">Design sync</span> at 3:30, then the <span style="color: {{work}}; font-weight: 400">onboarding flow</span>. <span style="color: {{personal}}; font-weight: 400">Gym</span> at 6.</h1>
+    <p style="margin: 0; font-size: 14px; color: #66625A">4 of 9 done &#160;·&#160; next in 1 h 16 m</p>
+  </div>
+
+  <div style="position: relative; height: 46px" role="img" aria-label="Day timeline, now at 2:14 pm">
+    <span style="position: absolute; left: 0; top: 0; font-size: 11px; color: #66625A">8 am</span>
+    <span style="position: absolute; right: 0; top: 0; font-size: 11px; color: #66625A">10 pm</span>
+    <div style="position: absolute; left: 0; right: 0; top: 26px; height: 1px; background: #D6D1C4"></div>
+    <div style="position: absolute; left: 0; width: 44%; top: 26px; height: 1px; background: #17160F; opacity: 0.35"></div>
+    <div style="position: absolute; left: 6.7%; width: 3.3%; top: 23px; height: 7px; border-radius: 4px; background: {{work}}; opacity: 0.3"></div>
+    <div style="position: absolute; left: 13.3%; width: 10%; top: 23px; height: 7px; border-radius: 4px; background: {{work}}; opacity: 0.3"></div>
+    <div style="position: absolute; left: 30%; width: 6.7%; top: 23px; height: 7px; border-radius: 4px; background: {{personal}}; opacity: 0.3"></div>
+    <div style="position: absolute; left: 50%; width: 5%; top: 23px; height: 7px; border-radius: 4px; background: {{work}}"></div>
+    <div style="position: absolute; left: 56.7%; width: 10%; top: 23px; height: 7px; border-radius: 4px; background: {{work}}"></div>
+    <div style="position: absolute; left: 66.7%; width: 6.7%; top: 23px; height: 7px; border-radius: 4px; background: {{personal}}"></div>
+    <div style="position: absolute; left: calc(44% - 4px); top: 22px; width: 9px; height: 9px; border-radius: 50%; background: #17160F"></div>
+    <div style="position: absolute; left: 44%; top: 12px; width: 1px; height: 30px; background: #17160F"></div>
+  </div>
+
+  <section aria-label="Agenda" style="display: flex; flex-direction: column">
+    <div style="display: grid; grid-template-columns: 50px minmax(0, 1fr) 44px; align-items: center; padding: 14px 0; border-top: 1px solid #17160F">
+      <span style="font-size: 13px; font-weight: 500">3:30</span>
+      <div style="display: flex; flex-direction: column; gap: 3px">
+        <div style="font-size: 24px; letter-spacing: -0.02em">Design sync</div>
+        <div style="font-size: 12px; color: #66625A; display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{work}}"></span>Exo app &#160;·&#160; 45 min</div>
+      </div>
+      <button aria-label="Mark Design sync done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #17160F; box-sizing: border-box"></span></button>
+    </div>
+    <div style="display: grid; grid-template-columns: 50px minmax(0, 1fr) 44px; align-items: center; padding: 8px 0; border-top: 1px solid #DEDAD0">
+      <span style="font-size: 13px; color: #66625A">4:30</span>
+      <div style="font-size: 19px; letter-spacing: -0.01em">Exo onboarding flow</div>
+      <button aria-label="Mark Exo onboarding flow done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #B9B4A8; box-sizing: border-box"></span></button>
+    </div>
+    <div style="display: grid; grid-template-columns: 50px minmax(0, 1fr) 44px; align-items: center; padding: 8px 0; border-top: 1px solid #DEDAD0">
+      <span style="font-size: 13px; color: #66625A">6:00</span>
+      <div style="font-size: 19px; letter-spacing: -0.01em">Gym</div>
+      <button aria-label="Mark Gym done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #B9B4A8; box-sizing: border-box"></span></button>
+    </div>
+    <div style="display: grid; grid-template-columns: 50px minmax(0, 1fr) 44px; align-items: center; padding: 8px 0; border-top: 1px solid #DEDAD0">
+      <span style="font-size: 13px; color: #66625A">Any</span>
+      <div style="font-size: 19px; letter-spacing: -0.01em">Order gift for Ma</div>
+      <button aria-label="Mark Order gift done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #B9B4A8; box-sizing: border-box"></span></button>
+    </div>
+    <button style="font: inherit; text-align: left; display: flex; justify-content: space-between; padding: 12px 0; border: none; border-top: 1px solid #DEDAD0; border-bottom: 1px solid #DEDAD0; background: transparent; color: #66625A; font-size: 14px">
+      <span>Standup, deck review, lunch, bill</span><span>4 done</span>
+    </button>
+  </section>
+
+  <div aria-label="Habits" style="display: flex; gap: 8px; flex-wrap: wrap">
+    <button style="font: inherit; font-size: 13px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F; display: flex; align-items: center; gap: 8px">Water <span style="display: flex; gap: 3px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{personal}}"></span><span style="width: 7px; height: 7px; border-radius: 50%; background: {{personal}}"></span><span style="width: 7px; height: 7px; border-radius: 50%; background: {{personal}}"></span><span style="width: 7px; height: 7px; border-radius: 50%; background: {{personal}}"></span><span style="width: 7px; height: 7px; border-radius: 50%; border: 1px solid #B9B4A8; box-sizing: border-box"></span><span style="width: 7px; height: 7px; border-radius: 50%; border: 1px solid #B9B4A8; box-sizing: border-box"></span><span style="width: 7px; height: 7px; border-radius: 50%; border: 1px solid #B9B4A8; box-sizing: border-box"></span><span style="width: 7px; height: 7px; border-radius: 50%; border: 1px solid #B9B4A8; box-sizing: border-box"></span></span></button>
+    <button style="font: inherit; font-size: 13px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F; display: flex; align-items: center; gap: 8px">Meds <span style="display: flex; gap: 3px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #17160F"></span><span style="width: 7px; height: 7px; border-radius: 50%; background: #17160F"></span><span style="width: 7px; height: 7px; border-radius: 50%; border: 1px solid #B9B4A8; box-sizing: border-box"></span></span></button>
+    <button style="font: inherit; font-size: 13px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Read</button>
+  </div>
+
+  <label style="margin-top: auto; display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 6px 0 18px; border-radius: 999px; background: #FBFAF6; border: 1px solid #D6D1C4; box-sizing: border-box">
+    <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Add a task or ask</span>
+    <input type="text" placeholder="Add or ask…" style="flex-grow: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 16px; color: #17160F">
+    <button aria-label="Speak" style="width: 44px; height: 44px; border-radius: 50%; border: none; background: #17160F; color: #F3F0E8; display: flex; align-items: center; justify-content: center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+    </button>
+  </label>
+</div>
+</template>
+
+<script>
+class DCLogic { constructor(p){ this.props = p || {}; this.state = {}; } setState(s){ Object.assign(this.state, s); } forceUpdate(){} }
+</script>
+
+<script>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      work: this.props.work ?? '#B04A22',
+      personal: this.props.personal ?? '#2D5F7A'
+    };
+  }
+}
+</script>
+
+<script>
+(function(){
+  function get(path, scope){
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce(function(o, k){ return o == null ? undefined : o[k]; }, scope);
+  }
+  function interp(str, scope){
+    return str.replace(/\{\{([^}]+)\}\}/g, function(_, p){ var v = get(p, scope); return v == null ? '' : String(v); });
+  }
+  function bare(str){ var m = str.match(/^\s*\{\{([^}]+)\}\}\s*$/); return m ? m[1] : str; }
+  function proc(parent, scope){
+    Array.prototype.slice.call(parent.childNodes).forEach(function(node){
+      if (node.nodeType === 3) { if (node.nodeValue.indexOf('{{') >= 0) node.nodeValue = interp(node.nodeValue, scope); return; }
+      if (node.nodeType !== 1) return;
+      var tag = node.localName;
+      if (tag === 'sc-for') {
+        var list = get(bare(node.getAttribute('list') || ''), scope) || [];
+        var as = node.getAttribute('as') || 'item';
+        list.forEach(function(item, i){
+          var frag = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ frag.appendChild(c.cloneNode(true)); });
+          var s = Object.create(scope); s[as] = item; s.$index = i;
+          proc(frag, s);
+          parent.insertBefore(frag, node);
+        });
+        parent.removeChild(node);
+        return;
+      }
+      if (tag === 'sc-if') {
+        var v = get(bare(node.getAttribute('value') || ''), scope);
+        if (v) {
+          var f = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ f.appendChild(c); });
+          proc(f, scope);
+          parent.insertBefore(f, node);
+        }
+        parent.removeChild(node);
+        return;
+      }
+      Array.prototype.slice.call(node.attributes).forEach(function(a){
+        if (a.value.indexOf('{{') >= 0) node.setAttribute(a.name, interp(a.value, scope));
+      });
+      proc(node, scope);
+    });
+  }
+  var vals = {};
+  try { vals = new Component({}).renderVals() || {}; } catch (e) { console.error(e); }
+  var tpl = document.getElementById('dc-template');
+  var frag = tpl.content.cloneNode(true);
+  proc(frag, vals);
+  document.body.insertBefore(frag, tpl);
+})();
+</script>
+
+</body>
+</html>

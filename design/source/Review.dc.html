@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review — desktop, Study</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ECE3D2}a:hover{color:#C8A35E}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; background: #16110D; color: #ECE3D2; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-direction: column; gap: 2.5rem">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1.25rem; padding-bottom: 1.25rem; border-bottom: 3px double #3D3228">
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 2rem; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase">
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Today</a>
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Week</a>
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Inbox</a>
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Projects</a>
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Habits</a>
+      <a href="#" style="text-decoration: none; color: #ECE3D2; font-weight: 500; padding-bottom: 6px; border-bottom: 1px solid #C8A35E">Review</a>
+    </nav>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 1rem">
+      <div role="group" aria-label="Period" style="display: flex; padding: 3px; border-radius: 999px; border: 1px solid #3D3228">
+        <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 999px; border: none; background: transparent; color: #A6977F; cursor: pointer">Day</button>
+        <button aria-pressed="true" style="font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 999px; border: none; background: #ECE3D2; color: #16110D; cursor: pointer">Week</button>
+        <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 999px; border: none; background: transparent; color: #A6977F; cursor: pointer">Month</button>
+      </div>
+      <div role="group" aria-label="Group by" style="display: flex; align-items: center; gap: 6px; font-size: 14px; color: #A6977F">By
+        <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #ECE3D2; background: transparent; color: #ECE3D2; cursor: pointer">Category</button>
+        <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #3D3228; background: transparent; color: #A6977F; cursor: pointer">Project</button>
+        <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #3D3228; background: transparent; color: #A6977F; cursor: pointer">Tag</button>
+      </div>
+    </div>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 1rem">
+    <p style="margin: 0; font-size: 13px; color: #A6977F; letter-spacing: 0.12em; text-transform: uppercase">Monday 23 to Friday 27 November &#160;·&#160; so far</p>
+    <h1 style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 3.9rem; font-weight: 300; line-height: 1.06; letter-spacing: -0.02em; max-width: 24ch">Thirty-four hours so far, one more than planned. The <em style="color: {{work}}; font-weight: 400">Exo app</em> ran four hours over; <em style="color: {{personal}}; font-weight: 400">friends</em> got less time than you meant to give them.</h1>
+    <p style="margin: 0; font-size: 13px; color: #A6977F">Written by your assistant from this week’s totals &#160;·&#160; <a href="#" style="color: #C8A35E; text-decoration: none">Rewrite</a></p>
+  </section>
+
+  <main style="display: flex; flex-wrap: wrap; gap: 4rem; align-items: flex-start">
+
+    <section aria-label="Time by category" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 1.75rem">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; border-bottom: 1px solid #352B22">
+        <span style="font-size: 12px; color: #A6977F; letter-spacing: 0.14em; text-transform: uppercase">Where the hours went</span>
+        <span style="font-size: 12px; color: #A6977F; display: flex; gap: 16px"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 6px; border-radius: 3px; background: #A6977F"></span>actual</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 2px; height: 14px; background: #ECE3D2"></span>planned</span></span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="font-family: 'Newsreader', Georgia, serif; font-size: 28px">Work</span>
+          <span style="font-size: 15px"><span style="font-size: 24px; font-weight: 300">27 h</span> <span style="color: #A6977F">· planned 25</span></span>
+        </div>
+        <div style="position: relative; height: 12px; border-radius: 6px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 96.4%; border-radius: 6px; background: {{work}}"></div><div style="position: absolute; left: 89.3%; top: -4px; width: 2px; height: 20px; background: #ECE3D2"></div></div>
+        <div style="display: flex; flex-direction: column; gap: 10px; padding-left: 22px; border-left: 1px solid #352B22; margin-left: 4px">
+          <div style="display: grid; grid-template-columns: 170px minmax(0, 1fr) 120px; align-items: center; gap: 16px"><span style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px">Exo app</span><div style="position: relative; height: 6px; border-radius: 3px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 53.6%; border-radius: 3px; background: {{work}}; opacity: 0.8"></div><div style="position: absolute; left: 39.3%; top: -4px; width: 2px; height: 14px; background: #ECE3D2"></div></div><span style="font-size: 14px; text-align: right">15 h <span style="color: #C2646F">+4</span></span></div>
+          <div style="display: grid; grid-template-columns: 170px minmax(0, 1fr) 120px; align-items: center; gap: 16px"><span style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px">Meetings</span><div style="position: relative; height: 6px; border-radius: 3px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 25%; border-radius: 3px; background: {{work}}; opacity: 0.8"></div><div style="position: absolute; left: 28.6%; top: -4px; width: 2px; height: 14px; background: #ECE3D2"></div></div><span style="font-size: 14px; text-align: right">7 h <span style="color: #A6977F">−1</span></span></div>
+          <div style="display: grid; grid-template-columns: 170px minmax(0, 1fr) 120px; align-items: center; gap: 16px"><span style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px">Q4 planning</span><div style="position: relative; height: 6px; border-radius: 3px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 17.9%; border-radius: 3px; background: {{work}}; opacity: 0.8"></div><div style="position: absolute; left: 21.4%; top: -4px; width: 2px; height: 14px; background: #ECE3D2"></div></div><span style="font-size: 14px; text-align: right">5 h <span style="color: #A6977F">−1</span></span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="font-family: 'Newsreader', Georgia, serif; font-size: 28px">Personal</span>
+          <span style="font-size: 15px"><span style="font-size: 24px; font-weight: 300">7 h</span> <span style="color: #A6977F">· planned 8</span></span>
+        </div>
+        <div style="position: relative; height: 12px; border-radius: 6px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 25%; border-radius: 6px; background: {{personal}}"></div><div style="position: absolute; left: 28.6%; top: -4px; width: 2px; height: 20px; background: #ECE3D2"></div></div>
+        <div style="display: flex; flex-direction: column; gap: 10px; padding-left: 22px; border-left: 1px solid #352B22; margin-left: 4px">
+          <div style="display: grid; grid-template-columns: 170px minmax(0, 1fr) 120px; align-items: center; gap: 16px"><span style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px">Health</span><div style="position: relative; height: 6px; border-radius: 3px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 14.3%; border-radius: 3px; background: {{personal}}; opacity: 0.8"></div><div style="position: absolute; left: 14.3%; top: -4px; width: 2px; height: 14px; background: #ECE3D2"></div></div><span style="font-size: 14px; text-align: right">4 h <span style="color: #A6977F">on plan</span></span></div>
+          <div style="display: grid; grid-template-columns: 170px minmax(0, 1fr) 120px; align-items: center; gap: 16px"><span style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px">Friends</span><div style="position: relative; height: 6px; border-radius: 3px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 7.1%; border-radius: 3px; background: {{personal}}; opacity: 0.8"></div><div style="position: absolute; left: 10.7%; top: -4px; width: 2px; height: 14px; background: #ECE3D2"></div></div><span style="font-size: 14px; text-align: right">2 h <span style="color: #A6977F">−1</span></span></div>
+          <div style="display: grid; grid-template-columns: 170px minmax(0, 1fr) 120px; align-items: center; gap: 16px"><span style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px">Home</span><div style="position: relative; height: 6px; border-radius: 3px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 3.6%; border-radius: 3px; background: {{personal}}; opacity: 0.8"></div><div style="position: absolute; left: 3.6%; top: -4px; width: 2px; height: 14px; background: #ECE3D2"></div></div><span style="font-size: 14px; text-align: right">1 h <span style="color: #A6977F">on plan</span></span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 2.25rem">
+      <section aria-label="Hours by day" style="display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 12px; color: #A6977F; letter-spacing: 0.14em; text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid #352B22">By day</span>
+        <div role="img" aria-label="Hours per day: Mon 6.5, Tue 7, Wed 7, Thu 8, Fri 5.5 so far" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: end; height: 170px">
+          <div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%"><span style="font-size: 12px; color: #A6977F; text-align: center">6.5</span><div style="height: 19px; border-radius: 3px 3px 0 0; background: {{personal}}"></div><div style="height: 103px; background: {{work}}"></div></div>
+          <div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%"><span style="font-size: 12px; color: #A6977F; text-align: center">7</span><div style="height: 131px; border-radius: 3px 3px 0 0; background: {{work}}"></div></div>
+          <div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%"><span style="font-size: 12px; color: #A6977F; text-align: center">7</span><div style="height: 37px; border-radius: 3px 3px 0 0; background: {{personal}}"></div><div style="height: 94px; background: {{work}}"></div></div>
+          <div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%"><span style="font-size: 12px; color: #A6977F; text-align: center">8</span><div style="height: 37px; border-radius: 3px 3px 0 0; background: {{personal}}"></div><div style="height: 113px; background: {{work}}"></div></div>
+          <div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%"><span style="font-size: 12px; color: #ECE3D2; text-align: center">5.5</span><div style="height: 37px; border-radius: 3px 3px 0 0; background: {{personal}}"></div><div style="height: 66px; background: {{work}}"></div></div>
+          <div style="display: flex; flex-direction: column; justify-content: flex-end; height: 100%"><div style="height: 37px; border: 1px dashed #3D3228; border-bottom: none; border-radius: 3px 3px 0 0"></div></div>
+          <div style="display: flex; flex-direction: column; justify-content: flex-end; height: 100%"><div style="height: 19px; border: 1px dashed #3D3228; border-bottom: none; border-radius: 3px 3px 0 0"></div></div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; border-top: 1px solid #352B22; padding-top: 8px; font-size: 12px; color: #A6977F; text-align: center"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span style="color: #ECE3D2; font-weight: 500">Fri</span><span>Sat</span><span>Sun</span></div>
+      </section>
+
+      <section aria-label="Habits this week" style="display: flex; flex-direction: column">
+        <span style="font-size: 12px; color: #A6977F; letter-spacing: 0.14em; text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid #352B22">Habits</span>
+        <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2C241D"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 19px">Water</span><span style="display: flex; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{personal}}"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: {{personal}}"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: {{personal}}"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: {{personal}}"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid {{personal}}; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #3D3228; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #3D3228; box-sizing: border-box"></span></span><span style="font-size: 13px; color: #A6977F; text-align: right">7.1 a day</span></div>
+        <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2C241D"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 19px">Meds</span><span style="display: flex; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #ECE3D2; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #3D3228; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #3D3228; box-sizing: border-box"></span></span><span style="font-size: 13px; color: #A6977F; text-align: right">14 of 15</span></div>
+        <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2C241D"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 19px">Read</span><span style="display: flex; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #ECE3D2; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #3D3228; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #3D3228; box-sizing: border-box"></span></span><span style="font-size: 13px; color: #A6977F; text-align: right">12-day streak</span></div>
+        <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2C241D"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 19px">Stretch</span><span style="display: flex; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #5E5244; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #5E5244; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #3D3228; box-sizing: border-box"></span><span style="width: 10px; height: 10px; border-radius: 50%; border: 1px dashed #3D3228; box-sizing: border-box"></span></span><span style="font-size: 13px; color: #A6977F; text-align: right">3 of 4 a week</span></div>
+      </section>
+
+      <section aria-label="Noticed this week" style="display: flex; flex-direction: column; gap: 12px">
+        <span style="font-size: 12px; color: #A6977F; letter-spacing: 0.14em; text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid #352B22">Noticed</span>
+        <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 19px; line-height: 1.35">You’ve underestimated Exo work three weeks running, by about a third.</p>
+        <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 19px; line-height: 1.35">Tuesday held five meetings and no time for focus.</p>
+        <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 19px; line-height: 1.35">Stretching slips on meeting-heavy days.</p>
+      </section>
+    </aside>
+  </main>
+
+  <label style="align-self: flex-end; width: min(100%, 560px); display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 8px 0 20px; border-radius: 999px; background: #1F1813; border: 1px solid #3D3228; box-sizing: border-box">
+    <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Ask about your time</span>
+    <input type="text" placeholder="Ask “how much went to Exo this month?”" style="flex-grow: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 15px; color: #ECE3D2">
+    <span style="font-size: 12px; color: #A6977F; border: 1px solid #3D3228; border-radius: 6px; padding: 3px 7px">Ctrl K</span>
+  </label>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"work":{"editor":"color","default":"#C2646F","options":["#C2646F","#B8743E","#9E7BB5"],"section":"Category colours"},"personal":{"editor":"color","default":"#C8A35E","options":["#C8A35E","#8FA67A","#8FA9BE"],"section":"Category colours"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      work: this.props.work ?? '#C2646F',
+      personal: this.props.personal ?? '#C8A35E'
+    };
+  }
+}
+</script>
+</body>
+</html>

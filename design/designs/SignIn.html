@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hours · Sign in and first sign-in — Study</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#C8A35E}a:hover{color:#ECE3D2}
+</style>
+
+</head>
+<body>
+<template id="dc-template">
+
+<div style="min-height: 900px; box-sizing: border-box; background: #16110D; color: #ECE3D2; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 3rem 3.5rem; display: flex; flex-direction: column; align-items: center; gap: 3rem">
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 1.5rem; border-bottom: 3px double #3D3228; width: min(100%, 640px)">
+    <div style="display: flex; align-items: center; gap: 18px">
+      <svg width="76" height="76" viewBox="0 0 120 120" role="img" aria-label="Hours"><rect x="33" y="22" width="12" height="76" rx="6" fill="#ECE3D2"></rect><rect x="75" y="22" width="12" height="76" rx="6" fill="#ECE3D2"></rect><rect x="10" y="57" width="100" height="6" rx="3" fill="#ECE3D2"></rect><circle cx="64" cy="60" r="11" fill="#C8A35E" stroke="#16110D" stroke-width="5"></circle></svg>
+      <span style="font-family: 'Newsreader', Georgia, serif; font-size: 72px; font-weight: 300; letter-spacing: -0.02em; line-height: 1">Hours</span>
+    </div>
+    <span style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 20px; color: #A6977F">Your hours, planned and spent.</span>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 32px; width: 100%">
+    <section aria-label="Sign in" style="flex: 1 1 360px; max-width: 420px; box-sizing: border-box; padding: 30px; border-radius: 24px; background: #1F1813; border: 1px solid #3D3228; display: flex; flex-direction: column; gap: 16px">
+      <h1 style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 30px; font-weight: 400">Sign in</h1>
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #A6977F">Server</span><input type="text" value="hours.yourdomain.com" style="font: inherit; font-size: 15px; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #3D3228; background: #16110D; color: #ECE3D2"></label>
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #A6977F">Email</span><input type="email" placeholder="you@example.com" style="font: inherit; font-size: 15px; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #3D3228; background: #16110D; color: #ECE3D2"></label>
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #A6977F">Password</span><input type="password" value="hunter2hunter2" style="font: inherit; font-size: 15px; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #3D3228; background: #16110D; color: #ECE3D2"></label>
+      <button style="font: inherit; font-size: 16px; font-weight: 500; height: 50px; border-radius: 999px; border: none; background: #ECE3D2; color: #16110D">Sign in</button>
+      <p style="margin: 0; font-size: 13px; color: #A6977F; line-height: 1.5">No account, or forgot your password? Ask whoever runs this Hours server.</p>
+    </section>
+
+    <section aria-label="First sign-in" style="flex: 1 1 360px; max-width: 420px; box-sizing: border-box; padding: 30px; border-radius: 24px; background: #1F1813; border: 1px solid #3D3228; display: flex; flex-direction: column; gap: 16px">
+      <span style="font-size: 12px; color: #A6977F; letter-spacing: 0.12em; text-transform: uppercase">First sign-in</span>
+      <h2 style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 30px; font-weight: 400">Make the password yours</h2>
+      <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 18px; line-height: 1.45; color: #D8CDB8">You signed in with the password you were given. Choose your own before you start.</p>
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #A6977F">New password</span><input type="password" value="correcthorsebattery" style="font: inherit; font-size: 15px; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #3D3228; background: #16110D; color: #ECE3D2"></label>
+      <div style="display: flex; gap: 4px" aria-label="Strength: strong"><span style="flex: 1; height: 3px; border-radius: 2px; background: #C8A35E"></span><span style="flex: 1; height: 3px; border-radius: 2px; background: #C8A35E"></span><span style="flex: 1; height: 3px; border-radius: 2px; background: #C8A35E"></span><span style="flex: 1; height: 3px; border-radius: 2px; background: #3D3228"></span></div>
+      <span style="font-size: 13px; color: #A6977F">Strong. At least 12 characters.</span>
+      <button style="margin-top: auto; font: inherit; font-size: 16px; font-weight: 500; height: 50px; border-radius: 999px; border: none; background: #ECE3D2; color: #16110D">Save and continue</button>
+    </section>
+  </div>
+</div>
+</template>
+
+<script>
+class DCLogic { constructor(p){ this.props = p || {}; this.state = {}; } setState(s){ Object.assign(this.state, s); } forceUpdate(){} }
+</script>
+
+<script>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+
+<script>
+(function(){
+  function get(path, scope){
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce(function(o, k){ return o == null ? undefined : o[k]; }, scope);
+  }
+  function interp(str, scope){
+    return str.replace(/\{\{([^}]+)\}\}/g, function(_, p){ var v = get(p, scope); return v == null ? '' : String(v); });
+  }
+  function bare(str){ var m = str.match(/^\s*\{\{([^}]+)\}\}\s*$/); return m ? m[1] : str; }
+  function proc(parent, scope){
+    Array.prototype.slice.call(parent.childNodes).forEach(function(node){
+      if (node.nodeType === 3) { if (node.nodeValue.indexOf('{{') >= 0) node.nodeValue = interp(node.nodeValue, scope); return; }
+      if (node.nodeType !== 1) return;
+      var tag = node.localName;
+      if (tag === 'sc-for') {
+        var list = get(bare(node.getAttribute('list') || ''), scope) || [];
+        var as = node.getAttribute('as') || 'item';
+        list.forEach(function(item, i){
+          var frag = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ frag.appendChild(c.cloneNode(true)); });
+          var s = Object.create(scope); s[as] = item; s.$index = i;
+          proc(frag, s);
+          parent.insertBefore(frag, node);
+        });
+        parent.removeChild(node);
+        return;
+      }
+      if (tag === 'sc-if') {
+        var v = get(bare(node.getAttribute('value') || ''), scope);
+        if (v) {
+          var f = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ f.appendChild(c); });
+          proc(f, scope);
+          parent.insertBefore(f, node);
+        }
+        parent.removeChild(node);
+        return;
+      }
+      Array.prototype.slice.call(node.attributes).forEach(function(a){
+        if (a.value.indexOf('{{') >= 0) node.setAttribute(a.name, interp(a.value, scope));
+      });
+      proc(node, scope);
+    });
+  }
+  var vals = {};
+  try { vals = new Component({}).renderVals() || {}; } catch (e) { console.error(e); }
+  var tpl = document.getElementById('dc-template');
+  var frag = tpl.content.cloneNode(true);
+  proc(frag, vals);
+  document.body.insertBefore(frag, tpl);
+})();
+</script>
+
+</body>
+</html>

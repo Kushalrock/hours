@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hours · Settings, data — desktop, Ink</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#EEEAE0}a:hover{color:#F07A4A}
+</style>
+
+</head>
+<body>
+<template id="dc-template">
+
+<div style="min-height: 900px; box-sizing: border-box; background: #12110F; color: #EEEAE0; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-wrap: wrap; gap: 4rem; align-items: flex-start">
+  <nav aria-label="Settings" style="flex: 1 1 220px; max-width: 260px; display: flex; flex-direction: column; gap: 2px">
+    <span style="font-size: 30px; font-weight: 300; letter-spacing: -0.02em; padding-bottom: 18px">Settings</span>
+    <a href="#" style="text-decoration: none; color: #9B968A; font-size: 16px; padding: 10px 0">Account</a>
+    <a href="#" style="text-decoration: none; color: #9B968A; font-size: 16px; padding: 10px 0">Calendars</a>
+    <a href="#" style="text-decoration: none; color: #9B968A; font-size: 16px; padding: 10px 0">Categories</a>
+    <a href="#" style="text-decoration: none; color: #9B968A; font-size: 16px; padding: 10px 0">New tasks</a>
+    <a href="#" style="text-decoration: none; color: #9B968A; font-size: 16px; padding: 10px 0">Assistant</a>
+    <a href="#" style="text-decoration: none; color: #9B968A; font-size: 16px; padding: 10px 0">Notifications</a>
+    <a href="#" style="text-decoration: none; color: #9B968A; font-size: 16px; padding: 10px 0">Appearance</a>
+    <a href="#" aria-current="page" style="text-decoration: none; color: #EEEAE0; font-weight: 500; font-size: 16px; padding: 10px 0 10px 14px; border-left: 1.5px solid #EEEAE0">Data</a>
+    <a href="#" style="text-decoration: none; color: #9B968A; font-size: 16px; padding: 10px 0">Server</a>
+  </nav>
+
+  <main style="flex: 999 1 600px; min-width: 0; max-width: 860px; display: flex; flex-direction: column; gap: 2rem">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h1 style="margin: 0; font-size: 3rem; font-weight: 300; letter-spacing: -0.03em">Your data</h1>
+      <p style="margin: 0; font-size: 16px; color: #9B968A">Everything in Hours is yours to take out, analyse, or bring back. Keys and passwords are never exported.</p>
+    </div>
+
+    <section aria-label="Export" style="display: flex; flex-direction: column; padding-top: 1.5rem; border-top: 1px solid #2B2A26">
+      <span style="font-size: 12px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 8px">Export</span>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid #24231F"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 18px">Everything · JSON</span><span style="font-size: 13px; color: #9B968A">Categories, projects, tasks, habits, logs, time entries and settings, in a versioned, documented format</span></div><button style="font: inherit; font-size: 14px; height: 40px; padding: 0 18px; border-radius: 999px; border: none; background: #EEEAE0; color: #12110F">Export</button></div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid #24231F"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 18px">Time entries · CSV</span><span style="font-size: 13px; color: #9B968A">One row per block: start, end, source, task, project, category, tags</span></div><button style="font: inherit; font-size: 14px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid #3A3833; background: transparent; color: #EEEAE0">Export</button></div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid #24231F"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 18px">Tasks · CSV</span><span style="font-size: 13px; color: #9B968A">For spreadsheets</span></div><button style="font: inherit; font-size: 14px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid #3A3833; background: transparent; color: #EEEAE0">Export</button></div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 0"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 18px">Calendar items · ICS</span><span style="font-size: 13px; color: #9B968A">Timed tasks, for any calendar app</span></div><button style="font: inherit; font-size: 14px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid #3A3833; background: transparent; color: #EEEAE0">Export</button></div>
+    </section>
+
+    <section aria-label="Import" style="display: flex; flex-direction: column; gap: 14px; padding-top: 1.5rem; border-top: 1px solid #2B2A26">
+      <span style="font-size: 12px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase">Import</span>
+      <label style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px; border-radius: 18px; border: 1px dashed #3A3833; text-align: center; cursor: pointer">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9B968A" stroke-width="1.4" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4h16v-4"></path></svg>
+        <span style="font-size: 16px">Drop a file, or choose one</span>
+        <span style="font-size: 13px; color: #9B968A">Hours JSON, a TickTick backup, or CSV</span>
+        <input type="file" style="position: absolute; opacity: 0; width: 1px; height: 1px">
+      </label>
+      <div role="radiogroup" aria-label="Import mode" style="display: flex; gap: 2rem; font-size: 15px">
+        <label style="display: flex; align-items: center; gap: 10px; min-height: 40px"><input type="radio" name="mode" checked="" style="width: 18px; height: 18px; accent-color: #EEEAE0">Merge with what’s here</label>
+        <label style="display: flex; align-items: center; gap: 10px; min-height: 40px"><input type="radio" name="mode" style="width: 18px; height: 18px; accent-color: #EEEAE0">Replace everything (restore)</label>
+      </div>
+    </section>
+
+    <section aria-label="Automatic backups" style="display: flex; flex-direction: column; padding-top: 1.5rem; border-top: 1px solid #2B2A26">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px"><span style="font-size: 12px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase">Automatic backups</span><span aria-hidden="true" style="width: 44px; height: 26px; border-radius: 999px; background: #EEEAE0; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #12110F"></span></span></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid #24231F"><span style="font-size: 16px">Folder</span><span style="font-size: 14px; color: #9B968A">D:\Backups\Hours &#160;·&#160; <a href="#">Change</a></span></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid #24231F"><span style="font-size: 16px">How often</span><span style="font-size: 14px; color: #9B968A">Every night at 2 am &#160;·&#160; keep 30</span></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px"><span style="font-size: 16px">Last backup</span><span style="font-size: 14px; color: #9B968A">Last night, 2:00 am &#160;·&#160; <a href="#">Back up now</a></span></div>
+    </section>
+  </main>
+</div>
+</template>
+
+<script>
+class DCLogic { constructor(p){ this.props = p || {}; this.state = {}; } setState(s){ Object.assign(this.state, s); } forceUpdate(){} }
+</script>
+
+<script>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+
+<script>
+(function(){
+  function get(path, scope){
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce(function(o, k){ return o == null ? undefined : o[k]; }, scope);
+  }
+  function interp(str, scope){
+    return str.replace(/\{\{([^}]+)\}\}/g, function(_, p){ var v = get(p, scope); return v == null ? '' : String(v); });
+  }
+  function bare(str){ var m = str.match(/^\s*\{\{([^}]+)\}\}\s*$/); return m ? m[1] : str; }
+  function proc(parent, scope){
+    Array.prototype.slice.call(parent.childNodes).forEach(function(node){
+      if (node.nodeType === 3) { if (node.nodeValue.indexOf('{{') >= 0) node.nodeValue = interp(node.nodeValue, scope); return; }
+      if (node.nodeType !== 1) return;
+      var tag = node.localName;
+      if (tag === 'sc-for') {
+        var list = get(bare(node.getAttribute('list') || ''), scope) || [];
+        var as = node.getAttribute('as') || 'item';
+        list.forEach(function(item, i){
+          var frag = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ frag.appendChild(c.cloneNode(true)); });
+          var s = Object.create(scope); s[as] = item; s.$index = i;
+          proc(frag, s);
+          parent.insertBefore(frag, node);
+        });
+        parent.removeChild(node);
+        return;
+      }
+      if (tag === 'sc-if') {
+        var v = get(bare(node.getAttribute('value') || ''), scope);
+        if (v) {
+          var f = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ f.appendChild(c); });
+          proc(f, scope);
+          parent.insertBefore(f, node);
+        }
+        parent.removeChild(node);
+        return;
+      }
+      Array.prototype.slice.call(node.attributes).forEach(function(a){
+        if (a.value.indexOf('{{') >= 0) node.setAttribute(a.name, interp(a.value, scope));
+      });
+      proc(node, scope);
+    });
+  }
+  var vals = {};
+  try { vals = new Component({}).renderVals() || {}; } catch (e) { console.error(e); }
+  var tpl = document.getElementById('dc-template');
+  var frag = tpl.content.cloneNode(true);
+  proc(frag, vals);
+  document.body.insertBefore(frag, tpl);
+})();
+</script>
+
+</body>
+</html>

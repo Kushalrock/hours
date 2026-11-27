@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Command bar — desktop, Paper</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#17160F}a:hover{color:#B04A22}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #DAD5C9; color: #17160F; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 6rem 1.5rem 3rem; position: relative">
+  <p aria-hidden="true" style="position: absolute; left: 3.5rem; top: 2rem; margin: 0; font-size: 4.25rem; font-weight: 300; line-height: 1.06; letter-spacing: -0.03em; max-width: 14ch; color: #B9B3A5">Deck review’s done. Design sync at 3:30, then a long stretch.</p>
+
+  <div role="dialog" aria-label="Command bar" style="position: relative; max-width: 720px; margin: 0 auto; background: #FBFAF6; border-radius: 24px; border: 1px solid #CFC9BC; box-shadow: 0 30px 80px rgba(23,22,15,0.18); overflow: hidden">
+    <label style="display: flex; align-items: center; gap: 14px; padding: 0 22px; height: 72px; border-bottom: 1px solid #E4DFD3">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Add, ask or search</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#66625A" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input type="text" value="plan tomorrow around the dentist call" style="flex-grow: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 22px; font-weight: 300; color: #17160F">
+      <span style="font-size: 12px; color: #66625A; border: 1px solid #D6D1C4; border-radius: 6px; padding: 3px 7px">Esc</span>
+    </label>
+
+    <section aria-label="Assistant answer" style="padding: 18px 22px 20px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid #E4DFD3">
+      <span style="font-size: 12px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase">Ask</span>
+      <p style="margin: 0; font-size: 19px; font-weight: 300; line-height: 1.35">Tomorrow you have brunch 10–11:30 and groceries at 5. I’d put the <span style="color: {{personal}}; font-weight: 400">dentist call</span> at 12:15 and <span style="color: {{work}}; font-weight: 400">Q4 slides</span> at 2:00, which leaves the evening clear.</p>
+      <div style="display: flex; gap: 8px">
+        <button style="font: inherit; font-size: 14px; font-weight: 500; height: 38px; padding: 0 16px; border-radius: 999px; border: none; background: #17160F; color: #F3F0E8">Add both</button>
+        <button style="font: inherit; font-size: 14px; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Show on my week</button>
+      </div>
+    </section>
+
+    <section aria-label="Commands" style="padding: 10px 10px 6px">
+      <span style="display: block; padding: 6px 12px; font-size: 12px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase">Commands</span>
+      <a href="#" style="display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 12px; border-radius: 12px; background: #EEEADF; text-decoration: none; color: #17160F; font-size: 16px"><span>Plan tomorrow</span><span style="font-size: 12px; color: #66625A">↵</span></a>
+      <a href="#" style="display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 12px; border-radius: 12px; text-decoration: none; color: #17160F; font-size: 16px"><span>Go to Week</span><span style="font-size: 12px; color: #66625A">Ctrl 2</span></a>
+      <a href="#" style="display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 12px; border-radius: 12px; text-decoration: none; color: #17160F; font-size: 16px"><span>Find a slot for “Call the dentist”</span><span style="font-size: 12px; color: #66625A">Ctrl F</span></a>
+    </section>
+
+    <section aria-label="Tasks" style="padding: 6px 10px 12px">
+      <span style="display: block; padding: 6px 12px; font-size: 12px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase">Tasks</span>
+      <a href="#" style="display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 12px; border-radius: 12px; text-decoration: none; color: #17160F; font-size: 16px"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{personal}}"></span>Call the dentist</span><span style="font-size: 13px; color: #66625A">Inbox · Health</span></a>
+      <a href="#" style="display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 12px; border-radius: 12px; text-decoration: none; color: #17160F; font-size: 16px"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{personal}}"></span>Dentist, 6-month check-up</span><span style="font-size: 13px; color: #66625A">Done · 25 Nov</span></a>
+    </section>
+
+    <div style="display: flex; gap: 18px; padding: 12px 22px; border-top: 1px solid #E4DFD3; font-size: 12px; color: #66625A"><span>↑↓ move</span><span>↵ choose</span><span>Tab ask instead</span><span style="margin-left: auto">Type a task and press Ctrl ↵ to add it straight away</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"work":{"editor":"color","default":"#B04A22","section":"Category colours"},"personal":{"editor":"color","default":"#2D5F7A","section":"Category colours"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { work: this.props.work ?? '#B04A22', personal: this.props.personal ?? '#2D5F7A' };
+  }
+}
+</script>
+</body>
+</html>

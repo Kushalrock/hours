@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inbox — desktop, Paper</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#17160F}a:hover{color:#B04A22}
+</style>
+</helmet>
+<div style="min-height: 920px; box-sizing: border-box; background: #F3F0E8; color: #17160F; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-direction: column; gap: 2.5rem">
+  <nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 2rem; font-size: 15px">
+    <a href="#" style="text-decoration: none; color: #66625A; padding-bottom: 6px">Today</a>
+    <a href="#" style="text-decoration: none; color: #66625A; padding-bottom: 6px">Week</a>
+    <a href="#" style="text-decoration: none; color: #17160F; font-weight: 500; padding-bottom: 6px; border-bottom: 1.5px solid #17160F">Inbox <span style="color: #66625A; font-weight: 400">6</span></a>
+    <a href="#" style="text-decoration: none; color: #66625A; padding-bottom: 6px">Projects</a>
+    <a href="#" style="text-decoration: none; color: #66625A; padding-bottom: 6px">Habits</a>
+    <a href="#" style="text-decoration: none; color: #66625A; padding-bottom: 6px">Review</a>
+  </nav>
+
+  <main style="display: flex; flex-wrap: wrap; gap: 4.5rem; align-items: flex-start">
+    <section style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 2rem">
+      <div style="display: flex; flex-direction: column; gap: 1rem">
+        <div role="group" aria-label="List" style="display: flex; gap: 0.5rem">
+          <button aria-pressed="true" style="font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #17160F; background: #17160F; color: #F3F0E8">Inbox · 6</button>
+          <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Someday · 11</button>
+        </div>
+        <h1 style="margin: 0; font-size: 3.5rem; font-weight: 300; line-height: 1.06; letter-spacing: -0.03em">Six things waiting for a decision.</h1>
+        <p style="margin: 0; font-size: 16px; color: #66625A">Give each one a day, park it for someday, or let the assistant plan them all.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem; align-items: center; padding: 16px 0; border-top: 1px solid #DEDAD0">
+            <div style="display: flex; flex-direction: column; gap: 5px; min-width: 0">
+              <span style="font-size: 22px; letter-spacing: -0.01em">{{it.title}}</span>
+              <span style="font-size: 13px; color: #66625A; display: flex; align-items: center; gap: 8px"><span style="{{it.dot}}"></span>{{it.meta}}</span>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end">
+              <button style="font: inherit; font-size: 13px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Today</button>
+              <button style="font: inherit; font-size: 13px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">This week</button>
+              <button style="font: inherit; font-size: 13px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Pick a day…</button>
+              <button style="font: inherit; font-size: 13px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #66625A">Someday</button>
+            </div>
+          </div>
+        </sc-for>
+        <div style="border-top: 1px solid #DEDAD0"></div>
+      </div>
+    </section>
+
+    <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 2rem; padding-top: 3.5rem">
+      <div style="display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 22px; background: #FBFAF6; border: 1px solid #D6D1C4">
+        <span style="font-size: 13px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase">Plan these</span>
+        <p style="margin: 0; font-size: 22px; font-weight: 300; line-height: 1.25; letter-spacing: -0.01em">Four of these fit into this week in about three hours. Two look like someday.</p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button style="font: inherit; font-size: 15px; font-weight: 500; height: 46px; padding: 0 20px; border-radius: 999px; border: none; background: #17160F; color: #F3F0E8">Plan my inbox</button>
+          <button style="font: inherit; font-size: 15px; height: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Find slots</button>
+        </div>
+        <p style="margin: 0; font-size: 12px; color: #66625A">Suggestions appear on your week as ghost entries. Nothing moves until you confirm.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase">How things arrive</span>
+        <p style="margin: 0; font-size: 15px; line-height: 1.5">Anything added without a date lands here: quick add, voice, the widget’s +, and imports. You can change that in Settings so undated tasks go to Today instead.</p>
+      </div>
+      <p style="margin: 0; font-size: 14px; color: #66625A">Last cleared Sunday evening.</p>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"work":{"editor":"color","default":"#B04A22","section":"Category colours"},"personal":{"editor":"color","default":"#2D5F7A","section":"Category colours"},"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const work = this.props.work ?? '#B04A22';
+    const personal = this.props.personal ?? '#2D5F7A';
+    const dot = (c) => c ? `width: 7px; height: 7px; border-radius: 50%; background: ${c}` : 'width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #B9B4A8; box-sizing: border-box';
+    return {
+      items: [
+        { title: 'Call the plumber about the kitchen tap', meta: 'Personal · Home · added yesterday by voice', dot: dot(personal) },
+        { title: 'Ask Neha for the Exo research notes', meta: 'Work · Exo app · added Wednesday', dot: dot(work) },
+        { title: 'Renew car insurance', meta: 'Personal · by 12 December', dot: dot(personal) },
+        { title: 'Sketch logo ideas for Hours', meta: 'No category · /Hours · added Thursday', dot: dot(null) },
+        { title: 'Look into a standing desk', meta: 'No category · added Monday from the widget', dot: dot(null) },
+        { title: 'Read the article on weekly planning', meta: 'Personal · #reading · added last week', dot: dot(personal) }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

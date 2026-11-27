@@ -1,0 +1,324 @@
+// Today: the day as a sentence, the day line, the agenda, habits and the add bar.
+
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "wouter";
+import {
+  addDays, dayName, daySentence, formatDuration, formatLongDate, formatLongDateStudy, formatTime,
+  fromDateStr, minutesOf, nowMinutes, progressLine, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr,
+  type DayItem,
+} from "@hours/shared";
+import { AppShell } from "../components/AppShell.tsx";
+import { AddBar } from "../components/AddBar.tsx";
+import { DayLine, type DayBlock, type DaySlot } from "../components/DayLine.tsx";
+import { HabitStrip } from "../components/HabitStrip.tsx";
+import { SoftCircle } from "../components/SoftCircle.tsx";
+import { IconArrowRight } from "../components/icons.tsx";
+import { useIsPhone, useUI } from "../app/ui.tsx";
+import { runCarryOver, settings, toggleDone } from "../data/actions.ts";
+import { useDay, withPastEventsDone, type AgendaItem } from "../data/day.ts";
+import { store, useAll } from "../data/store.ts";
+import { useTheme } from "../theme/theme.tsx";
+
+export function TodayScreen() {
+  const { now, filter, openTask } = useUI();
+  const { colour, study } = useTheme();
+  const phone = useIsPhone();
+  const [, navigate] = useLocation();
+  const day = toDateStr(now);
+  const nowMin = nowMinutes(now);
+  const raw = useDay(day, filter);
+  const items = useMemo(() => withPastEventsDone(raw, nowMin), [raw, nowMin]);
+  const tomorrow = useDay(addDays(day, 1), filter);
+  const allTasks = useAll("task");
+  const habits = useAll("habit");
+  const logs = useAll("habit_log");
+  const [showDone, setShowDone] = useState(false);
+
+  // Carry-over at the start of a new day.
+  useEffect(() => runCarryOver(day), [day]);
+
+  const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done, kind: i.kind }));
+  const sentence = daySentence(sentenceItems, nowMin, study);
+  const progress = progressLine(sentenceItems, nowMin, study);
+
+  const timed = items.filter((i) => i.start != null);
+  const anytime = items.filter((i) => i.start == null);
+  const nextItem = timed.find((i) => !i.done && i.end! > nowMin);
+  const doneTimed = timed.filter((i) => i.done);
+  const evening = nowMin >= 18 * 60 && timed.every((i) => i.done || i.end! <= nowMin);
+  const collapseDone = phone || doneTimed.length >= 4 || evening;
+  const weekCount = tasksThisWeek(allTasks, day).length;
+  const carried = items.filter((i) => i.carried && !i.done).length;
+  const unslotted = tomorrow.filter((i) => i.start == null && !i.done).length;
+
+  const blocks: DayBlock[] = timed.map((i) => ({ id: i.id, start: i.start!, end: i.end!, colour: colour(i.colour) }));
+  const slots: DaySlot[] = habits
+    .filter((h) => !h.archived && h.kind === "slots")
+    .flatMap((h) => {
+      const done = slotsLogged(logs, h.id, day);
+      return h.slots.map((s) => ({ id: `${h.id}-${s}`, at: minutesOf(s), done: done.has(s), label: h.name.toLowerCase() }));
+    });
+
+  const dateLine = phone
+    ? `${dayName(day, true)} ${fromDateStr(day).getDate()} ${fromDateStr(day).toLocaleDateString("en-GB", { month: "short" })}  ·  ${formatTime(timeFromMinutes(nowMin), true)}`
+    : `${study ? formatLongDateStudy(day) : formatLongDate(day)}  ·  ${formatTime(timeFromMinutes(nowMin), true)}`;
+
+  const onAsk = (q: string) => navigate(`/chat?q=${encodeURIComponent(q)}`);
+
+  return (
+    <AppShell
+      filter
+      footer={
+        <footer
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "flex-end",
+            gap: phone ? 16 : "2rem",
+            paddingTop: phone ? 0 : "1.5rem",
+            borderTop: phone ? undefined : study ? "3px double var(--border)" : "1px solid var(--rule)",
+            marginTop: phone ? "auto" : undefined,
+            flexDirection: phone ? "column" : "row",
+          }}
+        >
+          <HabitStrip compact={phone} filter={filter} />
+          <div style={{ flex: phone ? "1 1 auto" : "0 1 520px", minWidth: 260, width: phone ? "100%" : undefined }}>
+            <AddBar voice={phone} entry={phone ? "quick_add" : "add_bar"} onAsk={onAsk} placeholder={phone ? (settings().ai_enabled ? "Add or ask…" : "Add a task…") : undefined} />
+          </div>
+        </footer>
+      }
+    >
+      <main style={{ display: "flex", flexWrap: "wrap", gap: phone ? 22 : "4.5rem", alignItems: "flex-start", flexGrow: 1 }}>
+        <section style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: phone ? 12 : study ? "2.5rem" : "2.75rem" }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: phone ? 13 : study ? 13 : 15,
+              color: "var(--quiet)",
+              letterSpacing: study ? "0.12em" : "0.01em",
+              textTransform: study ? "uppercase" : undefined,
+              whiteSpace: "pre",
+            }}
+          >
+            {dateLine}
+          </p>
+          <h1
+            className="serif"
+            style={{
+              margin: 0,
+              fontSize: phone ? 35 : study ? "clamp(3rem, 5.3vw, 4.75rem)" : "clamp(2.75rem, 4.7vw, 4.25rem)",
+              fontWeight: 300,
+              lineHeight: study ? 1.04 : phone ? 1.08 : 1.06,
+              letterSpacing: study ? "-0.02em" : "-0.03em",
+              maxWidth: "17ch",
+            }}
+          >
+            {sentence.map((s, i) =>
+              s.emphasis ? (
+                study ? (
+                  <em key={i} style={{ color: colour(s.category), fontWeight: 400 }}>{s.text}</em>
+                ) : (
+                  <span key={i} style={{ color: colour(s.category), fontWeight: 400 }}>{s.text}</span>
+                )
+              ) : (
+                <span key={i}>{s.text}</span>
+              ),
+            )}
+          </h1>
+          <p
+            className={study ? "serif" : undefined}
+            style={{ margin: 0, fontSize: phone ? 14 : study ? 20 : 17, fontStyle: study ? "italic" : undefined, color: "var(--quiet)", whiteSpace: "pre-wrap" }}
+          >
+            {evening && !nextItem && tomorrow.some((i) => i.start != null)
+              ? `${progress.split("  ·  ")[0]}  ·  tomorrow starts at ${formatTime(timeFromMinutes(tomorrow.find((i) => i.start != null)!.start!))}`
+              : progress}
+          </p>
+          <div style={{ marginTop: phone ? 10 : 0 }}>
+            <DayLine blocks={blocks} slots={slots} now={nowMin} compact={phone} from={phone ? 8 * 60 : 7 * 60} to={phone ? 22 * 60 : 23 * 60} />
+          </div>
+        </section>
+
+        <section aria-label="Today’s agenda" style={{ flex: "1 1 380px", minWidth: 0, display: "flex", flexDirection: "column", gap: "2.25rem", paddingTop: phone ? 0 : "0.25rem" }}>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {!phone && <p className="label" style={{ marginBottom: "0.75rem" }}>Today</p>}
+
+            {collapseDone && doneTimed.length > 0 && !showDone && !phone && (
+              <DoneSummary items={doneTimed} onClick={() => setShowDone(true)} />
+            )}
+            {timed.map((i) => {
+              if (i.done && collapseDone && !showDone) return null;
+              const isNext = i.id === nextItem?.id;
+              return <AgendaRow key={i.id} item={i} next={isNext} phone={phone} onOpen={() => i.task && openTask(i.task.id)} />;
+            })}
+            {anytime.length > 0 && phone &&
+              anytime.filter((i) => !i.done).map((i) => <AgendaRow key={i.id} item={i} phone onOpen={() => i.task && openTask(i.task.id)} />)}
+            {phone && (doneTimed.length > 0 || anytime.some((i) => i.done)) && (
+              <DoneSummary items={[...doneTimed, ...anytime.filter((i) => i.done)]} onClick={() => setShowDone((s) => !s)} />
+            )}
+            {timed.length > 0 && <div style={{ borderTop: "1px solid var(--rule)" }} />}
+            {timed.length === 0 && !phone && (
+              <p className="quiet" style={{ margin: 0, padding: "14px 0", borderTop: "1px solid var(--rule)", borderBottom: "1px solid var(--rule)" }}>
+                Nothing at a set time.
+              </p>
+            )}
+          </div>
+
+          {!phone && anytime.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <p className="label" style={{ marginBottom: "0.5rem" }}>Anytime</p>
+              {anytime.map((i) => (
+                <AnytimeRow key={i.id} item={i} onOpen={() => i.task && openTask(i.task.id)} />
+              ))}
+            </div>
+          )}
+
+          {(weekCount > 0 || carried > 0) && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              {carried > 0 && <p className="quiet" style={{ margin: 0, fontSize: 14 }}>{carried} carried over from earlier</p>}
+              {weekCount > 0 && (
+                <Link href="/week" className="quiet" style={{ fontSize: 14, textDecoration: "none" }}>
+                  {weekCount} {weekCount === 1 ? "task" : "tasks"} for this week, no day yet
+                </Link>
+              )}
+            </div>
+          )}
+
+          {evening && !phone && tomorrow.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <p className="label" style={{ marginBottom: "0.75rem" }}>
+                Tomorrow  ·  {dayName(addDays(day, 1), true)} {fromDateStr(addDays(day, 1)).getDate()}
+              </p>
+              {tomorrow
+                .filter((i) => i.start != null)
+                .map((i) => (
+                  <div key={i.id} style={{ display: "grid", gridTemplateColumns: "64px minmax(0,1fr)", alignItems: "baseline", padding: "10px 0", borderTop: "1px solid var(--rule)" }}>
+                    <span className="quiet tabular" style={{ fontSize: 14 }}>{formatTime(timeFromMinutes(i.start!))}</span>
+                    <div className="serif" style={{ fontSize: study ? 24 : 22, letterSpacing: "-0.01em", paddingLeft: 12 }}>{i.title}</div>
+                  </div>
+                ))}
+              {unslotted > 0 && (
+                <Link
+                  href="/week"
+                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 0", borderTop: "1px solid var(--rule)", borderBottom: "1px solid var(--rule)", textDecoration: "none", color: colour("work"), fontSize: 16 }}
+                >
+                  <span>{unslotted} {unslotted === 1 ? "task still needs" : "tasks still need"} a slot. Find time for {unslotted === 1 ? "it" : "them"}</span>
+                  <IconArrowRight size={18} />
+                </Link>
+              )}
+            </div>
+          )}
+        </section>
+      </main>
+    </AppShell>
+  );
+}
+
+function DoneSummary({ items, onClick }: { items: AgendaItem[]; onClick: () => void }) {
+  const { study } = useTheme();
+  const names = items.map((i, idx) => (idx === 0 ? i.title : i.title.charAt(0).toLowerCase() + i.title.slice(1)));
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={study ? "serif" : undefined}
+      style={{
+        textAlign: "left",
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 16,
+        padding: "14px 0",
+        minHeight: 44,
+        border: "none",
+        borderTop: "1px solid var(--rule)",
+        background: "transparent",
+        color: "var(--done)",
+        fontSize: 18,
+        cursor: "pointer",
+      }}
+    >
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{names.join(", ")}</span>
+      <span style={{ fontSize: 13, whiteSpace: "nowrap" }}>{items.length} done</span>
+    </button>
+  );
+}
+
+function meta(i: AgendaItem): string {
+  const parts: string[] = [];
+  if (i.projectName) parts.push(i.projectName);
+  else if (i.category) {
+    const c = store.get("category", i.category);
+    if (c) parts.push(c.name);
+  }
+  if (i.calendarName) parts.push(i.calendarName);
+  if (i.start != null && i.end != null) parts.push(formatDuration(i.end - i.start));
+  return parts.join("  ·  ");
+}
+
+export function AgendaRow({ item: i, next, phone, onOpen }: { item: AgendaItem; next?: boolean; phone?: boolean; onOpen: () => void }) {
+  const { colour, study } = useTheme();
+  const time = i.start != null ? formatTime(timeFromMinutes(i.start)) : i.due != null ? `by ${formatTime(timeFromMinutes(i.due))}` : phone ? "Any" : "";
+  const m = meta(i);
+  const titleSize = next ? (phone ? 24 : study ? 31 : 28) : phone ? 19 : study ? 24 : 22;
+  const canToggle = i.kind === "task" && i.task;
+  return (
+    <div
+      onClick={onOpen}
+      style={{
+        display: "grid",
+        gridTemplateColumns: `${phone ? 50 : 64}px minmax(0, 1fr) 44px`,
+        alignItems: "center",
+        padding: next ? (phone ? "14px 0" : "16px 0") : i.done ? (study ? "8px 0" : "10px 0") : phone ? "8px 0" : "10px 0",
+        borderTop: `1px solid ${next ? "var(--accent-rule)" : "var(--rule)"}`,
+        cursor: i.task ? "pointer" : undefined,
+      }}
+    >
+      <span className="tabular" style={{ fontSize: phone || study ? 13 : 14, color: next ? "var(--text)" : "var(--quiet)", fontWeight: next ? 500 : undefined }}>
+        {time}
+      </span>
+      <div style={{ display: "flex", flexDirection: "column", gap: next ? 4 : 3, minWidth: 0 }}>
+        <div
+          className="serif"
+          style={{
+            fontSize: titleSize,
+            fontStyle: next && study ? "italic" : undefined,
+            color: i.done ? "var(--done)" : next && study ? colour(i.colour) : "var(--text)",
+            letterSpacing: next ? (study ? "-0.01em" : "-0.02em") : "-0.01em",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {i.title}
+        </div>
+        {!i.done && m && (!phone || next) && (
+          <div style={{ fontSize: phone ? 12 : 13, color: "var(--quiet)", display: "flex", alignItems: "center", gap: phone ? 6 : 8 }}>
+            {i.colour && !(next && study) && <span className="dot sm" style={{ background: colour(i.colour) }} />}
+            {m}
+          </div>
+        )}
+      </div>
+      {canToggle ? (
+        <SoftCircle done={i.done} next={next} small={phone && !next} label={i.title} onToggle={() => toggleDone(i.task!)} />
+      ) : (
+        <span />
+      )}
+    </div>
+  );
+}
+
+function AnytimeRow({ item: i, onOpen }: { item: AgendaItem; onOpen: () => void }) {
+  const { study } = useTheme();
+  return (
+    <div
+      onClick={onOpen}
+      className={study ? "serif" : undefined}
+      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: study ? 19 : 17, color: i.done ? "var(--done)" : "var(--text)", cursor: "pointer", gap: 12 }}
+    >
+      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+        {i.title}
+        {i.due != null && !i.done && <span className="quiet" style={{ fontSize: 14, marginLeft: 10 }}>by {formatTime(timeFromMinutes(i.due))}</span>}
+      </span>
+      {i.task && <SoftCircle done={i.done} small label={i.title} onToggle={() => toggleDone(i.task!)} />}
+    </div>
+  );
+}

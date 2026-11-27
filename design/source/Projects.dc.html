@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Projects — desktop, Ink</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#EEEAE0}a:hover{color:#F07A4A}
+</style>
+</helmet>
+<div style="min-height: 920px; box-sizing: border-box; background: #12110F; color: #EEEAE0; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-direction: column; gap: 2.5rem">
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem">
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 2rem; font-size: 15px">
+      <a href="#" style="text-decoration: none; color: #9B968A; padding-bottom: 6px">Today</a>
+      <a href="#" style="text-decoration: none; color: #9B968A; padding-bottom: 6px">Week</a>
+      <a href="#" style="text-decoration: none; color: #9B968A; padding-bottom: 6px">Inbox</a>
+      <a href="#" style="text-decoration: none; color: #EEEAE0; font-weight: 500; padding-bottom: 6px; border-bottom: 1.5px solid #EEEAE0">Projects</a>
+      <a href="#" style="text-decoration: none; color: #9B968A; padding-bottom: 6px">Habits</a>
+      <a href="#" style="text-decoration: none; color: #9B968A; padding-bottom: 6px">Review</a>
+    </nav>
+    <button style="font: inherit; font-size: 14px; height: 40px; padding: 0 18px; border-radius: 999px; border: none; background: #EEEAE0; color: #12110F; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New project</button>
+  </header>
+
+  <h1 style="margin: 0; font-size: 3.5rem; font-weight: 300; line-height: 1.06; letter-spacing: -0.03em; max-width: 26ch">Six active projects. The <span style="color: {{work}}; font-weight: 400">Exo app</span> is the busiest, and nothing is overdue.</h1>
+
+  <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+    <section style="display: flex; flex-direction: column">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px">
+        <span style="font-size: 13px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase; display: flex; align-items: center; gap: 8px"><span style="{{g.dot}}"></span>{{g.name}}</span>
+        <span style="font-size: 13px; color: #9B968A">{{g.calendar}}</span>
+      </div>
+      <sc-for list="{{g.projects}}" as="p" hint-placeholder-count="3">
+        <a href="#" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 140px 140px 120px; gap: 24px; align-items: center; padding: 16px 0; border-top: 1px solid #2B2A26; text-decoration: none; color: #EEEAE0">
+          <span style="font-size: 28px; font-weight: 300; letter-spacing: -0.02em">{{p.name}}</span>
+          <span style="display: flex; flex-direction: column; gap: 6px"><span style="height: 3px; border-radius: 2px; background: #2B2A26; position: relative; overflow: hidden"><span style="{{p.bar}}"></span></span><span style="font-size: 12px; color: #9B968A">{{p.progress}}</span></span>
+          <span style="font-size: 14px">{{p.open}}</span>
+          <span style="font-size: 14px; color: #9B968A">{{p.hours}}</span>
+          <span style="font-size: 14px; color: #9B968A; text-align: right">{{p.due}}</span>
+        </a>
+      </sc-for>
+    </section>
+  </sc-for>
+
+  <a href="#" style="font-size: 14px; color: #9B968A; text-decoration: none">4 archived projects →</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"work":{"editor":"color","default":"#F07A4A","section":"Category colours"},"personal":{"editor":"color","default":"#7FB3D1","section":"Category colours"},"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const work = this.props.work ?? '#F07A4A';
+    const personal = this.props.personal ?? '#7FB3D1';
+    const p = (name, done, total, hours, due, c) => ({
+      name, hours, due,
+      open: `${total - done} open`,
+      progress: `${done} of ${total} done`,
+      bar: `position: absolute; left: 0; top: 0; bottom: 0; width: ${Math.round(done / total * 100)}%; background: ${c}`
+    });
+    const dot = (c) => c ? `width: 8px; height: 8px; border-radius: 50%; background: ${c}` : 'width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #9B968A; box-sizing: border-box';
+    return {
+      work, personal,
+      groups: [
+        { name: 'Work', dot: dot(work), calendar: 'Syncs to work · Work calendar', projects: [
+          p('Exo app', 8, 22, '15 h this week', 'Due 12 Dec', work),
+          p('Q4 planning', 9, 12, '5 h this week', 'Due 5 Dec', work),
+          p('Hiring', 2, 4, '1 h this week', 'No date', work)
+        ] },
+        { name: 'Personal', dot: dot(personal), calendar: 'Syncs to me · Personal calendar', projects: [
+          p('Health', 3, 5, '4 h this week', 'Ongoing', personal),
+          p('Home', 2, 6, '1 h this week', 'No date', personal)
+        ] },
+        { name: 'No category', dot: dot(null), calendar: 'Not synced', projects: [
+          p('Hours', 5, 11, '2 h this week', 'No date', '#9B968A')
+        ] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

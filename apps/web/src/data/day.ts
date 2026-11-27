@@ -1,0 +1,123 @@
+// Day model shared by Today, Ambient, Close the day and widgets: tasks and calendar events for one day,
+// with categories resolved, ordered for the agenda.
+
+import { useMemo } from "react";
+import {
+  compareToday, isWeekend, minutesOf, taskCategory,
+  type CalendarEvent, type DateStr, type Task,
+} from "@hours/shared";
+import { store, useStoreVersion } from "./store.ts";
+
+export interface AgendaItem {
+  id: string;
+  kind: "task" | "event";
+  title: string;
+  start: number | null;
+  end: number | null;
+  due: number | null;
+  category: string | null;
+  /** Category colour key or hex. */
+  colour: string | null;
+  project: string | null;
+  projectName: string | null;
+  calendarName: string | null;
+  done: boolean;
+  carried: boolean;
+  task?: Task;
+  event?: CalendarEvent;
+}
+
+export function eventCategory(e: CalendarEvent): string | null {
+  const link = store.all("meeting_link").find((l) => l.google_event_id === e.google_event_id);
+  if (link) {
+    const p = store.get("project", link.project);
+    if (p?.category) return p.category;
+  }
+  const c = store.all("category").find((c) => c.default_calendar === e.calendar);
+  return c?.id ?? null;
+}
+
+export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
+  const projects = store.map("project");
+  const categories = store.map("category");
+  const calendars = store.map("calendar");
+  const weekend = isWeekend(day);
+  const items: AgendaItem[] = [];
+
+  const tasks = store.all("task").filter((t) => t.date === day).sort(compareToday);
+  for (const t of tasks) {
+    const cat = taskCategory(t, projects);
+    const p = t.project ? projects.get(t.project) : undefined;
+    const start = t.start_time ? minutesOf(t.start_time) : null;
+    items.push({
+      id: t.id,
+      kind: "task",
+      title: t.title,
+      start,
+      end: start != null ? start + (t.duration ?? 30) : null,
+      due: t.due_time ? minutesOf(t.due_time) : null,
+      category: cat,
+      colour: cat ? (categories.get(cat)?.colour ?? null) : null,
+      project: t.project,
+      projectName: p?.name ?? null,
+      calendarName: null,
+      done: !!t.completed_at,
+      carried: !!t.carried_over_from && t.carried_over_from < day,
+      task: t,
+    });
+  }
+
+  for (const e of store.all("event")) {
+    if (e.date !== day || e.all_day || !e.start_time) continue;
+    const cal = calendars.get(e.calendar);
+    if (cal && !cal.visible) continue;
+    // Events Hours created for a task are already shown as the task.
+    if (e.owned_by_hours && tasks.some((t) => t.google_event_id === e.google_event_id)) continue;
+    const cat = eventCategory(e);
+    const start = minutesOf(e.start_time);
+    const link = store.all("meeting_link").find((l) => l.google_event_id === e.google_event_id);
+    const p = link ? projects.get(link.project) : undefined;
+    items.push({
+      id: e.id,
+      kind: "event",
+      title: e.title,
+      start,
+      end: e.end_time ? minutesOf(e.end_time) : start + 30,
+      due: null,
+      category: cat,
+      colour: cat ? (categories.get(cat)?.colour ?? null) : null,
+      project: p?.id ?? null,
+      projectName: p?.name ?? null,
+      calendarName: cal?.name ?? null,
+      done: false,
+      carried: false,
+      event: e,
+    });
+  }
+
+  return items
+    .filter((i) => {
+      if (filter !== "all" && i.category !== filter) return false;
+      if (weekend && i.category && categories.get(i.category)?.quiet_weekends) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const ra = a.start != null ? 0 : a.due != null ? 1 : 2;
+      const rb = b.start != null ? 0 : b.due != null ? 1 : 2;
+      if (ra !== rb) return ra - rb;
+      if (ra === 0) return a.start! - b.start!;
+      if (ra === 1) return a.due! - b.due!;
+      return 0;
+    });
+}
+
+/** Events end on their own; treat a past event as done for progress and the sentence. */
+export function withPastEventsDone(items: AgendaItem[], nowMin: number): AgendaItem[] {
+  return items.map((i) => (i.kind === "event" && i.end != null && i.end <= nowMin ? { ...i, done: true } : i));
+}
+
+export function useDay(day: DateStr, filter = "all"): AgendaItem[] {
+  const v = useStoreVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => buildDay(day, filter), [day, filter, v]);
+}

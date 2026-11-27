@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ambient mode — desktop, Ink</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#EEEAE0}a:hover{color:#F07A4A}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #0E0D0B; color: #EEEAE0; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 3rem 4.5rem 2.5rem; display: flex; flex-direction: column; justify-content: space-between; gap: 3rem">
+  <div style="display: flex; justify-content: space-between; font-size: 15px; color: #8E897D">
+    <span>Friday, 27 November</span>
+    <span style="font-size: 22px; font-weight: 300; color: #EEEAE0; font-variant-numeric: tabular-nums">3:12</span>
+  </div>
+
+  <h1 style="margin: 0; font-size: 6rem; font-weight: 200; line-height: 1.02; letter-spacing: -0.035em; max-width: 16ch"><span style="color: {{work}}; font-weight: 300">Design sync</span> in eighteen minutes. Then the long stretch for the <span style="color: {{work}}; font-weight: 300">onboarding flow</span>.</h1>
+
+  <div style="display: flex; flex-direction: column; gap: 2.5rem">
+    <div style="position: relative; height: 70px" role="img" aria-label="Day timeline, now at 3:12 pm">
+      <span style="position: absolute; left: 6.25%; top: 0; font-size: 13px; color: #8E897D">8</span>
+      <span style="position: absolute; left: 31.25%; top: 0; font-size: 13px; color: #8E897D">12</span>
+      <span style="position: absolute; left: 56.25%; top: 0; font-size: 13px; color: #8E897D">4</span>
+      <span style="position: absolute; left: 81.25%; top: 0; font-size: 13px; color: #8E897D">8</span>
+      <div style="position: absolute; left: 0; right: 0; top: 44px; height: 1px; background: #2B2A26"></div>
+      <div style="position: absolute; left: 0; width: 51.25%; top: 44px; height: 1px; background: #EEEAE0; opacity: 0.3"></div>
+      <div style="position: absolute; left: 12.5%; width: 3.1%; top: 40px; height: 9px; border-radius: 5px; background: {{work}}; opacity: 0.25"></div>
+      <div style="position: absolute; left: 18.75%; width: 9.4%; top: 40px; height: 9px; border-radius: 5px; background: {{work}}; opacity: 0.25"></div>
+      <div style="position: absolute; left: 34.4%; width: 6.25%; top: 40px; height: 9px; border-radius: 5px; background: {{personal}}; opacity: 0.25"></div>
+      <div style="position: absolute; left: 53.1%; width: 4.7%; top: 40px; height: 9px; border-radius: 5px; background: {{work}}"></div>
+      <div style="position: absolute; left: 59.4%; width: 9.4%; top: 40px; height: 9px; border-radius: 5px; background: {{work}}"></div>
+      <div style="position: absolute; left: 68.75%; width: 6.25%; top: 40px; height: 9px; border-radius: 5px; background: {{personal}}"></div>
+      <div style="position: absolute; left: 51.25%; top: 24px; width: 1px; height: 42px; background: #EEEAE0"></div>
+      <div style="position: absolute; left: calc(51.25% - 5px); top: 39px; width: 11px; height: 11px; border-radius: 50%; background: #EEEAE0"></div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2rem">
+      <p style="margin: 0; font-size: 17px; color: #8E897D">4 of 9 done &#160;·&#160; then <span style="color: #EEEAE0">Gym at 6</span></p>
+      <div style="display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 20px; border-radius: 999px; border: 1px solid #2B2A26">
+        <span style="font-size: 15px">An hour and a half since your last glass of water</span>
+        <button style="font: inherit; font-size: 14px; height: 40px; padding: 0 16px; border-radius: 999px; border: none; background: {{personal}}; color: #0E0D0B; font-weight: 500">+1 glass</button>
+      </div>
+    </div>
+    <p style="margin: 0; text-align: center; font-size: 12px; color: #8E897D">Esc to leave ambient mode</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"work":{"editor":"color","default":"#F07A4A","section":"Category colours"},"personal":{"editor":"color","default":"#7FB3D1","section":"Category colours"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { work: this.props.work ?? '#F07A4A', personal: this.props.personal ?? '#7FB3D1' };
+  }
+}
+</script>
+</body>
+</html>

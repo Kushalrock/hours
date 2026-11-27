@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings, calendars — desktop, Paper</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#17160F}a:hover{color:#B04A22}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; background: #F3F0E8; color: #17160F; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-wrap: wrap; gap: 4rem; align-items: flex-start">
+  <nav aria-label="Settings" style="flex: 1 1 220px; max-width: 260px; display: flex; flex-direction: column; gap: 2px">
+    <span style="font-size: 30px; font-weight: 300; letter-spacing: -0.02em; padding-bottom: 18px">Settings</span>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Account</a>
+    <a href="#" aria-current="page" style="text-decoration: none; color: #17160F; font-weight: 500; font-size: 16px; padding: 10px 0 10px 14px; border-left: 1.5px solid #17160F">Calendars</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Categories</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">New tasks</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Assistant</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Notifications</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Appearance</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Data</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Server</a>
+  </nav>
+
+  <main style="flex: 999 1 640px; min-width: 0; max-width: 940px; display: flex; flex-direction: column; gap: 2rem">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <h1 style="margin: 0; font-size: 3rem; font-weight: 300; letter-spacing: -0.03em">Calendars</h1>
+        <p style="margin: 0; font-size: 16px; color: #66625A; max-width: 58ch">Choose how each calendar syncs. You picked these during setup; change them any time.</p>
+      </div>
+      <span style="font-size: 14px; color: #66625A">Synced 2 minutes ago &#160;·&#160; <a href="#">Sync now</a></span>
+    </div>
+
+    <dl style="margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 18px 0; border-top: 1px solid #DEDAD0; border-bottom: 1px solid #DEDAD0">
+      <div><dt style="font-size: 15px; font-weight: 500">Two-way</dt><dd style="margin: 4px 0 0; font-size: 13px; color: #66625A; line-height: 1.4">Events come in; tasks you put on the calendar go out; changes flow both ways</dd></div>
+      <div><dt style="font-size: 15px; font-weight: 500">From Google</dt><dd style="margin: 4px 0 0; font-size: 13px; color: #66625A; line-height: 1.4">Events show in Hours; nothing is written back</dd></div>
+      <div><dt style="font-size: 15px; font-weight: 500">To Google</dt><dd style="margin: 4px 0 0; font-size: 13px; color: #66625A; line-height: 1.4">Hours writes tasks there; its other events stay out of Hours</dd></div>
+      <div><dt style="font-size: 15px; font-weight: 500">Off</dt><dd style="margin: 4px 0 0; font-size: 13px; color: #66625A; line-height: 1.4">Ignored completely</dd></div>
+    </dl>
+
+    <sc-for list="{{accounts}}" as="a" hint-placeholder-count="2">
+      <section style="display: flex; flex-direction: column">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px"><span style="font-size: 20px">{{a.name}}</span><span style="font-size: 13px; color: #66625A">{{a.email}}</span></div>
+        <sc-for list="{{a.cals}}" as="c" hint-placeholder-count="3">
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 12px 0; border-top: 1px solid #DEDAD0">
+            <div style="display: flex; align-items: center; gap: 12px; min-width: 0">
+              <span style="{{c.swatch}}"></span>
+              <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 17px">{{c.name}}</span><span style="font-size: 12px; color: #66625A">{{c.note}}</span></div>
+            </div>
+            <div role="radiogroup" aria-label="Sync mode" style="display: flex; padding: 3px; border-radius: 999px; border: 1px solid #D6D1C4; background: #FBFAF6">
+              <sc-for list="{{c.modes}}" as="m" hint-placeholder-count="4">
+                <button role="radio" aria-checked="{{m.on}}" style="{{m.style}}">{{m.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+    </sc-for>
+
+    <button style="align-self: flex-start; font: inherit; font-size: 15px; height: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">+ Connect another Google account</button>
+    <p style="margin: 0; font-size: 13px; color: #66625A; max-width: 70ch">Only Two-way and To Google calendars can be a default calendar, because Hours needs to write to them. Moving a meeting you don’t own is never possible from Hours.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Two-way', 'From Google', 'To Google', 'Off'];
+    const cal = (name, colour, note, mode) => ({
+      name, note,
+      swatch: `flex-shrink: 0; width: 12px; height: 12px; border-radius: 3px; background: ${colour}; opacity: ${mode === 3 ? 0.35 : 1}`,
+      modes: labels.map((label, i) => ({
+        label, on: i === mode ? 'true' : 'false',
+        style: `font: inherit; font-size: 13px; height: 36px; padding: 0 14px; border-radius: 999px; border: none; cursor: pointer; ${i === mode ? 'background: #17160F; color: #F3F0E8;' : 'background: transparent; color: #66625A;'}`
+      }))
+    });
+    return {
+      accounts: [
+        { name: 'Personal account', email: 'Google · personal', cals: [
+          cal('Personal', '#2D5F7A', 'Default for Personal and for new tasks', 0),
+          cal('Birthdays', '#7A5E22', 'Read only in Google', 1),
+          cal('Holidays in India', '#2E6650', 'Read only in Google', 1)
+        ] },
+        { name: 'Work account', email: 'Google Workspace · work', cals: [
+          cal('Work', '#B04A22', 'Default for Work', 0),
+          cal('Focus blocks', '#9A3B5C', 'Hours writes Exo focus time here', 2),
+          cal('Team out of office', '#66625A', 'Shared by the team', 1),
+          cal('Old project archive', '#8A8578', 'Not shown anywhere', 3)
+        ] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "@hours/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "migrate": "bun src/migrate.ts",
+    "cli": "bun src/cli.ts"
+  },
+  "dependencies": {
+    "@hours/shared": "workspace:*",
+    "hono": "^4.13.23"
+  }
+}

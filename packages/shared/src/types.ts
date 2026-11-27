@@ -1,0 +1,241 @@
+// Entity shapes shared by every client and the server.
+// Every syncable record carries id (ULID), updated_at (HLC string) and deleted (soft delete).
+
+/** Local calendar date, `YYYY-MM-DD`. */
+export type DateStr = string;
+/** Local wall-clock time, `HH:MM` (24 h). */
+export type TimeStr = string;
+/** Hybrid logical clock value, see hlc.ts. Sortable as a string. */
+export type HLC = string;
+
+export interface SyncBase {
+  id: string;
+  updated_at: HLC;
+  deleted: boolean;
+}
+
+export type SyncMode = "two_way" | "from_google" | "to_google" | "off";
+export type TriState = "on" | "off" | "inherit";
+export type Priority = "none" | "low" | "medium" | "high";
+
+export interface WorkingHours {
+  /** 0 = Sunday … 6 = Saturday */
+  days: number[];
+  start: TimeStr;
+  end: TimeStr;
+}
+
+export interface CalendarAccount extends SyncBase {
+  google_email: string;
+}
+
+export interface Calendar extends SyncBase {
+  account: string;
+  google_id: string;
+  name: string;
+  colour: string;
+  sync_mode: SyncMode;
+  visible: boolean;
+}
+
+export interface Category extends SyncBase {
+  name: string;
+  /** Colour key or hex. Keys `work` / `personal` resolve through the active theme. */
+  colour: string;
+  default_calendar: string | null;
+  sync_tasks: TriState;
+  working_hours: WorkingHours | null;
+  quiet_weekends: boolean;
+  order: number;
+  archived: boolean;
+}
+
+export interface Project extends SyncBase {
+  name: string;
+  category: string | null;
+  calendar_override: string | null;
+  sync_tasks: TriState;
+  due_date: DateStr | null;
+  notes: string;
+  order: number;
+  archived: boolean;
+}
+
+export interface Task extends SyncBase {
+  title: string;
+  notes: string;
+  /** Explicitly parked. Only meaningful when date and week are empty. */
+  someday: boolean;
+  /** Monday of the week for "this week" tasks with no day. */
+  week: DateStr | null;
+  date: DateStr | null;
+  start_time: TimeStr | null;
+  due_time: TimeStr | null;
+  /** Minutes. */
+  duration: number | null;
+  project: string | null;
+  category: string | null;
+  priority: Priority;
+  tags: string[];
+  sync_to_calendar: TriState;
+  calendar: string | null;
+  google_event_id: string | null;
+  /** RFC 5545 RRULE body, e.g. `FREQ=WEEKLY;BYDAY=MO`. `X-AFTER-DONE` marks "every N days after done". */
+  recurrence: string | null;
+  completed_at: string | null;
+  carried_over_from: DateStr | null;
+  order: number;
+}
+
+export interface Subtask extends SyncBase {
+  task: string;
+  title: string;
+  done: boolean;
+  order: number;
+}
+
+export type ReminderKind = "relative" | "absolute" | "interval" | "slot_follow_up";
+
+export interface Reminder extends SyncBase {
+  target_type: "task" | "habit";
+  target: string;
+  kind: ReminderKind;
+  /** Minutes before start (relative), minutes between (interval) or minutes after slot (follow-up). */
+  offset: number | null;
+  /** ISO datetime for absolute reminders. */
+  time: string | null;
+  /** Interval window. */
+  window_start: TimeStr | null;
+  window_end: TimeStr | null;
+  repeat_until_done: boolean;
+  quiet_in_meetings: boolean;
+}
+
+export interface MeetingLink extends SyncBase {
+  google_event_id: string;
+  calendar: string;
+  project: string;
+}
+
+/** Google event mirrored into Hours (read-only unless Hours created it). */
+export interface CalendarEvent extends SyncBase {
+  calendar: string;
+  google_event_id: string;
+  title: string;
+  date: DateStr;
+  start_time: TimeStr | null;
+  end_time: TimeStr | null;
+  all_day: boolean;
+  owned_by_hours: boolean;
+}
+
+export type HabitSchedule =
+  | { type: "daily" }
+  | { type: "weekdays"; days: number[] }
+  | { type: "per_week"; times: number };
+
+export interface Habit extends SyncBase {
+  name: string;
+  category: string | null;
+  kind: "counter" | "slots";
+  target: number;
+  slots: TimeStr[];
+  schedule: HabitSchedule;
+  order: number;
+  archived: boolean;
+}
+
+export interface HabitLog extends SyncBase {
+  habit: string;
+  logged_at: string;
+  date: DateStr;
+  count: number;
+  slot: TimeStr | null;
+}
+
+export interface TimeEntry extends SyncBase {
+  task: string | null;
+  project: string | null;
+  category: string | null;
+  /** ISO datetimes. */
+  start: string;
+  end: string | null;
+  source: "planned" | "timer" | "added";
+  reviewed: boolean;
+  /** For planned/added entries without a task. */
+  label: string | null;
+  /** Planned block marked as not happened in Close the day. */
+  skipped: boolean;
+}
+
+export interface DayClose extends SyncBase {
+  date: DateStr;
+  closed_at: string;
+}
+
+export interface EntryPointRule {
+  entry: "command_bar" | "add_bar" | "quick_add" | "widget" | "voice";
+  days: number[];
+  start: TimeStr;
+  end: TimeStr;
+  category: string | null;
+  project: string | null;
+}
+
+/** One per user; id is always "settings". */
+export interface Settings extends SyncBase {
+  default_calendar: string | null;
+  default_category: string | null;
+  default_project: string | null;
+  undated_goes_to: "inbox" | "today";
+  default_duration: number;
+  default_reminder: number | null;
+  sync_new_tasks: boolean;
+  entry_point_rules: EntryPointRule[];
+  quiet_hours: { start: TimeStr; end: TimeStr } | null;
+  completed_event: "mark_done" | "delete";
+  ai_enabled: boolean;
+  ai_privacy: "totals" | "titles" | "titles_notes";
+  ai_models: { quick: string; planning: string; fallbacks: string[] };
+  close_day_prompt: "every_evening" | "when_off" | "never";
+  summaries: { morning: boolean; evening: boolean; sunday_review: boolean };
+}
+
+export interface EntityMap {
+  calendar_account: CalendarAccount;
+  calendar: Calendar;
+  category: Category;
+  project: Project;
+  task: Task;
+  subtask: Subtask;
+  reminder: Reminder;
+  meeting_link: MeetingLink;
+  event: CalendarEvent;
+  habit: Habit;
+  habit_log: HabitLog;
+  time_entry: TimeEntry;
+  day_close: DayClose;
+  settings: Settings;
+}
+
+export type EntityName = keyof EntityMap;
+
+export const ENTITY_NAMES: EntityName[] = [
+  "calendar_account",
+  "calendar",
+  "category",
+  "project",
+  "task",
+  "subtask",
+  "reminder",
+  "meeting_link",
+  "event",
+  "habit",
+  "habit_log",
+  "time_entry",
+  "day_close",
+  "settings",
+];
+
+/** Entities only the server writes (clients treat them as read-only). */
+export const SERVER_OWNED: EntityName[] = ["calendar_account", "calendar", "event"];

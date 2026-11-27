@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+apps/desktop/src-tauri/target/
+apps/android/android/app/build/
+.DS_Store

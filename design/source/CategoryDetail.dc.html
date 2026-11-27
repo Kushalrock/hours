@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Category detail, Work — desktop, Ink</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#EEEAE0}a:hover{color:#F07A4A}
+</style>
+</helmet>
+<div style="min-height: 980px; box-sizing: border-box; background: #12110F; color: #EEEAE0; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-direction: column; gap: 2.25rem">
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem">
+    <a href="#" style="display: flex; align-items: center; gap: 6px; height: 44px; font-size: 15px; color: #9B968A; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Projects</a>
+    <div style="display: flex; gap: 8px">
+      <button style="font: inherit; font-size: 14px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #3A3833; background: transparent; color: #EEEAE0">New project in Work</button>
+      <button style="font: inherit; font-size: 14px; height: 40px; padding: 0 16px; border-radius: 999px; border: none; background: #EEEAE0; color: #12110F">Add task</button>
+    </div>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 0.9rem">
+    <p style="margin: 0; font-size: 15px; color: #9B968A">Category &#160;·&#160; syncs to the Work account’s Work calendar</p>
+    <h1 style="margin: 0; display: flex; align-items: center; gap: 22px; font-size: 5.5rem; font-weight: 300; line-height: 1; letter-spacing: -0.04em"><span style="width: 34px; height: 34px; border-radius: 50%; background: {{work}}"></span>Work</h1>
+    <p style="margin: 0; font-size: 26px; font-weight: 300; line-height: 1.3; letter-spacing: -0.01em; max-width: 50ch; color: #D6D2C8">Twenty-seven hours this week across three projects and thirteen meetings. The <span style="color: {{work}}; font-weight: 400">Exo app</span> took more than half.</p>
+  </section>
+
+  <main style="display: flex; flex-wrap: wrap; gap: 4rem; align-items: flex-start">
+    <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 2.25rem">
+      <section aria-label="Projects in Work" style="display: flex; flex-direction: column">
+        <span style="font-size: 13px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 8px">Projects · 3</span>
+        <sc-for list="{{projects}}" as="p" hint-placeholder-count="3">
+          <a href="#" style="display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 110px 130px; gap: 22px; align-items: center; padding: 14px 0; border-top: 1px solid #2B2A26; text-decoration: none; color: #EEEAE0">
+            <span style="font-size: 26px; font-weight: 300; letter-spacing: -0.02em">{{p.name}}</span>
+            <span style="display: flex; flex-direction: column; gap: 6px"><span style="height: 3px; border-radius: 2px; background: #2B2A26; position: relative; overflow: hidden"><span style="{{p.bar}}"></span></span><span style="font-size: 12px; color: #9B968A">{{p.progress}}</span></span>
+            <span style="font-size: 14px">{{p.hours}}</span>
+            <span style="font-size: 14px; color: #9B968A; text-align: right">{{p.due}}</span>
+          </a>
+        </sc-for>
+      </section>
+
+      <section aria-label="Tasks without a project" style="display: flex; flex-direction: column">
+        <span style="font-size: 13px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 8px">Work tasks without a project · 3</span>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 160px 44px; align-items: center; gap: 16px; border-top: 1px solid #2B2A26"><span style="font-size: 19px">Expense report for November</span><span style="font-size: 13px; color: #9B968A; text-align: right">Mon 30 · by 6 pm</span><button aria-label="Mark Expense report done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #55524B; box-sizing: border-box"></span></button></div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 160px 44px; align-items: center; gap: 16px; border-top: 1px solid #2B2A26"><span style="font-size: 19px">Book a room for the team offsite</span><span style="font-size: 13px; color: #9B968A; text-align: right">This week</span><button aria-label="Mark Book a room done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #55524B; box-sizing: border-box"></span></button></div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 160px 44px; align-items: center; gap: 16px; border-top: 1px solid #2B2A26; border-bottom: 1px solid #2B2A26"><span style="font-size: 19px">Draft Q1 goals</span><span style="font-size: 13px; color: #9B968A; text-align: right">This week</span><button aria-label="Mark Draft Q1 goals done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #55524B; box-sizing: border-box"></span></button></div>
+      </section>
+
+      <section aria-label="Upcoming meetings" style="display: flex; flex-direction: column">
+        <span style="font-size: 13px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 8px">Coming up on the Work calendar</span>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 180px; gap: 16px; align-items: center; min-height: 48px; border-top: 1px solid #2B2A26"><span style="font-size: 14px; color: #9B968A">Today, 3:30</span><span style="font-size: 18px">Design sync</span><span style="font-size: 13px; color: #9B968A; text-align: right">Exo app</span></div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 180px; gap: 16px; align-items: center; min-height: 48px; border-top: 1px solid #2B2A26"><span style="font-size: 14px; color: #9B968A">Tue 1 Dec, 11:00</span><span style="font-size: 18px">Exo review with client</span><span style="font-size: 13px; color: #9B968A; text-align: right">Exo app</span></div>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 180px; gap: 16px; align-items: center; min-height: 48px; border-top: 1px solid #2B2A26; border-bottom: 1px solid #2B2A26"><span style="font-size: 14px; color: #9B968A">Tue 1 Dec, 3:00</span><span style="font-size: 18px">Planning sync</span><a href="#" style="font-size: 13px; color: {{work}}; text-align: right; text-decoration: none">Link to a project</a></div>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 2.25rem">
+      <section aria-label="Time this week" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid #2B2A26"><span style="font-size: 13px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase">This week</span><span style="font-size: 14px"><span style="font-size: 28px; font-weight: 300">27 h</span> <span style="color: #9B968A">of 25 planned</span></span></div>
+        <div role="img" aria-label="Exo app 15 hours, no project 7 hours, Q4 planning 5 hours" style="display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px">
+          <span style="width: 55.5%; background: {{work}}"></span><span style="width: 26%; background: {{work}}; opacity: 0.55"></span><span style="width: 18.5%; background: {{work}}; opacity: 0.3"></span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+          <div style="display: flex; justify-content: space-between"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: {{work}}"></span>Exo app</span><span>15 h</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: {{work}}; opacity: 0.55"></span>Meetings, no project</span><span>7 h</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: {{work}}; opacity: 0.3"></span>Q4 planning</span><span>5 h</span></div>
+        </div>
+        <span style="font-size: 13px; color: #9B968A">Last four weeks: 22, 24, 25 and 27 hours</span>
+      </section>
+
+      <section aria-label="Category settings" style="display: flex; flex-direction: column">
+        <span style="font-size: 13px; color: #9B968A; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 1px solid #2B2A26">Settings for Work</span>
+        <div style="display: flex; justify-content: space-between; align-items: center; min-height: 50px; border-bottom: 1px solid #24231F"><span style="font-size: 16px">Colour</span><span style="display: flex; gap: 8px"><span style="width: 22px; height: 22px; border-radius: 50%; background: {{work}}; box-shadow: 0 0 0 2px #12110F, 0 0 0 3px #EEEAE0"></span><span style="width: 22px; height: 22px; border-radius: 50%; background: #E4789F"></span><span style="width: 22px; height: 22px; border-radius: 50%; background: #A992F0"></span></span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; min-height: 50px; border-bottom: 1px solid #24231F"><span style="font-size: 16px">Default calendar</span><span style="font-size: 14px; color: #9B968A">Work account · Work</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; min-height: 50px; border-bottom: 1px solid #24231F"><span style="font-size: 16px">Put timed tasks on the calendar</span><span aria-hidden="true" style="width: 44px; height: 26px; border-radius: 999px; background: #EEEAE0; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #12110F"></span></span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; min-height: 50px; border-bottom: 1px solid #24231F"><div style="display: flex; flex-direction: column"><span style="font-size: 16px">Working hours</span><span style="font-size: 12px; color: #9B968A">The assistant only plans Work inside these</span></div><span style="font-size: 14px; color: #9B968A">Mon–Fri, 9–6</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; min-height: 50px; border-bottom: 1px solid #24231F"><div style="display: flex; flex-direction: column"><span style="font-size: 16px">Quiet on weekends</span><span style="font-size: 12px; color: #9B968A">Hide Work from Today on Sat and Sun</span></div><span aria-hidden="true" style="width: 44px; height: 26px; border-radius: 999px; background: #EEEAE0; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #12110F"></span></span></div>
+        <a href="#" style="font-size: 14px; color: #9B968A; text-decoration: none; padding-top: 14px">Archive this category…</a>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"work":{"editor":"color","default":"#F07A4A","options":["#F07A4A","#E4789F","#A992F0"],"section":"Category colour"},"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const work = this.props.work ?? '#F07A4A';
+    const p = (name, done, total, hours, due) => ({
+      name, hours, due,
+      progress: `${done} of ${total} done`,
+      bar: `position: absolute; left: 0; top: 0; bottom: 0; width: ${Math.round(done / total * 100)}%; background: ${work}`
+    });
+    return {
+      work,
+      projects: [
+        p('Exo app', 8, 22, '15 h this week', 'Due 12 Dec'),
+        p('Q4 planning', 9, 12, '5 h this week', 'Due 5 Dec'),
+        p('Hiring', 2, 4, 'None this week', 'No date')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

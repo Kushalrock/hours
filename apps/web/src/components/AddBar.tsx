@@ -1,0 +1,127 @@
+// The add bar: one line of text becomes a task. What you typed shows as solid chips,
+// defaults as dashed chips. Voice (where the platform has speech recognition) feeds the same parser.
+
+import { useEffect, useRef, useState } from "react";
+import type { EntryPoint } from "@hours/shared";
+import { addFromLine, previewLine, settings, type AddPlace } from "../data/actions.ts";
+import { modKey, useUI } from "../app/ui.tsx";
+import { IconMic } from "./icons.tsx";
+import { Chips } from "./Chips.tsx";
+
+type SpeechRec = {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+function speechRecognition(): (new () => SpeechRec) | null {
+  const w = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+export function AddBar({
+  placeholder,
+  entry = "add_bar",
+  place,
+  voice = false,
+  onAdded,
+  onAsk,
+}: {
+  placeholder?: string;
+  entry?: EntryPoint;
+  place?: AddPlace;
+  voice?: boolean;
+  onAdded?: () => void;
+  /** Called with lines that look like questions when the assistant is on. */
+  onAsk?: (q: string) => void;
+}) {
+  const [text, setText] = useState("");
+  const [listening, setListening] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const ui = useUI();
+  const recRef = useRef<SpeechRec | null>(null);
+  const ai = settings().ai_enabled;
+  const preview = text.trim() ? previewLine(text, entry, place) : null;
+  const Rec = voice ? speechRecognition() : null;
+
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 2500);
+    return () => clearTimeout(t);
+  }, [note]);
+
+  const submit = () => {
+    const line = text.trim();
+    if (!line) return;
+    const p = previewLine(line, entry, place);
+    if (ai && onAsk && (line.endsWith("?") || p.parsed.looksUnparsed)) {
+      onAsk(line);
+      setText("");
+      return;
+    }
+    const t = addFromLine(line, entry, place);
+    if (t) {
+      setText("");
+      setNote(`Added “${t.title}”`);
+      onAdded?.();
+    }
+  };
+
+  const toggleVoice = () => {
+    if (!Rec) return;
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const r = new Rec();
+    r.lang = navigator.language || "en-GB";
+    r.interimResults = true;
+    r.onresult = (e) => {
+      const parts = Array.from(e.results).map((res) => res[0]?.transcript ?? "");
+      setText(parts.join(" "));
+    };
+    r.onend = () => setListening(false);
+    recRef.current = r;
+    setListening(true);
+    r.start();
+  };
+
+  const ph = placeholder ?? (ai ? "Add a task, or ask “when can I fit the slides tomorrow?”" : "Add a task, like “call bank tomorrow at 4”");
+
+  return (
+    <label className="addbar">
+      <span className="sr-only">{ai ? "Add a task or ask" : "Add a task"}</span>
+      {preview && preview.chips.length > 0 && (
+        <div className="addbar-preview" aria-live="polite">
+          <span style={{ fontSize: 14, alignSelf: "center", marginRight: 4 }}>{preview.parsed.title || "…"}</span>
+          <Chips chips={preview.chips} />
+        </div>
+      )}
+      <input
+        type="text"
+        value={text}
+        placeholder={ph}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") submit();
+          if (e.key === "Escape") setText("");
+        }}
+        enterKeyHint="done"
+      />
+      {note && <span className="quiet" style={{ fontSize: 13, whiteSpace: "nowrap" }} role="status">{note}</span>}
+      {!note && !Rec && (
+        <button type="button" className="kbd" style={{ background: "transparent", cursor: "pointer" }} onClick={() => ui.setCommandOpen(true)}>
+          {modKey}
+        </button>
+      )}
+      {Rec && (
+        <button type="button" className="round-btn" aria-label={listening ? "Stop listening" : "Speak"} aria-pressed={listening} onClick={toggleVoice}>
+          <IconMic size={18} />
+        </button>
+      )}
+    </label>
+  );
+}

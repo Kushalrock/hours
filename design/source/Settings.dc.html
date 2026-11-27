@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings, assistant — desktop, Paper</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#17160F}a:hover{color:#B04A22}
+</style>
+</helmet>
+<div style="min-height: 980px; box-sizing: border-box; background: #F3F0E8; color: #17160F; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-wrap: wrap; gap: 4rem; align-items: flex-start">
+  <nav aria-label="Settings" style="flex: 1 1 220px; max-width: 260px; display: flex; flex-direction: column; gap: 2px">
+    <span style="font-size: 30px; font-weight: 300; letter-spacing: -0.02em; padding-bottom: 18px">Settings</span>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Account</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Calendars</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Categories</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">New tasks</a>
+    <a href="#" aria-current="page" style="text-decoration: none; color: #17160F; font-weight: 500; font-size: 16px; padding: 10px 0 10px 14px; border-left: 1.5px solid #17160F">Assistant</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Notifications</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Appearance</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Data</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Server</a>
+  </nav>
+
+  <main style="flex: 999 1 600px; min-width: 0; max-width: 820px; display: flex; flex-direction: column; gap: 2rem">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 2rem">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <h1 style="margin: 0; font-size: 3rem; font-weight: 300; letter-spacing: -0.03em">Assistant</h1>
+        <p style="margin: 0; font-size: 16px; color: #66625A; max-width: 56ch">Optional. Turned off, Hours keeps working with its plain rules and hides every AI control.</p>
+      </div>
+      <label style="display: flex; align-items: center; gap: 10px; font-size: 15px; min-height: 44px"><span>On</span><span aria-hidden="true" style="width: 48px; height: 28px; border-radius: 999px; background: #17160F; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #F3F0E8"></span></span><input type="checkbox" checked="" aria-label="Assistant on" style="position: absolute; opacity: 0; width: 1px; height: 1px"></label>
+    </div>
+
+    <section aria-label="Provider" style="display: flex; flex-direction: column; gap: 14px; padding-top: 1.5rem; border-top: 1px solid #DEDAD0">
+      <span style="font-size: 12px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase">Provider</span>
+      <div role="radiogroup" aria-label="Provider" style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button role="radio" aria-checked="true" style="font: inherit; font-size: 14px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #17160F; background: #17160F; color: #F3F0E8">OpenRouter</button>
+        <button role="radio" aria-checked="false" style="font: inherit; font-size: 14px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Other OpenAI-compatible endpoint</button>
+        <button role="radio" aria-checked="false" style="font: inherit; font-size: 14px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Local model on this device</button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #66625A">Base URL</span><input type="text" value="https://openrouter.ai/api/v1" style="font: inherit; font-size: 15px; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #17160F"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #66625A">API key</span><input type="password" value="sk-or-xxxxxxxxxxxxxxxx" style="font: inherit; font-size: 15px; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #17160F"></label>
+      </div>
+      <span style="font-size: 13px; color: #66625A">Your key is stored encrypted on your Hours server and never included in exports.</span>
+    </section>
+
+    <section aria-label="Models" style="display: flex; flex-direction: column; padding-top: 1.5rem; border-top: 1px solid #DEDAD0">
+      <span style="font-size: 12px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 8px">Model for each job</span>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid #E4DFD3"><div style="display: flex; flex-direction: column"><span style="font-size: 16px">Understanding quick add</span><span style="font-size: 13px; color: #66625A">Only when the plain parser can’t</span></div><select aria-label="Model for quick add" style="font: inherit; font-size: 14px; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #17160F"><option>A small, fast free model</option></select></div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid #E4DFD3"><div style="display: flex; flex-direction: column"><span style="font-size: 16px">Planning and chat</span><span style="font-size: 13px; color: #66625A">Needs reliable tool calling</span></div><select aria-label="Model for planning and chat" style="font: inherit; font-size: 14px; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #17160F"><option>A larger free model</option></select></div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid #E4DFD3"><div style="display: flex; flex-direction: column"><span style="font-size: 16px">Reviews and summaries</span><span style="font-size: 13px; color: #66625A">Runs on a schedule from the server</span></div><select aria-label="Model for reviews" style="font: inherit; font-size: 14px; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #17160F"><option>Same as planning</option></select></div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: center; padding: 10px 0"><div style="display: flex; flex-direction: column"><span style="font-size: 16px">Fallbacks</span><span style="font-size: 13px; color: #66625A">Tried in order if a model is busy</span></div><span style="font-size: 14px; color: #66625A">2 models &#160;·&#160; <a href="#" style="color: #17160F">Edit</a></span></div>
+    </section>
+
+    <section aria-label="Privacy" style="display: flex; flex-direction: column; gap: 10px; padding-top: 1.5rem; border-top: 1px solid #DEDAD0">
+      <span style="font-size: 12px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase">What the assistant may see</span>
+      <label style="display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 16px"><input type="radio" name="priv" checked="" style="width: 18px; height: 18px; accent-color: #17160F">Totals only, like hours per project and habit counts</label>
+      <label style="display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 16px"><input type="radio" name="priv" style="width: 18px; height: 18px; accent-color: #17160F">Task titles too</label>
+      <label style="display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 16px"><input type="radio" name="priv" style="width: 18px; height: 18px; accent-color: #17160F">Titles and notes</label>
+      <span style="font-size: 13px; color: #66625A">Some providers behind free models may keep prompts. Planning with totals only gives vaguer suggestions.</span>
+    </section>
+
+    <section aria-label="Usage" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding-top: 1.5rem; border-top: 1px solid #DEDAD0">
+      <div style="display: flex; flex-direction: column; gap: 8px; min-width: 280px">
+        <span style="font-size: 15px">12 of 50 free requests used today</span>
+        <div style="height: 4px; width: 280px; border-radius: 2px; background: #E4DFD3; overflow: hidden"><div style="width: 24%; height: 100%; background: #17160F"></div></div>
+      </div>
+      <button style="font: inherit; font-size: 14px; height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Test connection</button>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

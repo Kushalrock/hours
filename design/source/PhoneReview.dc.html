@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review — Android, Study</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ECE3D2}a:hover{color:#C8A35E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #16110D; color: #ECE3D2; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 26px 22px 22px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase">Review</span>
+    <div role="group" aria-label="Period" style="display: flex; padding: 3px; border-radius: 999px; border: 1px solid #3D3228">
+      <button style="font: inherit; font-size: 13px; height: 34px; padding: 0 12px; border-radius: 999px; border: none; background: transparent; color: #A6977F">Day</button>
+      <button aria-pressed="true" style="font: inherit; font-size: 13px; height: 34px; padding: 0 12px; border-radius: 999px; border: none; background: #ECE3D2; color: #16110D">Week</button>
+      <button style="font: inherit; font-size: 13px; height: 34px; padding: 0 12px; border-radius: 999px; border: none; background: transparent; color: #A6977F">Month</button>
+    </div>
+  </div>
+
+  <h1 style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 30px; font-weight: 300; line-height: 1.12; letter-spacing: -0.01em">Thirty-four hours, one more than planned. The <em style="color: {{work}}">Exo app</em> ran four over.</h1>
+
+  <section aria-label="By category" style="display: flex; flex-direction: column; gap: 14px; padding-top: 14px; border-top: 3px double #3D3228">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 22px">Work</span><span style="font-size: 14px">27 h <span style="color: #A6977F">/ 25</span></span></div>
+      <div style="position: relative; height: 10px; border-radius: 5px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 96%; border-radius: 5px; background: {{work}}"></div><div style="position: absolute; left: 89%; top: -4px; width: 2px; height: 18px; background: #ECE3D2"></div></div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 22px">Personal</span><span style="font-size: 14px">7 h <span style="color: #A6977F">/ 8</span></span></div>
+      <div style="position: relative; height: 10px; border-radius: 5px; background: #241C16"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 25%; border-radius: 5px; background: {{personal}}"></div><div style="position: absolute; left: 28.6%; top: -4px; width: 2px; height: 18px; background: #ECE3D2"></div></div>
+    </div>
+    <a href="#" style="font-size: 13px; color: #A6977F; text-decoration: none">By project or tag →</a>
+  </section>
+
+  <section aria-label="Habits" style="display: flex; flex-direction: column">
+    <span style="font-size: 12px; color: #A6977F; letter-spacing: 0.14em; text-transform: uppercase; padding-bottom: 6px; border-bottom: 1px solid #352B22">Habits</span>
+    <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px; border-bottom: 1px solid #2C241D"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 18px">Water</span><span style="font-size: 13px; color: #A6977F">7.1 a day</span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px; border-bottom: 1px solid #2C241D"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 18px">Meds</span><span style="font-size: 13px; color: #A6977F">14 of 15</span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px; border-bottom: 1px solid #2C241D"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 18px">Read</span><span style="font-size: 13px; color: #A6977F">12-day streak</span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px; border-bottom: 1px solid #2C241D"><span style="font-family: 'Newsreader', Georgia, serif; font-size: 18px">Stretch</span><span style="font-size: 13px; color: #A6977F">3 of 4 a week</span></div>
+  </section>
+
+  <section aria-label="Noticed" style="display: flex; flex-direction: column; gap: 8px">
+    <span style="font-size: 12px; color: #A6977F; letter-spacing: 0.14em; text-transform: uppercase">Noticed</span>
+    <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 17px; line-height: 1.35">Exo work has run a third over plan three weeks running.</p>
+    <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 17px; line-height: 1.35">Stretching slips on meeting-heavy days.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"work":{"editor":"color","default":"#C2646F","section":"Category colours"},"personal":{"editor":"color","default":"#C8A35E","section":"Category colours"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { work: this.props.work ?? '#C2646F', personal: this.props.personal ?? '#C8A35E' };
+  }
+}
+</script>
+</body>
+</html>

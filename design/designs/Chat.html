@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hours · Assistant chat — desktop, Study</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#C8A35E}a:hover{color:#ECE3D2}
+</style>
+
+</head>
+<body>
+<template id="dc-template">
+
+<div style="min-height: 900px; box-sizing: border-box; background: #16110D; color: #ECE3D2; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; display: flex; flex-wrap: wrap">
+  <div aria-hidden="true" style="flex: 999 1 520px; min-width: 0; padding: 2rem 3.5rem; box-sizing: border-box; opacity: 0.28; display: flex; flex-direction: column; gap: 2.5rem">
+    <div style="display: flex; gap: 2rem; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; padding-bottom: 1.25rem; border-bottom: 3px double #3D3228"><span>Today</span><span>Week</span><span>Inbox</span><span>Projects</span></div>
+    <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 4.5rem; font-weight: 300; line-height: 1.04; max-width: 13ch">Deck review’s done. Design sync at half three.</p>
+  </div>
+
+  <aside aria-label="Assistant" style="flex: 1 1 560px; min-width: 0; box-sizing: border-box; background: #1C1611; border-left: 1px solid #3D3228; padding: 1.5rem 2rem 1.75rem; display: flex; flex-direction: column; gap: 1.5rem">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 1rem; border-bottom: 1px solid #2C241D">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-family: 'Newsreader', Georgia, serif; font-size: 24px">Assistant</span>
+        <span style="font-size: 12px; color: #A6977F">Free model via OpenRouter &#160;·&#160; 12 of 50 requests used today</span>
+      </div>
+      <div style="display: flex; gap: 4px">
+        <button aria-label="New conversation" style="width: 44px; height: 44px; border: none; background: transparent; color: #ECE3D2; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        <button aria-label="Close" style="width: 44px; height: 44px; border: none; background: transparent; color: #ECE3D2; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 1.5rem; flex-grow: 1">
+      <p style="margin: 0 0 0 3rem; align-self: flex-end; text-align: right; font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px; line-height: 1.4; color: #C2B49C">What does next week look like? I want two mornings free for Exo.</p>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 20px; line-height: 1.45">Next week has fourteen meetings, mostly on Tuesday and Thursday. Monday and Wednesday mornings are clear until eleven. I can hold both for Exo.</p>
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 16px; border: 1px dashed {{work}}">
+          <span style="font-size: 12px; color: #A6977F; letter-spacing: 0.12em; text-transform: uppercase">Proposed</span>
+          <div style="display: flex; justify-content: space-between; font-size: 15px"><span>Exo focus block</span><span style="color: #A6977F">Mon 30 Nov, 9:00–11:00</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 15px"><span>Exo focus block</span><span style="color: #A6977F">Wed 2 Dec, 9:00–11:00</span></div>
+          <span style="font-size: 12px; color: #A6977F">Both go to your Work calendar</span>
+          <div style="display: flex; gap: 8px; padding-top: 4px">
+            <button style="font: inherit; font-size: 14px; font-weight: 500; height: 38px; padding: 0 16px; border-radius: 999px; border: none; background: #ECE3D2; color: #16110D">Add both</button>
+            <button style="font: inherit; font-size: 14px; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #3D3228; background: transparent; color: #ECE3D2">Change</button>
+          </div>
+        </div>
+        <span style="font-size: 12px; color: #A6977F">Added both · 2 events on your Work calendar</span>
+      </div>
+
+      <p style="margin: 0 0 0 3rem; align-self: flex-end; text-align: right; font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px; line-height: 1.4; color: #C2B49C">And move the vendor call off Wednesday.</p>
+
+      <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 20px; line-height: 1.45">The vendor call is an invitation from someone else, so I can’t move it for you. I can draft a short note asking them for Thursday afternoon instead. <a href="#" style="text-decoration: none">Draft the note</a></p>
+    </div>
+
+    <label style="display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 8px 0 18px; border-radius: 999px; background: #16110D; border: 1px solid #3D3228">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message the assistant</span>
+      <input type="text" placeholder="Ask about your days, weeks or plans…" style="flex-grow: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 17px; color: #ECE3D2">
+      <button aria-label="Send" style="width: 40px; height: 40px; border-radius: 50%; border: none; background: #ECE3D2; color: #16110D; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+    </label>
+  </aside>
+</div>
+</template>
+
+<script>
+class DCLogic { constructor(p){ this.props = p || {}; this.state = {}; } setState(s){ Object.assign(this.state, s); } forceUpdate(){} }
+</script>
+
+<script>
+class Component extends DCLogic {
+  renderVals() {
+    return { work: this.props.work ?? '#C2646F' };
+  }
+}
+</script>
+
+<script>
+(function(){
+  function get(path, scope){
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce(function(o, k){ return o == null ? undefined : o[k]; }, scope);
+  }
+  function interp(str, scope){
+    return str.replace(/\{\{([^}]+)\}\}/g, function(_, p){ var v = get(p, scope); return v == null ? '' : String(v); });
+  }
+  function bare(str){ var m = str.match(/^\s*\{\{([^}]+)\}\}\s*$/); return m ? m[1] : str; }
+  function proc(parent, scope){
+    Array.prototype.slice.call(parent.childNodes).forEach(function(node){
+      if (node.nodeType === 3) { if (node.nodeValue.indexOf('{{') >= 0) node.nodeValue = interp(node.nodeValue, scope); return; }
+      if (node.nodeType !== 1) return;
+      var tag = node.localName;
+      if (tag === 'sc-for') {
+        var list = get(bare(node.getAttribute('list') || ''), scope) || [];
+        var as = node.getAttribute('as') || 'item';
+        list.forEach(function(item, i){
+          var frag = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ frag.appendChild(c.cloneNode(true)); });
+          var s = Object.create(scope); s[as] = item; s.$index = i;
+          proc(frag, s);
+          parent.insertBefore(frag, node);
+        });
+        parent.removeChild(node);
+        return;
+      }
+      if (tag === 'sc-if') {
+        var v = get(bare(node.getAttribute('value') || ''), scope);
+        if (v) {
+          var f = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ f.appendChild(c); });
+          proc(f, scope);
+          parent.insertBefore(f, node);
+        }
+        parent.removeChild(node);
+        return;
+      }
+      Array.prototype.slice.call(node.attributes).forEach(function(a){
+        if (a.value.indexOf('{{') >= 0) node.setAttribute(a.name, interp(a.value, scope));
+      });
+      proc(node, scope);
+    });
+  }
+  var vals = {};
+  try { vals = new Component({}).renderVals() || {}; } catch (e) { console.error(e); }
+  var tpl = document.getElementById('dc-template');
+  var frag = tpl.content.cloneNode(true);
+  proc(frag, vals);
+  document.body.insertBefore(frag, tpl);
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today — desktop, Study theme</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ECE3D2}a:hover{color:#C8A35E}
+</style>
+</helmet>
+<div style="min-height: 920px; box-sizing: border-box; background: #16110D; color: #ECE3D2; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-direction: column; gap: 3rem">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1.25rem; padding-bottom: 1.25rem; border-bottom: 3px double #3D3228">
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 2rem; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase">
+      <a href="#" style="text-decoration: none; color: #ECE3D2; font-weight: 500; padding-bottom: 6px; border-bottom: 1px solid #C8A35E">Today</a>
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Week</a>
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Projects</a>
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Habits</a>
+      <a href="#" style="text-decoration: none; color: #A6977F; padding-bottom: 6px">Calendars</a>
+    </nav>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem">
+      <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #ECE3D2; background: #ECE3D2; color: #16110D; cursor: pointer">All</button>
+      <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #3D3228; background: transparent; color: #ECE3D2; display: flex; align-items: center; gap: 8px; cursor: pointer"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{work}}"></span>Work</button>
+      <button style="font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #3D3228; background: transparent; color: #ECE3D2; display: flex; align-items: center; gap: 8px; cursor: pointer"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{personal}}"></span>Personal</button>
+      <button aria-label="Settings" style="width: 44px; height: 44px; border-radius: 50%; border: none; background: transparent; color: #ECE3D2; display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <main style="display: flex; flex-wrap: wrap; gap: 4.5rem; align-items: flex-start; flex-grow: 1">
+
+    <section style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 2.5rem">
+      <p style="margin: 0; font-size: 13px; color: #A6977F; letter-spacing: 0.12em; text-transform: uppercase">Friday, the 27th of November &#160;·&#160; 2:14 pm</p>
+      <h1 style="margin: 0; font-family: 'Newsreader', Georgia, 'Times New Roman', serif; font-size: 4.75rem; font-weight: 300; line-height: 1.04; letter-spacing: -0.02em; max-width: 17ch">Deck review’s done. <em style="color: {{work}}; font-weight: 400">Design sync</em> at half three, then a long stretch for the <em style="color: {{work}}; font-weight: 400">Exo onboarding flow</em> before <em style="color: {{personal}}; font-weight: 400">the gym</em> at six.</h1>
+      <p style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 20px; color: #A6977F">Four of nine done &#160;·&#160; next in an hour and a quarter</p>
+
+      <div style="position: relative; height: 86px; margin-top: 0.5rem" role="img" aria-label="Day timeline from 7 am to 11 pm, now at 2:14 pm">
+        <span style="position: absolute; left: 6.25%; top: 0; font-size: 11px; letter-spacing: 0.1em; color: #A6977F">VIII</span>
+        <span style="position: absolute; left: 31.25%; top: 0; font-size: 11px; letter-spacing: 0.1em; color: #A6977F">XII</span>
+        <span style="position: absolute; left: 56.25%; top: 0; font-size: 11px; letter-spacing: 0.1em; color: #A6977F">IV</span>
+        <span style="position: absolute; left: 81.25%; top: 0; font-size: 11px; letter-spacing: 0.1em; color: #A6977F">VIII</span>
+        <div style="position: absolute; left: 0; right: 0; top: 40px; height: 1px; background: #352B22"></div>
+        <div style="position: absolute; left: 0; width: 45.2%; top: 40px; height: 1px; background: #ECE3D2; opacity: 0.35"></div>
+        <div style="position: absolute; left: 12.5%; width: 3.1%; top: 37px; height: 7px; border-radius: 4px; background: {{work}}; opacity: 0.3"></div>
+        <div style="position: absolute; left: 18.75%; width: 9.4%; top: 37px; height: 7px; border-radius: 4px; background: {{work}}; opacity: 0.3"></div>
+        <div style="position: absolute; left: 34.4%; width: 6.25%; top: 37px; height: 7px; border-radius: 4px; background: {{personal}}; opacity: 0.3"></div>
+        <div style="position: absolute; left: 53.1%; width: 4.7%; top: 37px; height: 7px; border-radius: 4px; background: {{work}}"></div>
+        <div style="position: absolute; left: 59.4%; width: 9.4%; top: 37px; height: 7px; border-radius: 4px; background: {{work}}"></div>
+        <div style="position: absolute; left: 68.75%; width: 6.25%; top: 37px; height: 7px; border-radius: 4px; background: {{personal}}"></div>
+        <div style="position: absolute; left: 45.2%; top: 22px; width: 1px; height: 36px; background: #ECE3D2"></div>
+        <div style="position: absolute; left: calc(45.2% - 4px); top: 36px; width: 9px; height: 9px; border-radius: 50%; background: #ECE3D2"></div>
+        <span style="position: absolute; left: calc(45.2% + 8px); top: 16px; font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 15px">now</span>
+        <div style="position: absolute; left: calc(12.5% - 3px); top: 62px; width: 6px; height: 6px; border-radius: 50%; background: #A6977F"></div>
+        <div style="position: absolute; left: calc(43.75% - 3px); top: 62px; width: 6px; height: 6px; border-radius: 50%; background: #A6977F"></div>
+        <div style="position: absolute; left: calc(87.5% - 3px); top: 62px; width: 6px; height: 6px; border-radius: 50%; border: 1px solid #ECE3D2; box-sizing: border-box"></div>
+        <span style="position: absolute; left: calc(87.5% + 8px); top: 57px; font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 14px; color: #A6977F">meds</span>
+      </div>
+    </section>
+
+    <section aria-label="Today’s agenda" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 2.25rem; padding-top: 0.25rem">
+      <div style="display: flex; flex-direction: column">
+        <p style="margin: 0 0 0.75rem; font-size: 12px; color: #A6977F; letter-spacing: 0.14em; text-transform: uppercase">Today</p>
+
+        <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; padding: 8px 0; border-top: 1px solid #2C241D">
+          <span style="font-size: 13px; color: #A6977F; font-variant-numeric: tabular-nums">9:00</span>
+          <div style="font-family: 'Newsreader', Georgia, serif; font-size: 24px; color: #776A5A">Standup</div>
+          <button aria-label="Mark Standup not done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 14px; height: 14px; border-radius: 50%; background: #5E5244"></span></button>
+        </div>
+        <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; padding: 8px 0; border-top: 1px solid #2C241D">
+          <span style="font-size: 13px; color: #A6977F; font-variant-numeric: tabular-nums">10:00</span>
+          <div style="font-family: 'Newsreader', Georgia, serif; font-size: 24px; color: #776A5A">Deck review for Q4</div>
+          <button aria-label="Mark Deck review not done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 14px; height: 14px; border-radius: 50%; background: #5E5244"></span></button>
+        </div>
+        <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; padding: 8px 0; border-top: 1px solid #2C241D">
+          <span style="font-size: 13px; color: #A6977F; font-variant-numeric: tabular-nums">12:30</span>
+          <div style="font-family: 'Newsreader', Georgia, serif; font-size: 24px; color: #776A5A">Lunch with Riya</div>
+          <button aria-label="Mark Lunch not done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 14px; height: 14px; border-radius: 50%; background: #5E5244"></span></button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; padding: 16px 0; border-top: 1px solid #C8A35E">
+          <span style="font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums">3:30</span>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 31px; color: {{work}}; letter-spacing: -0.01em">Design sync</div>
+            <div style="font-size: 13px; color: #A6977F">Exo app &#160;·&#160; Work calendar &#160;·&#160; 45 min</div>
+          </div>
+          <button aria-label="Mark Design sync done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #ECE3D2; box-sizing: border-box"></span></button>
+        </div>
+        <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; padding: 10px 0; border-top: 1px solid #2C241D">
+          <span style="font-size: 13px; color: #A6977F; font-variant-numeric: tabular-nums">4:30</span>
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <div style="font-family: 'Newsreader', Georgia, serif; font-size: 24px">Exo onboarding flow</div>
+            <div style="font-size: 13px; color: #A6977F; display: flex; align-items: center; gap: 8px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{work}}"></span>Exo app &#160;·&#160; focus block</div>
+          </div>
+          <button aria-label="Mark Exo onboarding flow done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #5E5244; box-sizing: border-box"></span></button>
+        </div>
+        <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; padding: 10px 0; border-top: 1px solid #2C241D; border-bottom: 1px solid #2C241D">
+          <span style="font-size: 13px; color: #A6977F; font-variant-numeric: tabular-nums">6:00</span>
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <div style="font-family: 'Newsreader', Georgia, serif; font-size: 24px">Gym</div>
+            <div style="font-size: 13px; color: #A6977F; display: flex; align-items: center; gap: 8px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{personal}}"></span>Health</div>
+          </div>
+          <button aria-label="Mark Gym done" style="width: 44px; height: 44px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #5E5244; box-sizing: border-box"></span></button>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <p style="margin: 0 0 0.5rem; font-size: 12px; color: #A6977F; letter-spacing: 0.14em; text-transform: uppercase">Anytime</p>
+        <div style="display: flex; align-items: center; justify-content: space-between; font-family: 'Newsreader', Georgia, serif; font-size: 19px; color: #776A5A"><span>Pay electricity bill</span><button aria-label="Mark Pay electricity bill not done" style="width: 44px; height: 40px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 12px; height: 12px; border-radius: 50%; background: #5E5244"></span></button></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; font-family: 'Newsreader', Georgia, serif; font-size: 19px"><span>Order birthday gift for Ma</span><button aria-label="Mark Order birthday gift done" style="width: 44px; height: 40px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #5E5244; box-sizing: border-box"></span></button></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; font-family: 'Newsreader', Georgia, serif; font-size: 19px"><span>Reply to landlord</span><button aria-label="Mark Reply to landlord done" style="width: 44px; height: 40px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #5E5244; box-sizing: border-box"></span></button></div>
+      </div>
+    </section>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 2rem; padding-top: 1.5rem; border-top: 3px double #3D3228">
+    <div aria-label="Habits" style="display: flex; flex-wrap: wrap; gap: 2.5rem">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: 'Newsreader', Georgia, serif; font-size: 17px">Water <em style="color: #A6977F">four of eight</em></span>
+        <div style="display: flex; gap: 6px">
+          <span style="width: 11px; height: 11px; border-radius: 50%; background: {{personal}}"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: {{personal}}"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: {{personal}}"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: {{personal}}"></span><span style="width: 11px; height: 11px; border-radius: 50%; border: 1px solid #5E5244; box-sizing: border-box"></span><span style="width: 11px; height: 11px; border-radius: 50%; border: 1px solid #5E5244; box-sizing: border-box"></span><span style="width: 11px; height: 11px; border-radius: 50%; border: 1px solid #5E5244; box-sizing: border-box"></span><span style="width: 11px; height: 11px; border-radius: 50%; border: 1px solid #5E5244; box-sizing: border-box"></span>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: 'Newsreader', Georgia, serif; font-size: 17px">Meds <em style="color: #A6977F">nine, two, nine</em></span>
+        <div style="display: flex; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #ECE3D2"></span><span style="width: 11px; height: 11px; border-radius: 50%; border: 1px solid #5E5244; box-sizing: border-box"></span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: 'Newsreader', Georgia, serif; font-size: 17px">Read <em style="color: #A6977F">twelve days running</em></span>
+        <div style="display: flex; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 1px solid #5E5244; box-sizing: border-box"></span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: 'Newsreader', Georgia, serif; font-size: 17px">Stretch</span>
+        <div style="display: flex; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #ECE3D2"></span></div>
+      </div>
+    </div>
+
+    <label style="flex: 0 1 520px; min-width: 260px; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 8px 0 20px; border-radius: 999px; background: #1F1813; border: 1px solid #3D3228; box-sizing: border-box">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Add a task or ask</span>
+      <input type="text" placeholder="Add a task, or ask “when can I fit the slides tomorrow?”" style="flex-grow: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 15px; color: #ECE3D2">
+      <span style="font-size: 12px; color: #A6977F; border: 1px solid #3D3228; border-radius: 6px; padding: 3px 7px">Ctrl K</span>
+    </label>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"work":{"editor":"color","default":"#C2646F","options":["#C2646F","#B8743E","#9E7BB5"],"section":"Category colours"},"personal":{"editor":"color","default":"#C8A35E","options":["#C8A35E","#8FA67A","#8FA9BE"],"section":"Category colours"},"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      work: this.props.work ?? '#C2646F',
+      personal: this.props.personal ?? '#C8A35E'
+    };
+  }
+}
+</script>
+</body>
+</html>

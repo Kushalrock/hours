@@ -1,0 +1,50 @@
+import { Route, Switch } from "wouter";
+import { useAuth } from "./auth.tsx";
+import { TodayScreen } from "../screens/Today.tsx";
+import { WeekScreen } from "../screens/Week.tsx";
+import { InboxScreen } from "../screens/Inbox.tsx";
+import { ProjectsScreen } from "../screens/Projects.tsx";
+import { ProjectDetailScreen } from "../screens/ProjectDetail.tsx";
+import { CategoryDetailScreen } from "../screens/CategoryDetail.tsx";
+import { HabitsScreen } from "../screens/Habits.tsx";
+import { HabitDetailScreen } from "../screens/HabitDetail.tsx";
+import { ReviewScreen } from "../screens/Review.tsx";
+import { CloseDayScreen } from "../screens/CloseDay.tsx";
+import { AmbientScreen } from "../screens/Ambient.tsx";
+import { ChatScreen } from "../screens/Chat.tsx";
+import { SettingsScreen } from "../screens/Settings.tsx";
+import { OnboardingScreen } from "../screens/Onboarding.tsx";
+import { ChangePasswordScreen, SignInScreen } from "../screens/SignIn.tsx";
+import { TaskPanel } from "../screens/TaskDetail.tsx";
+import { CommandBar } from "../components/CommandBar.tsx";
+
+export function App() {
+  const { status } = useAuth();
+  if (status === "signed_out") return <SignInScreen />;
+  if (status === "must_change") return <ChangePasswordScreen />;
+  if (status === "loading") return null;
+  return (
+    <>
+      <Switch>
+        <Route path="/" component={TodayScreen} />
+        <Route path="/week" component={WeekScreen} />
+        <Route path="/inbox" component={InboxScreen} />
+        <Route path="/projects" component={ProjectsScreen} />
+        <Route path="/projects/:id" component={ProjectDetailScreen} />
+        <Route path="/categories/:id" component={CategoryDetailScreen} />
+        <Route path="/habits" component={HabitsScreen} />
+        <Route path="/habits/:id" component={HabitDetailScreen} />
+        <Route path="/review" component={ReviewScreen} />
+        <Route path="/close" component={CloseDayScreen} />
+        <Route path="/ambient" component={AmbientScreen} />
+        <Route path="/chat" component={ChatScreen} />
+        <Route path="/settings" component={SettingsScreen} />
+        <Route path="/settings/:section" component={SettingsScreen} />
+        <Route path="/onboarding" component={OnboardingScreen} />
+        <Route component={TodayScreen} />
+      </Switch>
+      <TaskPanel />
+      <CommandBar />
+    </>
+  );
+}

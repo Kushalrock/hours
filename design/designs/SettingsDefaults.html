@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hours · Settings, new tasks — desktop, Paper</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#17160F}a:hover{color:#B04A22}
+</style>
+
+</head>
+<body>
+<template id="dc-template">
+
+<div style="min-height: 1000px; box-sizing: border-box; background: #F3F0E8; color: #17160F; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; padding: 2rem 3.5rem 2.5rem; display: flex; flex-wrap: wrap; gap: 4rem; align-items: flex-start">
+  <nav aria-label="Settings" style="flex: 1 1 220px; max-width: 260px; display: flex; flex-direction: column; gap: 2px">
+    <span style="font-size: 30px; font-weight: 300; letter-spacing: -0.02em; padding-bottom: 18px">Settings</span>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Account</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Calendars</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Categories</a>
+    <a href="#" aria-current="page" style="text-decoration: none; color: #17160F; font-weight: 500; font-size: 16px; padding: 10px 0 10px 14px; border-left: 1.5px solid #17160F">New tasks</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Assistant</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Notifications</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Appearance</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Data</a>
+    <a href="#" style="text-decoration: none; color: #66625A; font-size: 16px; padding: 10px 0">Server</a>
+  </nav>
+
+  <main style="flex: 999 1 600px; min-width: 0; max-width: 880px; display: flex; flex-direction: column; gap: 2rem">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h1 style="margin: 0; font-size: 3rem; font-weight: 300; letter-spacing: -0.03em">New tasks</h1>
+      <p style="margin: 0; font-size: 16px; color: #66625A; max-width: 60ch">What a task gets when you don’t say otherwise. Anything you type in quick add, like a date, #tag or /project, always wins.</p>
+    </div>
+
+    <section aria-label="Defaults" style="display: flex; flex-direction: column; padding-top: 1.25rem; border-top: 1px solid #DEDAD0">
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #E4DFD3">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">Default calendar <span style="font-size: 12px; color: #B04A22; margin-left: 6px">Required</span></span><span style="font-size: 13px; color: #66625A">Used when neither the task, its project nor its category picks one. Only Two-way and To Google calendars can be chosen</span></div>
+        <select aria-label="Default calendar" style="font: inherit; font-size: 15px; height: 46px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #17160F; background: #FBFAF6; color: #17160F"><option>Personal account · Personal</option></select>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #E4DFD3">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">Default category</span><span style="font-size: 13px; color: #66625A">Optional. Leave empty to keep new tasks uncategorised</span></div>
+        <select aria-label="Default category" style="font: inherit; font-size: 15px; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #17160F"><option>Personal</option></select>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #E4DFD3">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">Default project</span><span style="font-size: 13px; color: #66625A">Optional. Only projects in the default category are offered</span></div>
+        <select aria-label="Default project" style="font: inherit; font-size: 15px; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #66625A"><option>None</option></select>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #E4DFD3">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">When there’s no date</span><span style="font-size: 13px; color: #66625A">Where an undated task lands</span></div>
+        <div role="radiogroup" aria-label="When there is no date" style="display: flex; gap: 6px"><button role="radio" aria-checked="true" style="font: inherit; font-size: 14px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #17160F; background: #17160F; color: #F3F0E8">Inbox</button><button role="radio" aria-checked="false" style="font: inherit; font-size: 14px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #D6D1C4; background: transparent; color: #17160F">Today, anytime</button></div>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #E4DFD3">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">Length of a timed task</span><span style="font-size: 13px; color: #66625A">When you give a time but no duration</span></div>
+        <select aria-label="Default duration" style="font: inherit; font-size: 15px; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #17160F"><option>30 minutes</option></select>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #E4DFD3">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">Reminder</span><span style="font-size: 13px; color: #66625A">Added to every timed task</span></div>
+        <select aria-label="Default reminder" style="font: inherit; font-size: 15px; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid #D6D1C4; background: #FBFAF6; color: #17160F"><option>15 minutes before</option></select>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 0">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">Put new tasks on the calendar</span><span style="font-size: 13px; color: #66625A">Off: tasks stay in Hours unless you switch it on in the task, or a category or project turns it on for itself</span></div>
+        <span aria-hidden="true" style="width: 48px; height: 28px; border-radius: 999px; background: #D6D1C4; position: relative"><span style="position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FBFAF6"></span></span>
+      </div>
+    </section>
+
+    <section aria-label="Where you add from" style="display: flex; flex-direction: column; padding-top: 1.25rem; border-top: 1px solid #DEDAD0">
+      <span style="font-size: 12px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 6px">Where you add from</span>
+      <p style="margin: 0 0 8px; font-size: 14px; color: #66625A">Adding from inside a project, a category or a day in Week fills those in for you. You can also give each entry point its own defaults.</p>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; min-height: 52px; border-bottom: 1px solid #E4DFD3"><span style="font-size: 16px">Android widget and voice</span><span style="font-size: 14px; color: #66625A">Same as above &#160;·&#160; <a href="#">Change</a></span></div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; min-height: 52px; border-bottom: 1px solid #E4DFD3"><span style="font-size: 16px">Desktop command bar on weekdays, 9–6</span><span style="font-size: 14px; display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #B04A22"></span>Work, no project</span></div>
+      <button style="font: inherit; text-align: left; min-height: 48px; border: none; background: transparent; color: #66625A; font-size: 15px; padding: 0">+ Add a rule</button>
+    </section>
+
+    <section aria-label="Preview" style="display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; border-radius: 20px; background: #FBFAF6; border: 1px solid #D6D1C4">
+      <span style="font-size: 12px; color: #66625A; letter-spacing: 0.06em; text-transform: uppercase">Try it</span>
+      <p style="margin: 0; font-size: 22px; font-weight: 300">“call the dentist tomorrow at 4” becomes</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <span style="font-size: 14px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #D6D1C4; background: #F3F0E8; display: flex; align-items: center">Sat 28 · 4:00 pm</span>
+        <span style="font-size: 14px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px dashed #B9B4A8; display: flex; align-items: center; color: #66625A">30 min</span>
+        <span style="font-size: 14px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px dashed #B9B4A8; display: flex; align-items: center; gap: 6px; color: #66625A"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2D5F7A"></span>Personal</span>
+        <span style="font-size: 14px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px dashed #B9B4A8; display: flex; align-items: center; color: #66625A">Not on calendar</span>
+        <span style="font-size: 14px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px dashed #B9B4A8; display: flex; align-items: center; color: #66625A">15 min reminder</span>
+      </div>
+      <span style="font-size: 13px; color: #66625A">Solid chips came from what you typed. Dashed chips are defaults; tap any of them in quick add to change it.</span>
+    </section>
+  </main>
+</div>
+</template>
+
+<script>
+class DCLogic { constructor(p){ this.props = p || {}; this.state = {}; } setState(s){ Object.assign(this.state, s); } forceUpdate(){} }
+</script>
+
+<script>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+
+<script>
+(function(){
+  function get(path, scope){
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    return path.split('.').reduce(function(o, k){ return o == null ? undefined : o[k]; }, scope);
+  }
+  function interp(str, scope){
+    return str.replace(/\{\{([^}]+)\}\}/g, function(_, p){ var v = get(p, scope); return v == null ? '' : String(v); });
+  }
+  function bare(str){ var m = str.match(/^\s*\{\{([^}]+)\}\}\s*$/); return m ? m[1] : str; }
+  function proc(parent, scope){
+    Array.prototype.slice.call(parent.childNodes).forEach(function(node){
+      if (node.nodeType === 3) { if (node.nodeValue.indexOf('{{') >= 0) node.nodeValue = interp(node.nodeValue, scope); return; }
+      if (node.nodeType !== 1) return;
+      var tag = node.localName;
+      if (tag === 'sc-for') {
+        var list = get(bare(node.getAttribute('list') || ''), scope) || [];
+        var as = node.getAttribute('as') || 'item';
+        list.forEach(function(item, i){
+          var frag = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ frag.appendChild(c.cloneNode(true)); });
+          var s = Object.create(scope); s[as] = item; s.$index = i;
+          proc(frag, s);
+          parent.insertBefore(frag, node);
+        });
+        parent.removeChild(node);
+        return;
+      }
+      if (tag === 'sc-if') {
+        var v = get(bare(node.getAttribute('value') || ''), scope);
+        if (v) {
+          var f = document.createDocumentFragment();
+          Array.prototype.slice.call(node.childNodes).forEach(function(c){ f.appendChild(c); });
+          proc(f, scope);
+          parent.insertBefore(f, node);
+        }
+        parent.removeChild(node);
+        return;
+      }
+      Array.prototype.slice.call(node.attributes).forEach(function(a){
+        if (a.value.indexOf('{{') >= 0) node.setAttribute(a.name, interp(a.value, scope));
+      });
+      proc(node, scope);
+    });
+  }
+  var vals = {};
+  try { vals = new Component({}).renderVals() || {}; } catch (e) { console.error(e); }
+  var tpl = document.getElementById('dc-template');
+  var frag = tpl.content.cloneNode(true);
+  proc(frag, vals);
+  document.body.insertBefore(frag, tpl);
+})();
+</script>
+
+</body>
+</html>

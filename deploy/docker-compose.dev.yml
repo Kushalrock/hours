@@ -1,0 +1,16 @@
+# Local development database. App connects as the non-superuser role `hours` so RLS is enforced.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+      HOURS_DB_PASSWORD: hours
+    ports:
+      - "5432:5432"
+    volumes:
+      - hours-dev-db:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+volumes:
+  hours-dev-db:
