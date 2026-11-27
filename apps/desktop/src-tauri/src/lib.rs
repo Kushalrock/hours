@@ -4,7 +4,9 @@
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+use std::sync::Mutex;
+
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
@@ -81,6 +83,39 @@ fn set_launch_at_startup(app: AppHandle, enabled: bool) -> Result<(), String> {
     result.map_err(|e| e.to_string())
 }
 
+/// Holds the keep-awake guard while the ambient screen wants the display on.
+#[derive(Default)]
+struct KeepAwakeState(Mutex<Option<keepawake::KeepAwake>>);
+
+/// Ambient display: fill the screen without window chrome.
+#[tauri::command]
+fn set_fullscreen(window: WebviewWindow, on: bool) -> Result<(), String> {
+    window.set_fullscreen(on).map_err(|e| e.to_string())
+}
+
+/// Ambient display: stop the display from sleeping while `on` is true.
+#[tauri::command]
+fn set_keep_awake(state: State<'_, KeepAwakeState>, on: bool) -> Result<(), String> {
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    if on {
+        if guard.is_none() {
+            let awake = keepawake::Builder::default()
+                .display(true)
+                .idle(true)
+                .reason("Hours ambient screen is showing")
+                .app_name("Hours")
+                .app_reverse_domain("com.hours.app")
+                .create()
+                .map_err(|e| e.to_string())?;
+            *guard = Some(awake);
+        }
+    } else {
+        // Dropping the guard releases the request.
+        *guard = None;
+    }
+    Ok(())
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let today = MenuItem::with_id(app, "today", "Show Today", true, None::<&str>)?;
     let ambient = MenuItem::with_id(app, "ambient", "Ambient mode", true, None::<&str>)?;
@@ -137,8 +172,11 @@ pub fn run() {
             secure_set,
             secure_remove,
             get_launch_at_startup,
-            set_launch_at_startup
+            set_launch_at_startup,
+            set_fullscreen,
+            set_keep_awake
         ])
+        .manage(KeepAwakeState::default())
         .setup(|app| {
             let handle = app.handle();
             build_tray(handle)?;
@@ -171,7 +209,7 @@ pub fn run() {
     app.run(|app, event| {
         // macOS: clicking the Dock icon brings the hidden window back.
         #[cfg(target_os = "macos")]
-        if let RunEvent::Reopen { .. } = event {
+        if let tauri::RunEvent::Reopen { .. } = event {
             show_main(app);
         }
         #[cfg(not(target_os = "macos"))]

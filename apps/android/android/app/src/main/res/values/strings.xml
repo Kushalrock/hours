@@ -4,4 +4,17 @@
     <string name="title_activity_main">Hours</string>
     <string name="package_name">com.hours.app</string>
     <string name="custom_url_scheme">com.hours.app</string>
+    <string name="shortcut_add_short">Add a task</string>
+    <string name="shortcut_add_long">Add a task</string>
+    <string name="widget_agenda">Agenda</string>
+    <string name="widget_agenda_description">Today\'s agenda, with a button to add a task</string>
+    <string name="widget_next">Next up</string>
+    <string name="widget_next_description">What comes next, and the day so far</string>
+    <string name="widget_habits">Habits</string>
+    <string name="widget_habits_description">Log a habit with one tap</string>
+    <string name="widget_add">Add bar</string>
+    <string name="widget_add_description">Add a task or speak one</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_today_description">The day in a sentence, what is next, and habits. Made for tablets.</string>
+    <string name="dream_name">Hours ambient</string>
 </resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App chrome: Ink. -->
+    <color name="hours_ground">#12110F</color>
+    <color name="hours_ink">#ECE8DF</color>
+
+    <!-- Widgets: Study. -->
+    <color name="widget_ground">#16110D</color>
+    <color name="widget_text">#ECE3D2</color>
+    <color name="widget_quiet">#A6977F</color>
+    <color name="widget_then">#C2B49C</color>
+    <color name="widget_rule">#2C241D</color>
+    <color name="widget_rule_strong">#C8A35E</color>
+    <color name="widget_ring">#5E5244</color>
+    <color name="widget_button_bg">#ECE3D2</color>
+    <color name="widget_button_fg">#16110D</color>
+    <color name="widget_outline">#3D3228</color>
+    <color name="widget_dayline_track">#352B22</color>
+    <color name="widget_work">#C2646F</color>
+    <color name="widget_personal">#C8A35E</color>
+</resources>

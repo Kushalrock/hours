@@ -6,6 +6,7 @@
 // theme, only while this screen is open), and can go almost dark during quiet hours.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from "react";
+import { setBrightness, setImmersive, setKeepAwake, shell } from "../native/bridge.ts";
 import { useLocation } from "wouter";
 import {
   SETTINGS_ID, THEMES, categoryColour, countOn, daySentence, formatLongDate, formatLongDateStudy, formatTime,
@@ -147,6 +148,22 @@ export function AmbientScreen() {
   const { prefs } = useAmbientPrefs();
   const s = useRecord("settings", SETTINGS_ID);
   const night = nightState(prefs, now, s?.quiet_hours ?? null);
+
+  // Native shells: immersive fullscreen and keep-awake while ambient is open; hardware brightness at night.
+  useEffect(() => {
+    // Automatic only on Android tablets; desktop and browser go fullscreen from the button.
+    const android = shell() === "android";
+    if (android) void setImmersive(true);
+    void setKeepAwake(true);
+    return () => {
+      if (android) void setImmersive(false);
+      void setKeepAwake(false);
+      void setBrightness(-1);
+    };
+  }, []);
+  useEffect(() => {
+    void setBrightness(night.dim ? Math.max(0.05, 1 - night.overlay) : -1);
+  }, [night.dim, night.overlay]);
   const themeName: ThemeName = night.theme ?? device.name;
   const study = themeName === "study";
   const colour: Colour = (c) => categoryColour(c, themeName);

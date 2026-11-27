@@ -19,6 +19,8 @@ tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
+# Keeps the display awake while the ambient screen is showing.
+keepawake = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # OS secure store: Windows Credential Manager, macOS Keychain.

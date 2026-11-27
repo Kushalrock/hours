@@ -19,6 +19,7 @@ import { ChangePasswordScreen, SignInScreen } from "../screens/SignIn.tsx";
 import { TaskPanel } from "../screens/TaskDetail.tsx";
 import { CommandBar } from "../components/CommandBar.tsx";
 import { ReminderHost } from "../components/ReminderHost.tsx";
+import { NativeHost } from "./NativeHost.tsx";
 import { useNeedsOnboarding } from "../data/onboarding.ts";
 import { ambientPrefs } from "../data/ambient.ts";
 
@@ -67,6 +68,7 @@ export function App() {
       <CommandBar />
       <ReminderHost />
       <StartupRedirects />
+      <NativeHost />
     </>
   );
 }

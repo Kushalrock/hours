@@ -1,35 +1,63 @@
 package com.hours.app
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.webkit.WebView
+import androidx.core.content.ContextCompat
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.WebViewListener
 import org.json.JSONObject
 
 /**
- * The Capacitor activity that hosts the web app. It registers the HoursNative plugin and turns
+ * The Capacitor activity that hosts the web app. It registers the HoursNative plugin, turns
  * hours:// deep links (from widgets and the launcher shortcut) into a location hash the web app
- * reacts to, for example hours://add becomes #add.
+ * reacts to (hours://add becomes #add), and opens the ambient screen on launch or when the
+ * tablet starts charging, if the person turned that on.
  */
 class MainActivity : BridgeActivity() {
     private var pendingHash: String? = null
+    private var pageLoaded = false
+
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_POWER_CONNECTED && Ambient.prefs(context).startOnCharge) {
+                showAmbient()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(HoursNativePlugin::class.java)
         super.onCreate(savedInstanceState)
         pendingHash = hashFor(intent)
+        val ambientOnLaunch = savedInstanceState == null && pendingHash == null && Ambient.prefs(this).startOnLaunch
         bridge.addWebViewListener(object : WebViewListener() {
             override fun onPageLoaded(webView: WebView?) {
+                if (pageLoaded) return
+                pageLoaded = true
                 pendingHash?.let { applyHash(it) }
                 pendingHash = null
+                if (ambientOnLaunch) showAmbient()
             }
         })
+        // ACTION_POWER_CONNECTED only reaches receivers registered at runtime, so this works while
+        // Hours is open. When it is closed, the "Hours ambient" screen saver covers the docked case.
+        ContextCompat.registerReceiver(
+            this, powerReceiver, IntentFilter(Intent.ACTION_POWER_CONNECTED), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(powerReceiver) } catch (e: IllegalArgumentException) { /* not registered */ }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        hashFor(intent)?.let { applyHash(it) }
+        hashFor(intent)?.let { if (pageLoaded) applyHash(it) else pendingHash = it }
     }
 
     /** hours://add -> "#add", hours://add?voice=1 -> "#add-voice". Anything else is ignored. */
@@ -45,7 +73,17 @@ class MainActivity : BridgeActivity() {
     private fun applyHash(hash: String) {
         val quoted = JSONObject.quote(hash)
         // Clear the hash first so the same link opened twice still fires hashchange.
-        val js = "(function(){var h=$quoted;if(location.hash===h){history.replaceState(null,'',location.pathname+location.search);}location.hash=h;})()"
-        bridge.webView.post { bridge.webView.evaluateJavascript(js, null) }
+        eval("(function(){var h=$quoted;if(location.hash===h){history.replaceState(null,'',location.pathname+location.search);}location.hash=h;})()")
+    }
+
+    /** Opens the /ambient route and keeps the screen on. wouter follows history.pushState. */
+    fun showAmbient() {
+        Ambient.setKeepAwake(this, true)
+        eval("(function(){if(location.pathname!=='/ambient'){history.pushState(null,'','/ambient');dispatchEvent(new PopStateEvent('popstate'));}})()")
+    }
+
+    private fun eval(js: String) {
+        val webView = bridge?.webView ?: return
+        webView.post { webView.evaluateJavascript(js, null) }
     }
 }

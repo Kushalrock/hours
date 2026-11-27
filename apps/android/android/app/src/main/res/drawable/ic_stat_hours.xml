@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour notification glyph, from design/logo/hours-notification-glyph.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M39,20 A8,8 0 0 1 47,28 L47,92 A8,8 0 0 1 31,92 L31,28 A8,8 0 0 1 39,20 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M81,20 A8,8 0 0 1 89,28 L89,92 A8,8 0 0 1 73,92 L73,28 A8,8 0 0 1 81,20 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M13,55 L107,55 A5,5 0 0 1 107,65 L13,65 A5,5 0 0 1 13,55 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M49,60 A15,15 0 1 1 79,60 A15,15 0 1 1 49,60 Z" />
+</vector>

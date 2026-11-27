@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App chrome: Paper. -->
+    <color name="hours_ground">#F3F0E8</color>
+    <color name="hours_ink">#17160F</color>
+    <color name="hours_accent">#B04A22</color>
+    <color name="colorPrimary">#17160F</color>
+    <color name="colorPrimaryDark">#F3F0E8</color>
+    <color name="colorAccent">#B04A22</color>
+
+    <!-- Widgets: Paper parchment variant. Dark mode values are in values-night (Study). -->
+    <color name="widget_ground">#EFE7D8</color>
+    <color name="widget_text">#1E1712</color>
+    <color name="widget_quiet">#6A5F50</color>
+    <color name="widget_then">#4A4034</color>
+    <color name="widget_rule">#D5CAB6</color>
+    <color name="widget_rule_strong">#1E1712</color>
+    <color name="widget_ring">#A89B85</color>
+    <color name="widget_button_bg">#1E1712</color>
+    <color name="widget_button_fg">#EFE7D8</color>
+    <color name="widget_outline">#D5CAB6</color>
+    <color name="widget_dayline_track">#D5CAB6</color>
+    <color name="widget_work">#7E2733</color>
+    <color name="widget_personal">#7A5E22</color>
+</resources>

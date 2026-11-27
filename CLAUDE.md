@@ -49,6 +49,8 @@ design/           design package. Brief is editable on request; screen designs r
 - `bun run dev:web` — Vite on :5173, proxies `/api`.
 - `bun test packages/shared apps/server` — unit + integration tests (server tests skip if Postgres down).
 - `bunx tsc --noEmit -p apps/web` / `-p apps/server` / `-p packages/shared` — typecheck.
+- Desktop: `cargo check -j 2 --manifest-path apps/desktop/src-tauri/Cargo.toml`; dev/build steps in `apps/desktop/README.md`.
+- Android: needs JDK 21. `cd apps/android/android && ./gradlew --no-daemon --max-workers=2 assembleDebug` (see `apps/android/README.md`). Native bridge for both shells: `apps/web/src/native/bridge.ts`, wired by `apps/web/src/app/NativeHost.tsx`.
 - `bun apps/server/src/cli.ts user add <email>` — create account locally (prod: `docker compose exec server hours user add <email>`).
 
 ## Stack and data rules

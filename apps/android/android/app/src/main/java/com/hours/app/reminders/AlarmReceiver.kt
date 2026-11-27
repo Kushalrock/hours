@@ -1,0 +1,81 @@
+package com.hours.app.reminders
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.hours.app.MainActivity
+import com.hours.app.R
+import org.json.JSONObject
+
+/** Fires when a reminder's alarm goes off and posts the notification with its action buttons. */
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Reminders.ACTION_FIRE) return
+        val raw = intent.getStringExtra(Reminders.EXTRA_REMINDER) ?: return
+        val reminder = try { JSONObject(raw) } catch (e: Exception) { return }
+        post(context, reminder)
+    }
+
+    companion object {
+        private val LABELS = mapOf(
+            "plus_one" to "+1",
+            "took_it" to "Took it",
+            "done" to "Done",
+            "snooze" to "Snooze 30 min",
+        )
+
+        fun post(context: Context, reminder: JSONObject) {
+            Reminders.ensureChannel(context)
+            val nm = NotificationManagerCompat.from(context)
+            if (!nm.areNotificationsEnabled()) return
+            val id = reminder.optString("id")
+
+            val open = PendingIntent.getActivity(
+                context, 0,
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val builder = NotificationCompat.Builder(context, Reminders.CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_hours)
+                .setColor(ContextCompat.getColor(context, R.color.hours_accent))
+                .setContentTitle(reminder.optString("title", "Hours"))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setWhen(reminder.optLong("at", System.currentTimeMillis()))
+                .setShowWhen(true)
+            reminder.optString("body").takeIf { it.isNotEmpty() }?.let { builder.setContentText(it) }
+
+            // Android shows at most three buttons; the web layer picks the ones that fit.
+            val actions = reminder.optJSONArray("actions")
+            val names = if (actions != null && actions.length() > 0) {
+                (0 until actions.length()).map { actions.optString(it) }
+            } else {
+                listOf("done", "snooze")
+            }
+            for (name in names.filter { it in LABELS }.take(3)) {
+                val pi = PendingIntent.getBroadcast(
+                    context, 0,
+                    Intent(context, ActionReceiver::class.java)
+                        .setAction(ActionReceiver.ACTION)
+                        .setData(Uri.parse("hours-action://" + name + "/" + Uri.encode(id)))
+                        .putExtra(ActionReceiver.EXTRA_ACTION, name)
+                        .putExtra(Reminders.EXTRA_REMINDER, reminder.toString()),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, LABELS.getValue(name), pi)
+            }
+            try {
+                nm.notify(Reminders.notificationId(id), builder.build())
+            } catch (e: SecurityException) {
+                // POST_NOTIFICATIONS was revoked between the check and the post.
+            }
+        }
+    }
+}
