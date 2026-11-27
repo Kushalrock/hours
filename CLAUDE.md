@@ -2,8 +2,8 @@
 
 Calm, editorial, self-hosted task + calendar + habit + time-tracking app. Replaces TickTick. Targets macOS, Windows, web (PWA), Android. iOS not planned.
 
-Full spec: `design/brief/Hours-Detailed-Project-Brief.md`. Brief wins on any conflict with this file. Read it before big features.
-Screens: `design/designs/*.html` (open in browser). Logos: `design/logo/`. Design-canvas sources: `design/source/`.
+Full spec: `design/brief/Hours-Detailed-Project-Brief.md`. Brief wins on any conflict with this file, except the decisions listed under "Decisions". Read it before big features.
+Screens: `design/designs/*.html` (open in browser; inline styles are the spec). Logos: `design/logo/`. Design-canvas sources: `design/source/`.
 
 ## Principles (enforce in every change)
 
@@ -17,55 +17,64 @@ Screens: `design/designs/*.html` (open in browser). Logos: `design/logo/`. Desig
 - Self-hosted. Full export anytime. Secrets never leave server.
 - Contrast ≥ 4.5:1 (3:1 only large quiet text). Touch targets ≥ 44 px.
 
-## Stack
+## Decisions (override brief)
 
-One TypeScript codebase. Shared types, sync logic, quick-add parser across client and server.
+- Theme is per device, stored in `localStorage["hours.theme"]`, never synced. Default `system`: Paper when OS light, Ink when OS dark. Study (dark academia, brown) is opt-in on any device. Choices: `system | paper | ink | study`.
+- Client local store is IndexedDB (via `idb`), not SQLite, in every shell (browser, Tauri webview, Capacitor webview).
+- Server stores every synced entity in one `records` table (jsonb `data` + per-field `clocks`), not one table per entity.
+- Minimum password length 12 (matches SignIn design).
 
-- Client: React + TypeScript. Local SQLite on every device (native plugins; WASM in browser). Local-first, works offline.
-- Desktop: Tauri (tray, global Ctrl/Cmd K, notifications, OS keychain, launch at startup).
-- Android: Capacitor + native Kotlin (Jetpack Glance widgets, exact alarms, on-device speech, Keystore).
-- Web: same app as PWA, served by Hours server.
-- Server: Bun + Hono API and CLI, Postgres (row-level security as second guard), Caddy HTTPS, Docker Compose on VPS.
-- Parser: chrono + own grammar. Recurrence: RRULE. Fonts: Inter Tight, Newsreader — bundled, never CDN.
-- Clients never call Google directly. Server owns calendar sync and, by default, AI calls.
+## Layout
 
-## Data and sync rules
+```
+packages/shared   types, HLC, sync merge, quick-add parser, recurrence, habits, day sentence, theme tokens (bun test)
+apps/server       Bun + Hono API, CLI, migrations (Postgres, RLS)
+apps/web          React 19 + Vite + wouter; the one UI for web, desktop and Android
+apps/desktop      Tauri shell (wraps apps/web build)
+apps/android      Capacitor shell + native Kotlin (widgets, alarms, speech)
+deploy/           Dockerfile, docker-compose.yml (prod), docker-compose.dev.yml, Caddyfile
+design/           read-only design package. Do not edit.
+```
 
-- Every record owned by exactly one user. Every query and sync scoped to signed-in user.
-- Syncable records carry `id` (ULID), `updated_at` (hybrid logical clock), `deleted` (soft delete).
-- Sync: `POST /sync/push`, `GET /sync/pull?cursor=`. Server keeps latest value per field by HLC.
-- User, Session, Google tokens, AIKey: server only. Never synced, never exported.
-- Task state derived from date/time fields: Inbox, Someday, This week, Today anytime, Today by time, Scheduled.
-- "at 4" = start time (block on day line). "by 6" = deadline.
-- Only Scheduled tasks can sync to Google. Sync resolution: task → project → category → user setting (default off).
-- Hours never edits a Google event it did not create.
-- Reminders scheduled locally on device from synced data, so they fire with server down.
+## Commands
 
-## Accounts
+- `bun install` — all workspaces.
+- `bun run db:up` — dev Postgres on :5432 (app role `hours`/`hours`, non-superuser so RLS applies).
+- `bun run dev:server` — API on :8787 (runs migrations on start).
+- `bun run dev:web` — Vite on :5173, proxies `/api`.
+- `bun test packages/shared apps/server` — unit + integration tests (server tests skip if Postgres down).
+- `bunx tsc --noEmit -p apps/web` / `-p apps/server` / `-p packages/shared` — typecheck.
+- `bun apps/server/src/cli.ts user add <email>` — create account locally (prod: `docker compose exec server hours user add <email>`).
 
-No sign-up, no email, no SMTP, no admin panel. Owner uses CLI inside container:
-`hours user add|reset-password|list|remove <email>`. argon2id hashes. Starting password must change at first sign-in. Reset revokes all sessions.
+## Stack and data rules
 
-## Themes
+- One TypeScript codebase. Shared logic lives in `packages/shared`, imported as `@hours/shared`. Pure functions, no DOM.
+- Every record owned by exactly one user. Every query/sync scoped to signed-in user; server sets `app.user_id` per transaction (`asUser`) for RLS.
+- Syncable records: `id` (ULID), `updated_at` (HLC string), `deleted` (soft delete). Entity names in `packages/shared/src/types.ts` (`EntityMap`).
+- Sync: `POST /api/sync/push {changes}`, `GET /api/sync/pull?cursor=`. Per-field LWW by HLC. Server writes go through `serverWrite()` in `apps/server/src/sync.ts`.
+- Server-owned entities (clients read-only): `calendar_account`, `calendar`, `event`.
+- User, Session, Google tokens, AI keys: server only (`users`, `sessions`, `secrets` tables). Never synced, never exported.
+- Task state derived from fields: Inbox, Someday, This week (`week` = Monday date), Today anytime, Today by (`due_time`), Scheduled (`start_time`).
+- "at 4" = start time. "by 6" = deadline. Hour without am/pm: 1–7 → pm, 8–11 → am.
+- Only Scheduled tasks sync to Google. Resolution: task → project → category → user setting (default off). Hours never edits Google events it did not create.
+- Reminders scheduled locally on each device from synced data.
 
-Paper, Ink, Study. One layout, one component set. Only colours change, plus Newsreader serif in Study. Tokens in brief § Design system. Match `design/designs/` screens exactly.
+## Web client conventions
+
+- Screens: `apps/web/src/screens/<Name>.tsx`, wrapped in `<AppShell>`. Routes in `src/app/App.tsx`.
+- Data: read with `useAll(entity)` / `useRecord(entity, id)` from `src/data/store.ts`; write with `store.create/update/remove/batch`. Domain logic in `src/data/actions.ts` or a new `src/data/<area>.ts`.
+- Day agenda model: `useDay(date, filter)` in `src/data/day.ts`.
+- UI state: `useUI()` (`filter`, `openTask(id)`, `setCommandOpen`, `now`), `useIsPhone()` (≤ 720 px). Theme: `useTheme()` (`name`, `tokens`, `study`, `colour(categoryColour)`).
+- Colours only via CSS variables (`var(--ground|surface|text|quiet|rule|border|done|done-dot|open-ring|accent-rule|work|personal)`) or `useTheme()`. Never hard-code a theme hex in a screen. Category colour via `colour(category.colour)`.
+- Display type uses `className="serif"` (Inter Tight normally, Newsreader in Study). Study also: uppercase tracked labels, double rules, Roman numerals, italic quiet lines, spelled-out small numbers.
+- Shared primitives: `AppShell`, `AddBar`, `Chips`, `DayLine`, `SoftCircle`, `HabitStrip`, `Mark`, icons in `components/icons.tsx`. Global classes in `src/styles.css` (`pill`, `chip typed|default`, `btn primary`, `round-btn`, `icon-btn`, `input`, `field`, `card`, `proposal`, `panel`, `dialog`, `scrim`, `label`).
+- Phone layouts: same screens, responsive at ≤ 720 px, matching the `Phone*.html` designs.
 
 ## Build order
 
-1. Foundations: shared types/schema, server stack, accounts + CLI, sync, desktop + web shells.
-2. Today + capture: categories, projects, tasks, Today page, quick-add parser, defaults/chips, command bar, Paper + Ink.
-3. Google sync.
-4. Week, Inbox, projects, task detail, recurrence, carry-over.
-5. Habits + reminders, ambient mode.
-6. Android.
-7. Time entries, Close the day, Review, Study theme.
-8. Assistant + import/export/backups.
-
-## Repo layout
-
-- `design/` — read-only design package (brief, screens, logos, sources). Do not edit; copy assets out when needed.
+1. Foundations ✓ 2. Today + capture ✓(Today, add bar, parser) 3. Google 4. Week, Inbox, projects, task detail, recurrence, carry-over 5. Habits + reminders, ambient 6. Android 7. Time, Close the day, Review, Study 8. Assistant + import/export/backups.
 
 ## Working style
 
-- Answer and write in caveman mode: terse, technical substance kept, fluff cut.
+- Reply in caveman mode: terse, technical substance kept, fluff cut.
 - Code, comments, commits, docs: normal clear English.
