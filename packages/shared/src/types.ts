@@ -36,12 +36,15 @@ export interface Calendar extends SyncBase {
   colour: string;
   sync_mode: SyncMode;
   visible: boolean;
+  /** Category that owns this calendar (at most one). Its events take the category's colour and hours. */
+  category: string | null;
 }
 
 export interface Category extends SyncBase {
   name: string;
   /** Colour key or hex. Keys `work` / `personal` resolve through the active theme. */
   colour: string;
+  /** One of the calendars this category owns (Calendar.category === id); must be two_way or to_google. */
   default_calendar: string | null;
   sync_tasks: TriState;
   working_hours: WorkingHours | null;

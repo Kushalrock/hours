@@ -1,6 +1,6 @@
 // Page frame: main navigation, category filter and settings. Study adds a double rule under the header.
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -46,8 +46,23 @@ export function AppShell({ children, filter = false, footer }: { children: React
   );
 }
 
+/** Click filters; right-click or long-press opens the category's detail page. */
 export function CategoryFilter() {
   const { filter, setFilter } = useUI();
+  const [, navigate] = useLocation();
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressed = useRef(false);
+  const startPress = (id: string) => {
+    longPressed.current = false;
+    pressTimer.current = setTimeout(() => {
+      longPressed.current = true;
+      navigate(`/categories/${id}`);
+    }, 550);
+  };
+  const endPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  };
   const { colour } = useTheme();
   const cats = useAll("category")
     .filter((c) => !c.archived)
@@ -58,7 +73,25 @@ export function CategoryFilter() {
         All
       </button>
       {cats.map((c) => (
-        <button key={c.id} type="button" className="pill" aria-pressed={filter === c.id} onClick={() => setFilter(filter === c.id ? "all" : c.id)}>
+        <button
+          key={c.id}
+          type="button"
+          className="pill"
+          aria-pressed={filter === c.id}
+          title={`Show only ${c.name}. Right-click or hold to open.`}
+          onClick={() => {
+            if (longPressed.current) return;
+            setFilter(filter === c.id ? "all" : c.id);
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            navigate(`/categories/${c.id}`);
+          }}
+          onPointerDown={(e) => e.pointerType !== "mouse" && startPress(c.id)}
+          onPointerUp={endPress}
+          onPointerLeave={endPress}
+          onPointerCancel={endPress}
+        >
           <span className="dot" style={{ background: colour(c.colour) }} />
           {c.name}
         </button>

@@ -1,0 +1,16 @@
+{
+  "appId": "com.hours.app",
+  "appName": "Hours",
+  "webDir": "../web/dist",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false }
+  }
+}

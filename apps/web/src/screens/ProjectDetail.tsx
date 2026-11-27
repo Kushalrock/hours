@@ -1,10 +1,413 @@
-// Placeholder. Built in its own milestone; see design/designs/ for the screen.
+// Project detail: the project's tasks grouped by when, linked meetings, hours, notes and settings.
+// Tasks added from the bar at the bottom land in this project.
+
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useParams } from "wouter";
+import { mondayOf, toDateStr, type Project, type Task, type TriState } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
+import { AddBar } from "../components/AddBar.tsx";
+import { BackLink, SectionLabel, SettingRow, TaskLine, TriToggle, focusAddBar } from "../components/OrgParts.tsx";
+import { IconClose } from "../components/icons.tsx";
+import { useIsPhone, useUI } from "../app/ui.tsx";
+import {
+  WHEN_LABEL, archiveProject, calendarLabel, cap, categoryCalendar, categorySyncs, compareWhen, count, eventSort,
+  eventWhen, hoursLabel, lastWeeks, linkMeeting, lowerFirst, plural, projectCalendar, projectEntries, projectMeetings,
+  projectSyncs, shortDate, sortedCategories, spell, taskCalendars, totalActual, unlinkMeeting, updateProject,
+  upcomingEvents, weekTotals, whenGroup, type WhenGroup,
+} from "../data/projects.ts";
+import { useAll, useRecord } from "../data/store.ts";
+import { useTheme } from "../theme/theme.tsx";
+
+const GROUPS: WhenGroup[] = ["today", "week", "later", "someday"];
 
 export function ProjectDetailScreen() {
+  const { id = "" } = useParams<{ id: string }>();
+  const project = useRecord("project", id);
+  const { now } = useUI();
+  const { colour, study } = useTheme();
+  const phone = useIsPhone();
+  const day = toDateStr(now);
+  const allTasks = useAll("task");
+  useAll("time_entry");
+  useAll("meeting_link");
+  useAll("event");
+  useAll("calendar");
+  useAll("category");
+  useAll("settings");
+  const [editing, setEditing] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+
+  if (!project) {
+    return (
+      <AppShell>
+        <BackLink />
+        <p className="quiet">This project is not here. It may have been removed on another device.</p>
+      </AppShell>
+    );
+  }
+
+  const category = project.category ? sortedCategories(true).find((c) => c.id === project.category) : undefined;
+  const catColour = colour(category?.colour ?? null);
+  const tasks = allTasks.filter((t) => t.project === project.id);
+  const grouped = new Map<WhenGroup, Task[]>();
+  for (const t of tasks) {
+    const g = whenGroup(t, day);
+    (grouped.get(g) ?? grouped.set(g, []).get(g)!).push(t);
+  }
+  for (const list of grouped.values()) list.sort(compareWhen);
+  const done = (grouped.get("done") ?? []).sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
+  const open = tasks.length - done.length;
+  const next = GROUPS.flatMap((g) => grouped.get(g) ?? [])[0];
+
+  const entries = projectEntries(project.id);
+  const week = weekTotals(entries, mondayOf(day), now);
+  const weeks = lastWeeks(entries, day, 4, now);
+  const total = totalActual(entries, now);
+
+  // Summary sentence: open and done, what is next, and the hours this week against the plan.
+  const hoursSentence = (() => {
+    if (week.actual <= 0) return week.planned > 0 ? ` ${cap(spell(Math.round(week.planned / 60)))} ${plural(Math.round(week.planned / 60), "hour")} planned here this week.` : "";
+    const h = Math.round(week.actual / 60);
+    const amount = h >= 1 ? `${cap(spell(h))} ${plural(h, "hour")}` : "Under an hour";
+    let compare = "";
+    if (week.planned > 0) {
+      const diff = Math.round((week.actual - week.planned) / 60);
+      compare = diff > 0 ? `, ${spell(diff)} more than planned` : diff < 0 ? `, ${spell(-diff)} fewer than planned` : ", as planned";
+    }
+    return ` ${amount} went here this week${compare}.`;
+  })();
+
+  const syncs = projectSyncs(project);
+  const cal = projectCalendar(project);
+  const metaParts = [
+    syncs ? `syncs to ${calendarLabel(cal) ?? "your default calendar"}` : "not synced",
+    project.due_date ? `due ${shortDate(project.due_date, day)}` : null,
+    project.archived ? "archived" : null,
+  ].filter(Boolean) as string[];
+
   return (
-    <AppShell>
-      <p className="quiet">ProjectDetail</p>
+    <AppShell
+      footer={
+        <footer style={{ paddingTop: phone ? 0 : "1.5rem", borderTop: phone ? undefined : study ? "3px double var(--border)" : "1px solid var(--rule)", marginTop: phone ? "auto" : undefined }}>
+          <div style={{ maxWidth: 620 }}>
+            <AddBar voice={phone} entry={phone ? "quick_add" : "add_bar"} place={{ project: project.id }} placeholder={`Add a task to ${project.name}…`} />
+          </div>
+        </footer>
+      }
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: phone ? 20 : "2.25rem", flexGrow: 1 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: phone ? -8 : "-1.5rem" }}>
+          <BackLink />
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="pill" aria-pressed={editing} onClick={() => setEditing((e) => !e)} style={{ height: 40 }}>
+              {editing ? "Close settings" : "Edit project"}
+            </button>
+            <button type="button" className="pill active" onClick={focusAddBar} style={{ height: 40 }}>Add task</button>
+          </div>
+        </div>
+
+        <section style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: study ? 13 : phone ? 13 : 15,
+              color: "var(--quiet)",
+              letterSpacing: study ? "0.12em" : undefined,
+              textTransform: study ? "uppercase" : undefined,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            {category ? (
+              <Link href={`/categories/${category.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "inherit", textDecoration: "none", minHeight: 32 }}>
+                <span className="dot" style={{ background: catColour }} />
+                {category.name}
+              </Link>
+            ) : (
+              <span>No category</span>
+            )}
+            {metaParts.map((m) => (
+              <span key={m}>·  {m}</span>
+            ))}
+          </p>
+          <h1
+            className="serif"
+            style={{ margin: 0, fontSize: phone ? 40 : study ? "clamp(3.25rem, 6vw, 5rem)" : "clamp(3rem, 5.4vw, 4.75rem)", fontWeight: 300, lineHeight: 1, letterSpacing: study ? "-0.02em" : "-0.04em", overflowWrap: "anywhere" }}
+          >
+            {project.name}
+          </h1>
+          <p className="serif" style={{ margin: 0, fontSize: phone ? 18 : study ? 24 : 22, fontWeight: 300, lineHeight: 1.35, maxWidth: "52ch", color: "var(--text)" }}>
+            {tasks.length === 0 ? (
+              "No tasks yet. Add the first one below."
+            ) : (
+              <>
+                {cap(spell(open))} {plural(open, "task")} open, {spell(done.length)} done.
+                {next && (
+                  <>
+                    {" "}The{" "}
+                    {study ? (
+                      <em style={{ color: catColour }}>{lowerFirst(next.title)}</em>
+                    ) : (
+                      <span style={{ color: catColour, fontWeight: 400 }}>{lowerFirst(next.title)}</span>
+                    )}{" "}
+                    is next.
+                  </>
+                )}
+                {hoursSentence}
+              </>
+            )}
+          </p>
+        </section>
+
+        <main style={{ display: "flex", flexWrap: "wrap", gap: phone ? 32 : "4rem", alignItems: "flex-start" }}>
+          <section aria-label="Tasks" style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: "1.75rem" }}>
+            {GROUPS.map((g) => {
+              const list = grouped.get(g);
+              if (!list?.length) return null;
+              return (
+                <div key={g} style={{ display: "flex", flexDirection: "column" }}>
+                  <SectionLabel>{WHEN_LABEL[g]}</SectionLabel>
+                  {list.map((t) => (
+                    <TaskLine key={t.id} task={t} day={day} />
+                  ))}
+                </div>
+              );
+            })}
+            {open === 0 && tasks.length > 0 && (
+              <p className={study ? "serif" : undefined} style={{ margin: 0, color: "var(--quiet)", fontStyle: study ? "italic" : undefined }}>
+                Nothing open. Every task here is done.
+              </p>
+            )}
+            {done.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowDone((s) => !s)}
+                  aria-expanded={showDone}
+                  className={study ? "serif" : undefined}
+                  style={{ textAlign: "left", padding: "12px 0", minHeight: 44, border: "none", borderTop: "1px solid var(--rule)", background: "transparent", color: "var(--quiet)", fontSize: 15, cursor: "pointer" }}
+                >
+                  {count(done.length, study)} done  ·  {showDone ? "hide" : "show"}
+                </button>
+                {showDone && done.map((t, i) => <TaskLine key={t.id} task={t} day={day} last={i === done.length - 1} />)}
+              </div>
+            )}
+          </section>
+
+          <aside style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: "2rem" }}>
+            {editing && <ProjectSettings project={project} />}
+            <Meetings project={project} day={day} />
+            <section aria-label="Time" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <SectionLabel ruled>Time, last four weeks</SectionLabel>
+              {weeks.some((w) => w.minutes > 0) ? (
+                <WeekBars weeks={weeks} colour={catColour} />
+              ) : (
+                <Quiet>No time logged here in the last four weeks.</Quiet>
+              )}
+              <Quiet>
+                {[
+                  week.actual > 0 || week.planned > 0 ? `This week ${hoursLabel(week.actual)}${week.planned > 0 ? ` of ${hoursLabel(week.planned)} planned` : ""}` : null,
+                  total > 0 ? `${Math.round(total / 60) >= 1 ? `${count(Math.round(total / 60), study)} ${plural(Math.round(total / 60), "hour")}` : "Under an hour"} since the project began` : null,
+                ]
+                  .filter(Boolean)
+                  .join("  ·  ") || "Start a timer on any task here and the hours collect."}
+              </Quiet>
+            </section>
+            <Notes project={project} />
+          </aside>
+        </main>
+      </div>
     </AppShell>
+  );
+}
+
+function Quiet({ children }: { children: ReactNode }) {
+  const { study } = useTheme();
+  return (
+    <span className={study ? "serif" : undefined} style={{ fontSize: study ? 15 : 13, color: "var(--quiet)", fontStyle: study ? "italic" : undefined }}>
+      {children}
+    </span>
+  );
+}
+
+export function WeekBars({ weeks, colour }: { weeks: { monday: string; minutes: number }[]; colour: string }) {
+  const max = Math.max(...weeks.map((w) => w.minutes), 1);
+  const label = weeks.map((w) => Math.round(w.minutes / 60)).join(", ");
+  return (
+    <div role="img" aria-label={`Hours per week: ${label}`} style={{ display: "flex", alignItems: "flex-end", gap: 14, height: 120 }}>
+      {weeks.map((w, i) => {
+        const current = i === weeks.length - 1;
+        return (
+          <div key={w.monday} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+            <span style={{ fontSize: 12, color: current ? "var(--text)" : "var(--quiet)" }}>{hoursLabel(w.minutes)}</span>
+            <div style={{ width: "100%", height: Math.max(2, Math.round((w.minutes / max) * 100)), borderRadius: "3px 3px 0 0", background: colour, opacity: current ? 1 : 0.55 }} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Meetings({ project, day }: { project: Project; day: string }) {
+  const { study } = useTheme();
+  const [picking, setPicking] = useState(false);
+  const linked = projectMeetings(project.id).filter((m) => m.event);
+  const upcoming = linked.filter((m) => m.event!.date >= day).sort((a, b) => eventSort(a.event!, b.event!));
+  const earlier = linked.length - upcoming.length;
+  const linkedIds = new Set(linked.map((m) => m.event!.google_event_id));
+  const candidates = upcomingEvents(day, 14).filter((e) => !linkedIds.has(e.google_event_id)).slice(0, 12);
+  const row = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 48, borderBottom: "1px solid var(--rule)" } as const;
+  return (
+    <section aria-label="Meetings" style={{ display: "flex", flexDirection: "column" }}>
+      <SectionLabel ruled>Linked meetings</SectionLabel>
+      {upcoming.map((m) => (
+        <div key={m.linkId} style={row}>
+          <span className="serif" style={{ fontSize: study ? 19 : 17, minWidth: 0, overflowWrap: "anywhere" }}>{m.event!.title}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 4, flex: "none" }}>
+            <span style={{ fontSize: 13, color: "var(--quiet)" }}>{eventWhen(m.event!, day)}</span>
+            <button type="button" className="icon-btn" aria-label={`Unlink ${m.event!.title}`} onClick={() => unlinkMeeting(m.linkId)} style={{ color: "var(--quiet)" }}>
+              <IconClose size={16} />
+            </button>
+          </span>
+        </div>
+      ))}
+      {!upcoming.length && <div style={{ ...row, color: "var(--quiet)", fontSize: 14 }}>No meetings coming up.</div>}
+      <span style={{ fontSize: 13, color: "var(--quiet)", paddingTop: 10, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+        {earlier > 0 && <span>{earlier} earlier  ·</span>}
+        <button type="button" className="link-btn" onClick={() => setPicking((p) => !p)} aria-expanded={picking} style={{ color: "var(--text)", minHeight: 32, fontSize: 13 }}>
+          {picking ? "Done linking" : "Link a meeting"}
+        </button>
+      </span>
+      {picking && (
+        <div style={{ display: "flex", flexDirection: "column", paddingTop: 8 }}>
+          <span style={{ fontSize: 12, color: "var(--quiet)", paddingBottom: 6 }}>Linking only changes Hours. The Google event stays as it is.</span>
+          {candidates.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => linkMeeting(e, project.id)}
+              style={{ ...row, border: "none", borderBottom: "1px solid var(--rule)", background: "transparent", textAlign: "left", cursor: "pointer", padding: 0 }}
+            >
+              <span style={{ fontSize: 15, minWidth: 0 }}>{e.title}</span>
+              <span style={{ fontSize: 13, color: "var(--quiet)", flex: "none" }}>{eventWhen(e, day)}</span>
+            </button>
+          ))}
+          {!candidates.length && <span style={{ fontSize: 14, color: "var(--quiet)", padding: "10px 0" }}>No meetings in the next two weeks.</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Notes({ project }: { project: Project }) {
+  const { study } = useTheme();
+  const [text, setText] = useState(project.notes);
+  // Follow edits from other devices while not typing here.
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setText(project.notes);
+  }, [project.notes, focused]);
+  return (
+    <section aria-label="Notes" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <SectionLabel ruled>Notes</SectionLabel>
+      <textarea
+        aria-label="Project notes"
+        className="serif"
+        value={text}
+        placeholder="Anything worth remembering about this project."
+        onFocus={() => setFocused(true)}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => {
+          setFocused(false);
+          if (text !== project.notes) updateProject(project.id, { notes: text });
+        }}
+        rows={Math.max(3, text.split("\n").length + 1)}
+        style={{ border: "none", background: "transparent", resize: "vertical", padding: 0, fontSize: study ? 17 : 16, lineHeight: 1.5, color: "var(--text)", width: "100%" }}
+      />
+    </section>
+  );
+}
+
+function ProjectSettings({ project }: { project: Project }) {
+  const [name, setName] = useState(project.name);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const cats = sortedCategories();
+  const cals = taskCalendars();
+  const category = project.category ? cats.find((c) => c.id === project.category) : undefined;
+  const inheritedCal = calendarLabel(categoryCalendar(category));
+  const inheritedSync = categorySyncs(category);
+  const set = (fields: Partial<Project>) => updateProject(project.id, fields);
+  return (
+    <section aria-label="Project settings" style={{ display: "flex", flexDirection: "column" }}>
+      <SectionLabel ruled>Project settings</SectionLabel>
+      <SettingRow label="Name">
+        <input
+          className="input"
+          aria-label="Project name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => (name.trim() ? set({ name: name.trim() }) : setName(project.name))}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          style={{ width: 220, height: 40 }}
+        />
+      </SettingRow>
+      <SettingRow label="Category">
+        <select className="input" aria-label="Category" value={project.category ?? ""} onChange={(e) => set({ category: e.target.value || null })} style={{ width: 220, height: 40 }}>
+          <option value="">No category</option>
+          {cats.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+      </SettingRow>
+      <SettingRow label="Due date">
+        <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <input className="input" type="date" aria-label="Due date" value={project.due_date ?? ""} onChange={(e) => set({ due_date: e.target.value || null })} style={{ width: 170, height: 40 }} />
+          {project.due_date && (
+            <button type="button" className="icon-btn" aria-label="Clear due date" onClick={() => set({ due_date: null })}>
+              <IconClose size={16} />
+            </button>
+          )}
+        </span>
+      </SettingRow>
+      <SettingRow label="Calendar" hint="Where this project’s timed tasks go">
+        <select
+          className="input"
+          aria-label="Calendar"
+          value={project.calendar_override ?? ""}
+          onChange={(e) => set({ calendar_override: e.target.value || null })}
+          style={{ width: 220, height: 40 }}
+        >
+          <option value="">{inheritedCal ? `Category default (${inheritedCal})` : "Category default"}</option>
+          {cals.map((c) => (
+            <option key={c.id} value={c.id}>{calendarLabel(c.id)}</option>
+          ))}
+        </select>
+      </SettingRow>
+      <SettingRow label="Put timed tasks on the calendar">
+        <TriToggle
+          label="Put timed tasks on the calendar"
+          value={project.sync_tasks}
+          onChange={(v: TriState) => set({ sync_tasks: v })}
+          inheritLabel={`As ${category?.name ?? "default"} (${inheritedSync ? "on" : "off"})`}
+        />
+      </SettingRow>
+      {confirmArchive ? (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, paddingTop: 14 }}>
+          <span style={{ fontSize: 14, color: "var(--quiet)", flex: "1 1 200px" }}>Archive {project.name}? Its tasks stay where they are.</span>
+          <button type="button" className="btn" onClick={() => setConfirmArchive(false)}>Cancel</button>
+          <button type="button" className="btn primary" onClick={() => { archiveProject(project.id); setConfirmArchive(false); }}>Archive</button>
+        </div>
+      ) : project.archived ? (
+        <button type="button" className="link-btn" onClick={() => archiveProject(project.id, false)} style={{ alignSelf: "flex-start", minHeight: 44, fontSize: 14 }}>
+          Restore this project
+        </button>
+      ) : (
+        <button type="button" className="link-btn" onClick={() => setConfirmArchive(true)} style={{ alignSelf: "flex-start", minHeight: 44, fontSize: 14, textDecoration: "none" }}>
+          Archive this project…
+        </button>
+      )}
+    </section>
   );
 }

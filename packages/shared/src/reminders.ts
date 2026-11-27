@@ -1,0 +1,338 @@
+// Reminder planner. Pure: given synced records and a time range, it returns the moments a reminder
+// should fire. Every shell (web timers, Tauri, Android exact alarms) schedules from this one list.
+//
+// Rules (see the brief, "Habits and reminders"):
+// - Task, relative: `offset` minutes before the task's start (or its deadline when it has no start).
+// - Task, absolute: at `time` (ISO datetime).
+// - Task, repeat until done: after the first fire, again every `repeat_every` minutes until the task
+//   is completed or snoozed.
+// - Habit, interval (counter habits): every `offset` minutes inside the window. With "skip after log"
+//   the rhythm restarts from the last log, so logging on time means no nudge. Stops once the day's
+//   target is met (unless turned off). Optionally quiet during calendar meetings.
+// - Habit, slot (`slot_follow_up`): at each slot not yet logged, plus an optional follow-up
+//   `offset` minutes (15 or 30) later if still not logged.
+// - Quiet hours silence everything. A snooze moves the next fire of that reminder.
+
+import type { CalendarEvent, DateStr, Habit, HabitLog, Reminder, Settings, Task, TimeStr } from "./types.ts";
+import { addDays, formatTime, fromDateStr, minutesOf, mondayOf, toDateStr } from "./time.ts";
+import { countOn, dayMet, isScheduledOn, slotsLogged } from "./habits.ts";
+
+/**
+ * Optional reminder fields beyond the base entity. Records store any field, so these sync like
+ * the rest; older records simply lack them and fall back to the defaults below.
+ */
+export interface ReminderExtras {
+  /** Interval reminders: restart the rhythm after each log. Default true. */
+  skip_after_log?: boolean;
+  /** Interval reminders: stop for the day once the target is met. Default true. */
+  stop_when_met?: boolean;
+  /** Repeat-until-done task reminders: minutes between repeats. Default 10. */
+  repeat_every?: number | null;
+  /** ISO datetime. Fires before this are dropped and one fire happens at this moment instead. */
+  snoozed_until?: string | null;
+}
+
+export type ReminderRule = Reminder & ReminderExtras;
+
+export type ReminderAction = "plus_one" | "took_it" | "done" | "snooze";
+
+export interface PlannedReminder {
+  /** Stable per fire: reminder id plus fire time. Use as the notification tag. */
+  key: string;
+  reminder: string;
+  target_type: "task" | "habit";
+  target: string;
+  /** Epoch milliseconds. */
+  at: number;
+  /** Slot this fire belongs to (slot habits). */
+  slot: TimeStr | null;
+  title: string;
+  body: string;
+  actions: ReminderAction[];
+}
+
+export interface PlanInput {
+  /** Exclusive lower bound, epoch ms. */
+  from: number;
+  /** Inclusive upper bound, epoch ms. */
+  to: number;
+  reminders: ReminderRule[];
+  tasks: Task[];
+  habits: Habit[];
+  logs: HabitLog[];
+  /** Calendar events, used for "quiet during meetings". */
+  events?: CalendarEvent[];
+  quietHours?: Settings["quiet_hours"];
+}
+
+export const DEFAULT_INTERVAL = 90;
+export const DEFAULT_WINDOW: { start: TimeStr; end: TimeStr } = { start: "09:00", end: "21:00" };
+export const DEFAULT_REPEAT_EVERY = 10;
+export const SNOOZE_MINUTES = 30;
+/** Upper bound on fires per reminder per plan, so a bad record cannot flood a device. */
+const MAX_FIRES = 200;
+
+const MIN = 60_000;
+
+/** Epoch ms for a local date and minutes since midnight (minutes may exceed a day). */
+export function localMs(day: DateStr, minutes: number): number {
+  const d = fromDateStr(day);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, minutes).getTime();
+}
+
+function minutesOfDay(ms: number): number {
+  const d = new Date(ms);
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+/** True when a moment falls inside quiet hours. Handles ranges that cross midnight. */
+export function inQuietHours(ms: number, quiet: Settings["quiet_hours"] | undefined): boolean {
+  if (!quiet) return false;
+  const m = minutesOfDay(ms);
+  const s = minutesOf(quiet.start);
+  const e = minutesOf(quiet.end);
+  if (s === e) return false;
+  return s < e ? m >= s && m < e : m >= s || m < e;
+}
+
+function inMeeting(ms: number, events: CalendarEvent[]): boolean {
+  const day = toDateStr(new Date(ms));
+  const m = minutesOfDay(ms);
+  return events.some(
+    (e) => !e.deleted && !e.all_day && e.date === day && e.start_time != null && e.end_time != null &&
+      m >= minutesOf(e.start_time) && m < minutesOf(e.end_time),
+  );
+}
+
+/** Spoken duration: "a few minutes", "45 minutes", "an hour", "an hour and a half", "3 hours". */
+export function durationWords(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 5) return "a few minutes";
+  if (m < 55) return `${m} minutes`;
+  const h = Math.floor((m + 5) / 60);
+  const rest = m - h * 60;
+  const half = rest >= 20 && rest < 45;
+  if (h === 1) return half ? "an hour and a half" : rest >= 45 ? "almost two hours" : "an hour";
+  return half ? `${h} and a half hours` : `${rest >= 45 ? h + 1 : h} hours`;
+}
+
+function lastLogMs(logs: HabitLog[], habit: string, day: DateStr): number | null {
+  let last: number | null = null;
+  for (const l of logs) {
+    if (l.deleted || l.habit !== habit || l.date !== day) continue;
+    const t = Date.parse(l.logged_at);
+    if (!Number.isNaN(t) && (last == null || t > last)) last = t;
+  }
+  return last;
+}
+
+function weekTargetMet(h: Habit, logs: HabitLog[], day: DateStr): boolean {
+  if (h.schedule.type !== "per_week") return false;
+  const monday = mondayOf(day);
+  let n = 0;
+  for (let i = 0; i < 7; i++) if (dayMet(h, logs, addDays(monday, i))) n++;
+  return n >= h.schedule.times;
+}
+
+function daysInRange(from: number, to: number): DateStr[] {
+  const out: DateStr[] = [];
+  let d = toDateStr(new Date(from));
+  const last = toDateStr(new Date(to));
+  for (let i = 0; i < 400 && d <= last; i++) {
+    out.push(d);
+    d = addDays(d, 1);
+  }
+  return out;
+}
+
+function taskAnchor(t: Task): number | null {
+  if (!t.date) return null;
+  const time = t.start_time ?? t.due_time;
+  if (!time) return null;
+  return localMs(t.date, minutesOf(time));
+}
+
+function planTask(r: ReminderRule, t: Task, input: PlanInput): PlannedReminder[] {
+  if (t.completed_at) return [];
+  let first: number | null = null;
+  if (r.kind === "relative") {
+    const anchor = taskAnchor(t);
+    if (anchor != null) first = anchor - (r.offset ?? 0) * MIN;
+  } else if (r.kind === "absolute" && r.time) {
+    const ms = Date.parse(r.time);
+    if (!Number.isNaN(ms)) first = ms;
+  }
+  if (first == null) return [];
+  const times = [first];
+  if (r.repeat_until_done) {
+    const every = Math.max(1, r.repeat_every ?? DEFAULT_REPEAT_EVERY) * MIN;
+    for (let at = first + every; at <= input.to && times.length < MAX_FIRES; at += every) times.push(at);
+  }
+  const when = t.start_time ? `Starts at ${formatTime(t.start_time, true)}` : t.due_time ? `Due by ${formatTime(t.due_time, true)}` : "";
+  return times.map((at) => ({
+    key: `${r.id}:${at}`,
+    reminder: r.id,
+    target_type: "task" as const,
+    target: t.id,
+    at,
+    slot: null,
+    title: t.title,
+    body: when,
+    actions: ["done", "snooze"] as ReminderAction[],
+  }));
+}
+
+function counterBody(h: Habit, logs: HabitLog[], day: DateStr, at: number): string {
+  const last = lastLogMs(logs, h.id, day);
+  const count = countOn(logs, h.id, day);
+  const progress = h.target > 1 ? `${count} of ${h.target} so far` : "";
+  if (last != null && last < at) return `${cap(durationWords((at - last) / MIN))} since you last logged ${h.name.toLowerCase()}`;
+  return progress || `Nothing logged yet today`;
+}
+
+function cap(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function planInterval(r: ReminderRule, h: Habit, input: PlanInput): PlannedReminder[] {
+  if (h.kind !== "counter") return [];
+  const every = Math.max(5, r.offset ?? DEFAULT_INTERVAL);
+  const ws = minutesOf(r.window_start ?? DEFAULT_WINDOW.start);
+  let we = minutesOf(r.window_end ?? DEFAULT_WINDOW.end);
+  if (we <= ws) we += 1440;
+  const skipAfterLog = r.skip_after_log ?? true;
+  const stopWhenMet = r.stop_when_met ?? true;
+  const out: PlannedReminder[] = [];
+  // Start a day early so a window that crosses midnight is covered.
+  for (const day of daysInRange(input.from - 1440 * MIN, input.to)) {
+    if (!isScheduledOn(h, day)) continue;
+    if (stopWhenMet && (dayMet(h, input.logs, day) || weekTargetMet(h, input.logs, day))) continue;
+    const start = localMs(day, ws);
+    const end = localMs(day, we);
+    const last = skipAfterLog ? lastLogMs(input.logs, h.id, day) : null;
+    // With "skip after log" the rhythm restarts at the last log; otherwise it is a fixed grid.
+    let at = last != null && last >= start ? last + every * MIN : start;
+    for (let n = 0; at <= end && n < MAX_FIRES; at += every * MIN, n++) {
+      if (at <= input.from || at > input.to) continue;
+      out.push({
+        key: `${r.id}:${at}`,
+        reminder: r.id,
+        target_type: "habit",
+        target: h.id,
+        at,
+        slot: null,
+        title: h.name,
+        body: counterBody(h, input.logs, day, at),
+        actions: ["plus_one", "snooze"],
+      });
+    }
+  }
+  return out;
+}
+
+function planSlots(r: ReminderRule, h: Habit, input: PlanInput): PlannedReminder[] {
+  if (h.kind !== "slots") return [];
+  const follow = r.offset && r.offset > 0 ? r.offset : 0;
+  const out: PlannedReminder[] = [];
+  for (const day of daysInRange(input.from - 1440 * MIN, input.to)) {
+    if (!isScheduledOn(h, day)) continue;
+    if (weekTargetMet(h, input.logs, day)) continue;
+    const done = slotsLogged(input.logs, h.id, day);
+    for (const slot of h.slots) {
+      if (done.has(slot)) continue;
+      const base = localMs(day, minutesOf(slot));
+      const times = follow ? [base, base + follow * MIN] : [base];
+      times.forEach((at, i) => {
+        if (at <= input.from || at > input.to) return;
+        out.push({
+          key: `${r.id}:${at}`,
+          reminder: r.id,
+          target_type: "habit",
+          target: h.id,
+          at,
+          slot,
+          title: h.name,
+          body: i === 0 ? `Time for ${h.name.toLowerCase()}` : `${h.name} is not logged yet`,
+          actions: ["took_it", "snooze"],
+        });
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Every reminder fire in (from, to], sorted by time. Fires for finished tasks, met habits,
+ * logged slots and quiet hours are left out.
+ */
+export function planReminders(input: PlanInput): PlannedReminder[] {
+  const tasks = new Map(input.tasks.filter((t) => !t.deleted).map((t) => [t.id, t]));
+  const habits = new Map(input.habits.filter((h) => !h.deleted && !h.archived).map((h) => [h.id, h]));
+  const events = input.events ?? [];
+  const out: PlannedReminder[] = [];
+
+  for (const r of input.reminders) {
+    if (r.deleted) continue;
+    let fires: PlannedReminder[] = [];
+    if (r.target_type === "task") {
+      const t = tasks.get(r.target);
+      if (t && (r.kind === "relative" || r.kind === "absolute")) fires = planTask(r, t, input);
+    } else {
+      const h = habits.get(r.target);
+      if (h && r.kind === "interval") fires = planInterval(r, h, input);
+      else if (h && r.kind === "slot_follow_up") fires = planSlots(r, h, input);
+    }
+    if (r.kind === "interval" && r.quiet_in_meetings) fires = fires.filter((f) => !inMeeting(f.at, events));
+
+    // A snooze drops fires before it ends and fires once when it ends.
+    const until = r.snoozed_until ? Date.parse(r.snoozed_until) : NaN;
+    if (!Number.isNaN(until) && until > input.from) {
+      fires = fires.filter((f) => f.at > until);
+      if (until <= input.to) {
+        const sample = sampleFor(r, input, tasks, habits, until);
+        if (sample) fires.unshift(sample);
+      }
+    }
+    out.push(...fires.filter((f) => f.at > input.from && f.at <= input.to && !inQuietHours(f.at, input.quietHours)));
+  }
+  return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
+}
+
+/** A fire used as the template for a snooze when the snooze replaced every fire in range. */
+function sampleFor(r: ReminderRule, input: PlanInput, tasks: Map<string, Task>, habits: Map<string, Habit>, until: number): PlannedReminder | undefined {
+  const key = `${r.id}:${until}`;
+  if (r.target_type === "task") {
+    const t = tasks.get(r.target);
+    if (!t || t.completed_at) return undefined;
+    return { key, reminder: r.id, target_type: "task", target: t.id, at: until, slot: null, title: t.title, body: "Snoozed reminder", actions: ["done", "snooze"] };
+  }
+  const h = habits.get(r.target);
+  if (!h) return undefined;
+  const day = toDateStr(new Date(until));
+  if (h.kind === "slots") {
+    const done = slotsLogged(input.logs, h.id, day);
+    const slot = h.slots.find((s) => !done.has(s) && localMs(day, minutesOf(s)) <= until) ?? null;
+    if (!slot) return undefined;
+    return { key, reminder: r.id, target_type: "habit", target: h.id, at: until, slot, title: h.name, body: `${h.name} is not logged yet`, actions: ["took_it", "snooze"] };
+  }
+  if (dayMet(h, input.logs, day) && (r.stop_when_met ?? true)) return undefined;
+  return { key, reminder: r.id, target_type: "habit", target: h.id, at: until, slot: null, title: h.name, body: counterBody(h, input.logs, day, until), actions: ["plus_one", "snooze"] };
+}
+
+/**
+ * Whether a fired reminder still asks for something: the task is open, the slot is not logged,
+ * or the counter habit has had no log since the fire (and is not yet met).
+ */
+export function stillDue(f: PlannedReminder, tasks: Task[], habits: Habit[], logs: HabitLog[]): boolean {
+  if (f.target_type === "task") {
+    const t = tasks.find((x) => x.id === f.target);
+    return !!t && !t.deleted && !t.completed_at;
+  }
+  const h = habits.find((x) => x.id === f.target);
+  if (!h || h.deleted || h.archived) return false;
+  const day = toDateStr(new Date(f.at));
+  if (f.slot) return !slotsLogged(logs, h.id, day).has(f.slot);
+  if (dayMet(h, logs, day)) return false;
+  const last = lastLogMs(logs, h.id, day);
+  return last == null || last < f.at;
+}

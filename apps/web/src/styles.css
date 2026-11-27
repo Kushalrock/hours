@@ -306,7 +306,10 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
 @media (max-width: 720px) {
   body { font-size: 16px; }
   .page { padding: 28px 22px 22px; gap: 22px; }
-  .nav { gap: 22px; font-size: 15px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .topbar { flex-wrap: nowrap; gap: 8px; }
+  .nav { gap: 22px; font-size: 15px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1 1 auto; }
+  .topbar-tools { flex-wrap: nowrap; }
+  .topbar-tools .icon-btn { margin-right: -12px; }
   .topbar-tools .pill { display: none; }
   .addbar { height: 54px; padding: 0 6px 0 18px; }
   .addbar input { font-size: 16px; }

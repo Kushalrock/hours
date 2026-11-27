@@ -23,6 +23,11 @@ Screens: `design/designs/*.html` (open in browser; inline styles are the spec). 
 - Client local store is IndexedDB (via `idb`), not SQLite, in every shell (browser, Tauri webview, Capacitor webview).
 - Server stores every synced entity in one `records` table (jsonb `data` + per-field `clocks`), not one table per entity.
 - Minimum password length 12 (matches SignIn design).
+- Categories own calendars: `Calendar.category` (at most one category per calendar). A category's events take its colour and hours; its `default_calendar` must be one of its own calendars and two_way/to_google. Set via `PATCH /api/calendars/:id {category}`.
+- Category detail is not in main nav. Opens from: Projects category heading, any category chip/dot, Review "Where the hours went", filter pills (right-click / long-press), command bar ("go to Work"), Settings › Categories rows.
+- Android tablets are first-class: layout switches on width, not device type. ≤ 720 px = compact phone layout; wider (tablets, foldables, large phones in landscape) = desktop layouts.
+- Ambient display (desktop + tablet): fullscreen, keep-awake, touch actions, burn-in drift (few px every few minutes), night dimming + theme by time of day (overrides the device theme only while ambient is open), quiet reminder line + soft chime, optional start on charge (DreamService) / start on launch. Settings › Ambient display holds these (per device).
+- TickTick import is optional (milestone 9, after the assistant). Never an onboarding step; at most an "Import" link in Settings › Data.
 
 ## Layout
 
@@ -33,7 +38,7 @@ apps/web          React 19 + Vite + wouter; the one UI for web, desktop and Andr
 apps/desktop      Tauri shell (wraps apps/web build)
 apps/android      Capacitor shell + native Kotlin (widgets, alarms, speech)
 deploy/           Dockerfile, docker-compose.yml (prod), docker-compose.dev.yml, Caddyfile
-design/           read-only design package. Do not edit.
+design/           design package. Brief is editable on request; screen designs read-only.
 ```
 
 ## Commands
@@ -72,7 +77,7 @@ design/           read-only design package. Do not edit.
 
 ## Build order
 
-1. Foundations ✓ 2. Today + capture ✓(Today, add bar, parser) 3. Google 4. Week, Inbox, projects, task detail, recurrence, carry-over 5. Habits + reminders, ambient 6. Android 7. Time, Close the day, Review, Study 8. Assistant + import/export/backups.
+1. Foundations ✓ 2. Today + capture ✓(Today, add bar, parser) 3. Google 4. Week, Inbox, projects, task detail, recurrence, carry-over 5. Habits + reminders, ambient 6. Android 7. Time, Close the day, Review, Study 8. Assistant + import/export/backups 9. Optional: TickTick import.
 
 ## Working style
 

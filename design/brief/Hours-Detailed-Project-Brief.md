@@ -31,9 +31,11 @@ One codebase runs on four platforms against one self-hosted server; each person 
 | Windows | Tauri | The ambient screen left open all day; tray icon, global Ctrl K |
 | macOS | Tauri | Main working machine; global Cmd K, menu bar, notifications |
 | Web | Browser, installable PWA | Full app anywhere, served by the Hours server |
-| Android | Capacitor + native Kotlin | Phone app, four home-screen widgets, voice capture, exact-time reminders |
+| Android | Capacitor + native Kotlin | Phone and tablet app, home-screen widgets, voice capture, exact-time reminders, always-on ambient display on tablets |
 
 iOS is not planned.
+
+**Android tablets are first-class.** Tablets use the desktop layouts (the same responsive screens as web and desktop) in landscape and portrait; phones keep the compact layouts. The switch is based on screen width, not device type, so foldables and large phones work too.
 
 **Accounts**
 
@@ -62,8 +64,8 @@ Every record belongs to exactly one user. Every syncable record also carries an 
 | User | email, password_hash (argon2id), must_change_password, created_at, last_seen_at | Server only, never synced to devices |
 | Session | user, device_name, platform, created_at, last_used_at | One per signed-in device |
 | CalendarAccount | user, google_email, tokens (encrypted, server only) | One per connected Google account |
-| Calendar | account, google_id, name, colour, sync_mode (two_way, from_google, to_google, off), visible | Sync mode chosen at setup |
-| Category | name, colour, default_calendar, sync_tasks (on, off, inherit), working_hours, quiet_weekends, order, archived | Work and Personal created at setup |
+| Calendar | account, google_id, name, colour, sync_mode (two_way, from_google, to_google, off), visible, category (optional) | Sync mode chosen at setup; belongs to at most one category |
+| Category | name, colour, default_calendar, sync_tasks (on, off, inherit), working_hours, quiet_weekends, order, archived | Work and Personal created at setup; owns any number of calendars; default_calendar is one of them |
 | Project | name, category (optional), calendar_override, sync_tasks (on, off, inherit), due_date, notes, order, archived | |
 | Task | title, notes, state, date, start_time, due_time, duration, project, category, priority (none, low, medium, high), tags, sync_to_calendar (on, off, inherit), google_event_id, recurrence (RRULE), completed_at, carried_over_from, order | See task states |
 | Subtask | task, title, done, order | One level only |
@@ -109,6 +111,13 @@ Each Google calendar has its own sync mode, and tasks stay out of calendars unle
 | Off | No | No | No |
 
 Sync modes are asked during onboarding for every calendar and are changeable in Settings › Calendars.
+
+**Categories own calendars.** Each Google calendar belongs to at most one category, and a category can own several, for example Work owns "Work", "Focus blocks" and "Team out of office", and Personal owns "Personal" and "Birthdays".
+
+- Events from a category's calendars take that category's colour and count towards its hours in Review and Category detail.
+- One of the category's calendars is its default calendar: the one synced tasks are written to. It must be Two-way or To Google. The others can use any sync mode, usually From Google.
+- Projects can still override the calendar, for example Exo app tasks go to "Focus blocks".
+- Which category each calendar belongs to is set during onboarding, in Settings › Calendars and in Category detail.
 
 **Should a task sync?** Only timed tasks (Scheduled) can sync. The answer comes from the first level that sets it: the task's own toggle, then its project, then its category, then the user's "Put new tasks on the calendar" setting. That setting is **off by default**; each user can turn it on if they want everything synced.
 
@@ -268,6 +277,27 @@ The assistant is optional: it understands requests and decides which tools to ca
 
 With AI off the interface switches to a basic mode: "or ask…" hints disappear and AI-only controls are hidden rather than greyed out.
 
+# Tablets and ambient display
+
+A tablet can be a dedicated, always-on Hours display, the same as desktop ambient mode.
+
+- **Fullscreen:** no navigation or system bars (immersive mode), and the screen is kept awake while ambient mode is open.
+- **Content:** the same as desktop ambient: the day sentence, the day line, what's next, habit dots and quiet reminder lines.
+- **Touch:** tap a habit to +1, tap a task to complete it, tap the add bar to capture by text or voice; swipe up or tap a corner to exit to the full app.
+- **Start when charging (optional):** uses Android's screen saver (DreamService), so a docked tablet shows Hours automatically.
+- **Start on launch (optional):** for a tablet that is only ever used as an Hours display.
+
+**Built for being on all day**
+
+- **Night dimming:** lowers brightness and switches to the Ink or Study theme on a schedule or at sunset; optionally turns the display almost off during quiet hours, showing only the time and the next item.
+- **Burn-in protection:** the whole layout drifts by a few pixels every few minutes, and nothing bright stays in one place.
+- **Reminders:** a quiet line with an action button and a soft chime, never a pop-up or alarm sound unless the user chooses otherwise.
+- **Offline:** works from the local database and resyncs when the connection returns.
+
+**Settings › Ambient display** (tablets and desktop): start on charge, start on launch, night dimming schedule, theme by time of day, and which elements to show.
+
+**Widgets** get larger tablet sizes: a wider Agenda and a combined Today widget.
+
 # Screens and navigation
 
 Main navigation is Today, Week, Inbox, Projects, Habits and Review, with Settings and the assistant one step away. Every screen is in `designs/` in this package and on the design canvas: local design package
@@ -276,10 +306,11 @@ Main navigation is Today, Week, Inbox, Projects, Habits and Review, with Setting
 | --- | --- | --- |
 | Today | The day as a sentence, the day line, the agenda, habits and the add bar | Main, DesktopDark, DesktopStudy, PhoneToday |
 | Ambient mode | Fullscreen Today for a second monitor | Ambient |
+| Tablet ambient mode (landscape and portrait) | Always-on tablet display with touch, night dimming and burn-in drift | To design |
 | Week | Seven-column planner spread with a "this week" tray | Week, PhoneWeek |
 | Inbox and Someday | Undated tasks with one-tap decisions and "Plan these" | Inbox |
 | Projects | Projects grouped by category | Projects |
-| Category detail | A category's projects, loose tasks, meetings, time and settings | CategoryDetail |
+| Category detail | A category's projects, loose tasks, meetings, time and settings, including all linked calendars with the default marked | CategoryDetail |
 | Project detail | Tasks by when, linked meetings, hours, notes | ProjectDetail |
 | Task detail | Every field of a task, sync toggle, steps, timer | TaskDetail, PhoneTaskSheet |
 | Habit detail | Today's count, month of dots, streak, reminders | PhoneHabit |
@@ -289,13 +320,23 @@ Main navigation is Today, Week, Inbox, Projects, Habits and Review, with Setting
 | Quick add sheet | Capture with chips and voice | QuickAdd |
 | Find time proposal | Suggested slots as ghost entries | PhoneAssistant |
 | Assistant chat | Conversation with confirmable cards | Chat, PhoneChat |
-| Widgets | Agenda with +, Next up, Habits, Add bar | Widgets |
+| Widgets | Agenda with +, Next up, Habits, Add bar; tablet sizes: wider Agenda, combined Today | Widgets (tablet sizes to design) |
 | Settings › Calendars | Sync mode per calendar | SettingsCalendars |
 | Settings › New tasks | Defaults and entry-point rules | SettingsDefaults |
 | Settings › Assistant | Provider, key, models, privacy, usage | Settings |
-| Settings › Data | Export, import, backups | SettingsData |
+| Settings › Data | Export, import, backups; optional TickTick import link | SettingsData |
+| Settings › Ambient display | Start on charge, start on launch, night dimming, theme by time of day, elements shown | To design |
 | Sign in | Sign in and first-sign-in password change | SignIn |
-| Onboarding | Connect Google (with sync mode per calendar), categories, TickTick import, assistant | Onboarding |
+| Onboarding | Connect Google (with sync mode and category per calendar), categories, assistant | Onboarding |
+
+**Reaching Category detail.** It is not in the main navigation. It opens from:
+
+- the Projects page, by clicking a category heading (the primary route);
+- a category chip or dot anywhere, for example "Exo app · Work" in Task detail or Project detail;
+- Review, by clicking a category name in "Where the hours went";
+- the Today and Week filter pills: a click filters, a right-click or long-press opens the category;
+- the command bar, by typing the category name, for example "go to Work";
+- Settings › Categories, where each row opens its detail page.
 
 Android Inbox, Projects, Category and Project detail, Settings and Close the day reuse the compact Today, Week and Review layouts. Settings sections not drawn (Account, Categories, Notifications, Appearance, Server) follow the same settings layout.
 
@@ -364,7 +405,7 @@ Clients never talk to Google directly; the server owns calendar sync and, by def
 | Interface | React + TypeScript, shared by all platforms |
 | macOS, Windows | Tauri: low memory for all-day use, tray, global shortcut, native notifications, OS keychain, launch at startup |
 | Android | Capacitor wrapping the same app |
-| Android native (Kotlin) | Widgets (Jetpack Glance), exact-alarm reminders, on-device speech recognizer, Android Keystore |
+| Android native (Kotlin) | Widgets (Jetpack Glance), exact-alarm reminders, on-device speech recognizer, Android Keystore, immersive mode and keep-awake for ambient, screen saver (DreamService) |
 | Web | Same app as an installable PWA, served by the Hours server |
 | Local database | SQLite on every device (native plugins; WebAssembly in the browser) |
 | Quick add parser | chrono date parsing plus Hours' own grammar |
@@ -403,7 +444,7 @@ Everything a person has in Hours can be taken out and brought back; secrets neve
 | CSV, time entries | Export | One row per block: start, end, source, task, project, category, tags |
 | CSV, tasks | Export and import | One row per task with state, dates, project, category, tags |
 | ICS | Export | Timed tasks, for any calendar app |
-| TickTick backup | Import | Lists become projects, tags carry over, dates and recurrence mapped |
+| TickTick backup (optional) | Import | Nice-to-have, not core v1. Lists become projects, tags carry over, dates and recurrence mapped |
 
 **Import modes.** Merge with existing data, or Replace everything (a full restore). Imports show a summary of what will change before applying.
 
@@ -438,18 +479,17 @@ Sources: Google — https://developers.google.com/health/setup ; OpenRouter help
 
 # Build plan
 
-Eight milestones, each usable on its own; no dates are set yet.
+Eight core milestones, each usable on its own, plus one optional; no dates are set yet.
 
 1. **Foundations.** Shared types and schema, the server on the VPS (Docker Compose, Bun, Postgres, Caddy), accounts and the CLI, sync push and pull, desktop and web shells.
 2. **Today and capture.** Categories, projects, tasks and states, the Today page with sentence, day line and agenda, quick add with the rule parser, defaults and chips, the command bar, Paper and Ink themes.
 3. **Google.** Google Cloud app in production, connecting accounts, per-calendar sync modes, events in, tasks out, meeting links, push notifications.
 4. **Week, Inbox and projects.** Week spread and tray, Inbox and Someday, Projects, Category and Project detail, Task detail, recurrence, carry-over.
 5. **Habits and reminders.** Counter and slot habits, all reminder types, actionable notifications, quiet hours, ambient mode on desktop.
-6. **Android.** Capacitor app, native widgets, exact alarms, voice capture, Keystore.
+6. **Android.** Capacitor app, native widgets, exact alarms, voice capture, Keystore; then tablet layouts and tablet ambient mode (immersive, keep-awake, screen saver, night dimming, burn-in drift, tablet widget sizes).
 7. **Time and Review.** Time entries, timer, Close the day, Review screens, Study theme.
-8. **Assistant and data.** Provider settings, tools, Find time, chat, written reviews; export, import (including TickTick) and automatic backups.
-
-TickTick import can move earlier if switching over sooner matters more than the assistant.
+8. **Assistant and data.** Provider settings, tools, Find time, chat, written reviews; export, import and automatic backups.
+9. **Optional: TickTick import.** Only after the assistant, and dropped if time is short. Reached from an "Import" link in Settings › Data, never a step in onboarding.
 
 # Open questions
 
@@ -457,4 +497,3 @@ TickTick import can move earlier if switching over sooner matters more than the 
 - [ ] Does the work Google account allow third-party apps?
 - [ ] Should Close the day be prompted every evening, or only when blocks look off?
 - [ ] When a synced task is completed, should its Google event be marked done or deleted by default?
-- [ ] Should TickTick import move ahead of the assistant in the build order?

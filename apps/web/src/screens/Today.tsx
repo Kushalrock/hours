@@ -258,7 +258,7 @@ function meta(i: AgendaItem): string {
 
 export function AgendaRow({ item: i, next, phone, onOpen }: { item: AgendaItem; next?: boolean; phone?: boolean; onOpen: () => void }) {
   const { colour, study } = useTheme();
-  const time = i.start != null ? formatTime(timeFromMinutes(i.start)) : i.due != null ? `by ${formatTime(timeFromMinutes(i.due))}` : phone ? "Any" : "";
+  const time = i.start != null ? formatTime(timeFromMinutes(i.start)) : i.due != null ? `by ${formatTime(timeFromMinutes(i.due), true)}` : phone ? "Any" : "";
   const m = meta(i);
   const titleSize = next ? (phone ? 24 : study ? 31 : 28) : phone ? 19 : study ? 24 : 22;
   const canToggle = i.kind === "task" && i.task;
@@ -316,7 +316,7 @@ function AnytimeRow({ item: i, onOpen }: { item: AgendaItem; onOpen: () => void 
     >
       <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         {i.title}
-        {i.due != null && !i.done && <span className="quiet" style={{ fontSize: 14, marginLeft: 10 }}>by {formatTime(timeFromMinutes(i.due))}</span>}
+        {i.due != null && !i.done && <span className="quiet" style={{ fontSize: 14, marginLeft: 10 }}>by {formatTime(timeFromMinutes(i.due), true)}</span>}
       </span>
       {i.task && <SoftCircle done={i.done} small label={i.title} onToggle={() => toggleDone(i.task!)} />}
     </div>

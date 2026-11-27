@@ -33,6 +33,8 @@ export function eventCategory(e: CalendarEvent): string | null {
     const p = store.get("project", link.project);
     if (p?.category) return p.category;
   }
+  const cal = store.get("calendar", e.calendar);
+  if (cal?.category && store.get("category", cal.category)) return cal.category;
   const c = store.all("category").find((c) => c.default_calendar === e.calendar);
   return c?.id ?? null;
 }

@@ -9,6 +9,7 @@ import {
 import { sql } from "./db.ts";
 import { SyncError, pull, push, validateChanges } from "./sync.ts";
 import { exportRoutes } from "./export.ts";
+import { assistantRoutes } from "./assistant.ts";
 
 export type Env = { Variables: { user: User; session: SessionRow } };
 
@@ -151,6 +152,7 @@ export function createApp(opts: { webDist?: string; corsOrigins?: string[] } = {
   });
 
   authed.route("/", exportRoutes());
+  authed.route("/", assistantRoutes());
 
   api.route("/", authed);
   app.route("/api", api);

@@ -1,0 +1,432 @@
+// Projects and categories: summaries for the Projects, Project detail and Category detail screens,
+// plus the small domain actions those screens need (create, rename, reorder, archive, link meetings).
+
+import {
+  addDays, canReceiveTasks, dayName, formatDuration, formatTime, fromDateStr, mondayOf, monthName, newCategory,
+  newId, newProject, taskCategory, toDateStr,
+  type Calendar, type CalendarEvent, type Category, type DateStr, type Project, type Task, type TimeEntry,
+} from "@hours/shared";
+import { settings } from "./actions.ts";
+import { api } from "./api.ts";
+import { sync } from "./sync.ts";
+import { store } from "./store.ts";
+
+/* ---------- Words ---------- */
+
+const ONES = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+/** Spell a number for sentences: 27 → "twenty-seven". Numbers of 100 or more stay as digits. */
+export function spell(n: number): string {
+  if (n < 0 || n >= 100 || !Number.isInteger(n)) return String(n);
+  if (n < 20) return ONES[n]!;
+  const t = TENS[Math.floor(n / 10)]!;
+  return n % 10 ? `${t}-${ONES[n % 10]}` : t;
+}
+
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+export const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
+
+/** Small numbers spelled out (Study style), larger ones as digits. */
+export function count(n: number, study: boolean): string {
+  return study && n <= 20 ? spell(n) : String(n);
+}
+
+/** Whole hours for display: "15 h", or "40 min" under an hour. */
+export function hoursLabel(min: number): string {
+  if (min <= 0) return "0 h";
+  if (min < 60) return formatDuration(min);
+  return `${Math.round(min / 60)} h`;
+}
+
+/* ---------- Dates ---------- */
+
+/** `12 Dec`, with the year only when it is not this year. */
+export function shortDate(d: DateStr, day: DateStr): string {
+  const dt = fromDateStr(d);
+  const year = dt.getFullYear() !== fromDateStr(day).getFullYear() ? ` ${dt.getFullYear()}` : "";
+  return `${dt.getDate()} ${monthName(d, true)}${year}`;
+}
+
+/** `Today`, `Tomorrow`, `Sat 28`, or `Thu 3 Dec` when the month differs from today's. */
+export function dayLabel(d: DateStr, day: DateStr): string {
+  if (d === day) return "Today";
+  if (d === addDays(day, 1)) return "Tomorrow";
+  const dt = fromDateStr(d);
+  const sameMonth = dt.getMonth() === fromDateStr(day).getMonth() && dt.getFullYear() === fromDateStr(day).getFullYear();
+  return `${dayName(d, true)} ${dt.getDate()}${sameMonth ? "" : ` ${monthName(d, true)}`}`;
+}
+
+export type WhenGroup = "today" | "week" | "later" | "someday" | "done";
+
+export const WHEN_LABEL: Record<WhenGroup, string> = {
+  today: "Today",
+  week: "This week",
+  later: "Later",
+  someday: "Someday",
+  done: "Done",
+};
+
+/** Which "when" group a task belongs to on `day`. Earlier unfinished days count as today (no overdue). */
+export function whenGroup(t: Task, day: DateStr): WhenGroup {
+  if (t.completed_at) return "done";
+  const monday = mondayOf(day);
+  const sunday = addDays(monday, 6);
+  if (t.date) {
+    if (t.date <= day) return "today";
+    if (t.date <= sunday) return "week";
+    return "later";
+  }
+  if (t.week) return t.week <= monday ? "week" : "later";
+  return "someday";
+}
+
+/** Short, calm description of when a task happens: `Today, 4:30 · 90 min`, `Mon 30 · by 6 pm`, `This week`. */
+export function whenLabel(t: Task, day: DateStr): string {
+  if (t.completed_at) {
+    const d = toDateStr(new Date(t.completed_at));
+    return `Done ${dayLabel(d, day).replace("Today", "today").replace("Tomorrow", "tomorrow")}`;
+  }
+  if (t.date) {
+    if (t.date < day) return `From ${dayLabel(t.date, day)}`;
+    const base = dayLabel(t.date, day);
+    if (t.start_time) return `${base}, ${formatTime(t.start_time)}${t.duration ? ` · ${formatDuration(t.duration)}` : ""}`;
+    if (t.due_time) return `${base} · by ${formatTime(t.due_time, true)}`;
+    return t.date <= addDays(mondayOf(day), 6) ? `${base} · anytime` : base;
+  }
+  if (t.week) return t.week <= mondayOf(day) ? "This week" : `Week of ${shortDate(t.week, day)}`;
+  return t.someday ? "Someday" : "No date";
+}
+
+/** Order inside a group: by date, then time, then manual order. */
+export function compareWhen(a: Task, b: Task): number {
+  const ka = `${a.date ?? a.week ?? "9999"}|${a.start_time ?? a.due_time ?? "99:99"}`;
+  const kb = `${b.date ?? b.week ?? "9999"}|${b.start_time ?? b.due_time ?? "99:99"}`;
+  if (ka !== kb) return ka < kb ? -1 : 1;
+  return a.order - b.order;
+}
+
+/** `Today, 3:30`, `Tue 1 Dec, 11:00`, or just the day for all-day events. */
+export function eventWhen(e: CalendarEvent, day: DateStr): string {
+  const d = dayLabel(e.date, day);
+  return e.all_day || !e.start_time ? d : `${d}, ${formatTime(e.start_time)}`;
+}
+
+/* ---------- Time entries ---------- */
+
+/** Minutes in an entry. A running timer counts up to `now`. Skipped planned blocks count as zero. */
+export function entryMinutes(e: TimeEntry, now = new Date()): number {
+  if (e.skipped) return 0;
+  const start = new Date(e.start).getTime();
+  const end = e.end ? new Date(e.end).getTime() : now.getTime();
+  return Math.max(0, Math.round((end - start) / 60000));
+}
+
+export const isPlanned = (e: TimeEntry) => e.source === "planned";
+
+/** Category of a time entry: its own, else its project's, else its task's. */
+export function entryCategory(e: TimeEntry, projects: Map<string, Project>, tasks: Map<string, Task>): string | null {
+  if (e.category) return e.category;
+  const p = e.project ? projects.get(e.project) : undefined;
+  if (p?.category) return p.category;
+  const t = e.task ? tasks.get(e.task) : undefined;
+  return t ? taskCategory(t, projects) : null;
+}
+
+/** Project of a time entry: its own, else its task's. */
+export function entryProject(e: TimeEntry, tasks: Map<string, Task>): string | null {
+  if (e.project) return e.project;
+  const t = e.task ? tasks.get(e.task) : undefined;
+  return t?.project ?? null;
+}
+
+const entryDay = (e: TimeEntry) => toDateStr(new Date(e.start));
+
+export interface TimeTotals {
+  /** Actual minutes (timer and added). */
+  actual: number;
+  /** Planned minutes (planned blocks that were not skipped). */
+  planned: number;
+}
+
+/** Actual and planned minutes for entries starting in the week beginning `monday`. */
+export function weekTotals(entries: TimeEntry[], monday: DateStr, now = new Date()): TimeTotals {
+  const end = addDays(monday, 7);
+  const out = { actual: 0, planned: 0 };
+  for (const e of entries) {
+    const d = entryDay(e);
+    if (d < monday || d >= end) continue;
+    if (isPlanned(e)) out.planned += entryMinutes(e, now);
+    else out.actual += entryMinutes(e, now);
+  }
+  return out;
+}
+
+/** Actual minutes per week for the last `n` weeks, oldest first, ending with the week of `day`. */
+export function lastWeeks(entries: TimeEntry[], day: DateStr, n = 4, now = new Date()): { monday: DateStr; minutes: number }[] {
+  const thisMonday = mondayOf(day);
+  return Array.from({ length: n }, (_, i) => {
+    const monday = addDays(thisMonday, -7 * (n - 1 - i));
+    return { monday, minutes: weekTotals(entries, monday, now).actual };
+  });
+}
+
+export function totalActual(entries: TimeEntry[], now = new Date()): number {
+  return entries.filter((e) => !isPlanned(e)).reduce((s, e) => s + entryMinutes(e, now), 0);
+}
+
+/** Time entries that belong to a project (directly or through their task). */
+export function projectEntries(projectId: string): TimeEntry[] {
+  const tasks = store.map("task");
+  return store.all("time_entry").filter((e) => entryProject(e, tasks) === projectId);
+}
+
+/** Time entries that belong to a category (directly, through a project, or through a task). */
+export function categoryEntries(categoryId: string): TimeEntry[] {
+  const tasks = store.map("task");
+  const projects = store.map("project");
+  return store.all("time_entry").filter((e) => entryCategory(e, projects, tasks) === categoryId);
+}
+
+/* ---------- Summaries ---------- */
+
+export interface ProjectSummary {
+  project: Project;
+  open: number;
+  done: number;
+  total: number;
+  /** Actual minutes this week. */
+  weekMinutes: number;
+  plannedMinutes: number;
+}
+
+export function projectSummary(p: Project, day: DateStr, now = new Date()): ProjectSummary {
+  const tasks = store.all("task").filter((t) => t.project === p.id);
+  const done = tasks.filter((t) => t.completed_at).length;
+  const wk = weekTotals(projectEntries(p.id), mondayOf(day), now);
+  return { project: p, open: tasks.length - done, done, total: tasks.length, weekMinutes: wk.actual, plannedMinutes: wk.planned };
+}
+
+/** `Due 12 Dec` or `No date`. */
+export function dueLabel(p: Project, day: DateStr): string {
+  return p.due_date ? `Due ${shortDate(p.due_date, day)}` : "No date";
+}
+
+/** Projects of a category (or with no live category when `categoryId` is null), in order. */
+export function projectsIn(categoryId: string | null, archived = false): Project[] {
+  const cats = store.map("category");
+  return store
+    .all("project")
+    .filter((p) => p.archived === archived)
+    .filter((p) => {
+      const c = p.category ? cats.get(p.category) : undefined;
+      const live = c && !c.archived ? c.id : null;
+      return live === categoryId;
+    })
+    .sort((a, b) => a.order - b.order);
+}
+
+export function sortedCategories(includeArchived = false): Category[] {
+  return store
+    .all("category")
+    .filter((c) => includeArchived || !c.archived)
+    .sort((a, b) => a.order - b.order);
+}
+
+/** Calendars that can receive tasks (Two-way or To Google). */
+export function taskCalendars(): Calendar[] {
+  return store.all("calendar").filter((c) => canReceiveTasks(c)).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function calendarLabel(id: string | null | undefined): string | null {
+  if (!id) return null;
+  const c = store.get("calendar", id);
+  if (!c) return null;
+  const acc = store.get("calendar_account", c.account);
+  return acc ? `${acc.google_email} · ${c.name}` : c.name;
+}
+
+/** Does a category put timed tasks on the calendar, after inheriting from the user setting? */
+export function categorySyncs(c: Category | undefined): boolean {
+  if (c && c.sync_tasks !== "inherit") return c.sync_tasks === "on";
+  return settings().sync_new_tasks;
+}
+
+/** The calendar a category's tasks go to: its default, else the user's default. Only calendars that can receive tasks. */
+export function categoryCalendar(c: Category | undefined): string | null {
+  for (const id of [c?.default_calendar, settings().default_calendar]) {
+    if (id && canReceiveTasks(store.get("calendar", id))) return id;
+  }
+  return null;
+}
+
+/** Does a project put timed tasks on the calendar? Project → category → user setting. */
+export function projectSyncs(p: Project): boolean {
+  if (p.sync_tasks !== "inherit") return p.sync_tasks === "on";
+  return categorySyncs(p.category ? store.get("category", p.category) : undefined);
+}
+
+export function projectCalendar(p: Project): string | null {
+  if (p.calendar_override && canReceiveTasks(store.get("calendar", p.calendar_override))) return p.calendar_override;
+  return categoryCalendar(p.category ? store.get("category", p.category) : undefined);
+}
+
+/** Short sync line: `Syncs to Work calendar` or `Not synced`. */
+export function syncLine(syncs: boolean, calendarId: string | null): string {
+  if (!syncs) return "Not synced";
+  const c = calendarId ? store.get("calendar", calendarId) : undefined;
+  return c ? `Syncs to ${c.name}` : "Syncs to your default calendar";
+}
+
+/* ---------- Meetings ---------- */
+
+export interface LinkedMeeting {
+  linkId: string;
+  event: CalendarEvent | undefined;
+}
+
+export function projectMeetings(projectId: string): LinkedMeeting[] {
+  const events = store.all("event");
+  return store
+    .all("meeting_link")
+    .filter((l) => l.project === projectId)
+    .map((l) => ({ linkId: l.id, event: events.find((e) => e.google_event_id === l.google_event_id && e.calendar === l.calendar) ?? events.find((e) => e.google_event_id === l.google_event_id) }));
+}
+
+/** The project an event is linked to, if any. */
+export function eventProject(e: CalendarEvent): Project | undefined {
+  const link = store.all("meeting_link").find((l) => l.google_event_id === e.google_event_id);
+  return link ? store.get("project", link.project) : undefined;
+}
+
+/** Events from `day` for `days` days, not created by Hours, in time order. */
+export function upcomingEvents(day: DateStr, days = 14): CalendarEvent[] {
+  const end = addDays(day, days);
+  return store
+    .all("event")
+    .filter((e) => e.date >= day && e.date < end && !e.owned_by_hours)
+    .sort((a, b) => (a.date + (a.start_time ?? "")).localeCompare(b.date + (b.start_time ?? "")));
+}
+
+export function eventSort(a: CalendarEvent, b: CalendarEvent): number {
+  return (a.date + (a.start_time ?? "")).localeCompare(b.date + (b.start_time ?? ""));
+}
+
+/** Link a Google event to a project. Only inside Hours: the event itself is never changed. */
+export function linkMeeting(e: CalendarEvent, projectId: string) {
+  store.batch(() => {
+    for (const l of store.all("meeting_link").filter((l) => l.google_event_id === e.google_event_id)) store.remove("meeting_link", l.id);
+    store.create("meeting_link", { id: newId(), deleted: false, google_event_id: e.google_event_id, calendar: e.calendar, project: projectId });
+  });
+}
+
+export function unlinkMeeting(linkId: string) {
+  store.remove("meeting_link", linkId);
+}
+
+/* ---------- Actions ---------- */
+
+/** Calm category colours, each a different lightness so pairs stay distinguishable. Keys follow the theme. */
+export const CATEGORY_PALETTE: string[] = ["work", "personal", "#C26A8C", "#8C7AD6", "#4E8A64", "#B08A2E", "#5E7E96", "#9A6B4F"];
+
+export function createProject(name: string, categoryId: string | null): Project {
+  const siblings = projectsIn(categoryId);
+  const order = siblings.length ? siblings[siblings.length - 1]!.order + 1 : Date.now();
+  return store.create("project", newProject({ name: name.trim(), category: categoryId, order }));
+}
+
+export function updateProject(id: string, fields: Partial<Project>) {
+  store.update("project", id, fields);
+}
+
+export function archiveProject(id: string, archived = true) {
+  store.update("project", id, { archived });
+}
+
+/** Swap a project with its neighbour in its category group. */
+export function moveProject(p: Project, dir: -1 | 1) {
+  const cat = p.category && !store.get("category", p.category)?.archived ? p.category : null;
+  const list = projectsIn(cat);
+  const i = list.findIndex((x) => x.id === p.id);
+  const other = list[i + dir];
+  if (i < 0 || !other) return;
+  // Equal orders cannot be swapped meaningfully; spread them first.
+  store.batch(() => {
+    if (other.order === p.order) {
+      list.forEach((x, idx) => store.update("project", x.id, { order: idx }));
+      store.update("project", p.id, { order: i + dir });
+      store.update("project", other.id, { order: i });
+    } else {
+      store.update("project", p.id, { order: other.order });
+      store.update("project", other.id, { order: p.order });
+    }
+  });
+}
+
+export function createCategory(name: string, colour?: string): Category {
+  const cats = sortedCategories(true);
+  const used = new Set(cats.map((c) => c.colour));
+  const pick = colour ?? CATEGORY_PALETTE.find((c) => !used.has(c)) ?? CATEGORY_PALETTE[2]!;
+  const order = cats.length ? cats[cats.length - 1]!.order + 1 : Date.now();
+  return store.create("category", newCategory({ name: name.trim(), colour: pick, order }));
+}
+
+export function updateCategory(id: string, fields: Partial<Category>) {
+  store.update("category", id, fields);
+}
+
+/** Archive a category. Its projects and tasks stay; they show under "No category" until it returns. */
+export function archiveCategory(id: string, archived = true) {
+  store.update("category", id, { archived });
+}
+
+export const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** `Mon–Fri, 9–6` style summary of working hours. */
+export function workingHoursLabel(days: number[], start: string, end: string): string {
+  const sorted = [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  const isRun = sorted.every((d, i) => i === 0 || d === (sorted[i - 1]! + 1) % 7);
+  const dayPart = !sorted.length
+    ? "No days"
+    : sorted.length === 7
+      ? "Every day"
+      : isRun && sorted.length > 2
+        ? `${WEEKDAY_SHORT[sorted[0]!]}–${WEEKDAY_SHORT[sorted[sorted.length - 1]!]}`
+        : sorted.map((d) => WEEKDAY_SHORT[d]).join(", ");
+  return `${dayPart}, ${formatTime(start)}–${formatTime(end)}`;
+}
+
+/* ---------- Calendars owned by a category ---------- */
+
+/** Calendars this category owns (calendar.category === id), by name. */
+export function categoryCalendars(categoryId: string): Calendar[] {
+  return store
+    .all("calendar")
+    .filter((c) => c.category === categoryId)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Link a calendar to a category, or unlink it with null. Calendars are server-owned, so the change goes
+ * through the API and comes back on the next pull. Keeps the category's default calendar consistent:
+ * unlinking the default clears it, and the first linked calendar that can receive tasks becomes the default.
+ */
+export async function setCalendarCategory(cal: Calendar, categoryId: string | null) {
+  const previous = cal.category;
+  await api(`/calendars/${cal.id}`, { method: "PATCH", body: { category: categoryId } });
+  store.batch(() => {
+    if (previous && previous !== categoryId) {
+      const old = store.get("category", previous);
+      if (old?.default_calendar === cal.id) store.update("category", old.id, { default_calendar: null });
+    }
+    if (categoryId) {
+      const next = store.get("category", categoryId);
+      if (next && !next.default_calendar && canReceiveTasks(cal)) store.update("category", next.id, { default_calendar: cal.id });
+    }
+  });
+  sync.soon();
+}
