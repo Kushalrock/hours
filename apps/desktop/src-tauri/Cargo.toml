@@ -1,6 +1,6 @@
 [package]
 name = "hours"
-version = "0.1.1"
+version = "0.1.2"
 description = "Hours desktop shell"
 edition = "2021"
 publish = false
