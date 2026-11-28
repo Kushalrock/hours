@@ -8,7 +8,8 @@ import { addDays, fromDateStr, mondayOf, toDateStr } from "./time.ts";
  * Local date the habit was created, read from the time in its ULID id. Null for ids that are not
  * ULIDs (older imports, tests); such habits are treated as always having existed.
  */
-export function habitStartDate(h: Pick<Habit, "id">): DateStr | null {
+export function habitStartDate(h: Pick<Habit, "id"> & { start_date?: DateStr | null }): DateStr | null {
+  if (h.start_date) return h.start_date;
   try {
     const ms = decodeTime(h.id);
     return Number.isFinite(ms) && ms > 0 ? toDateStr(new Date(ms)) : null;
@@ -18,7 +19,7 @@ export function habitStartDate(h: Pick<Habit, "id">): DateStr | null {
 }
 
 /** False for days before the habit existed: it is not shown, asked about or counted as missed. */
-export function existedOn(h: Pick<Habit, "id">, day: DateStr): boolean {
+export function existedOn(h: Pick<Habit, "id"> & { start_date?: DateStr | null }, day: DateStr): boolean {
   const start = habitStartDate(h);
   return !start || day >= start;
 }

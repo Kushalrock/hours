@@ -9,7 +9,7 @@ import { logHabit, unlogHabit } from "./actions.ts";
 import { openDurationLog } from "./habitTimer.ts";
 import { store } from "./store.ts";
 
-export type HabitDraft = Pick<Habit, "name" | "category" | "kind" | "target" | "slots" | "schedule">;
+export type HabitDraft = Pick<Habit, "name" | "category" | "kind" | "target" | "slots" | "schedule"> & { start_date?: string | null };
 
 /** Keep a draft consistent: sorted unique slots, sane targets, at least one weekday. */
 export function cleanDraft(d: HabitDraft): HabitDraft {
@@ -27,6 +27,7 @@ export function cleanDraft(d: HabitDraft): HabitDraft {
       : Math.min(99, Math.max(1, Math.round(d.target) || 1)),
     slots: d.kind === "slots" ? slots : [],
     schedule,
+    ...(d.start_date !== undefined ? { start_date: d.start_date } : {}),
   };
 }
 

@@ -197,6 +197,8 @@ export interface Habit extends SyncBase {
   schedule: HabitSchedule;
   order: number;
   archived: boolean;
+  /** First day the habit counts (shown, asked about, streaks). Null/missing: the day it was created. */
+  start_date?: DateStr | null;
 }
 
 export interface HabitLog extends SyncBase {
