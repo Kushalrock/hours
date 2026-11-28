@@ -2,7 +2,7 @@
 // and the rule-based planner that proposes slots for undated tasks.
 
 import {
-  addDays, minutesOf, nowMinutes, planInto, taskCategory, timeFromMinutes, toDateStr,
+  addDays, eventDays, minutesOf, nowMinutes, planInto, taskCategory, timeFromMinutes, toDateStr,
   type BusyBlock, type DateRange, type DateStr, type Placement, type Task,
 } from "@hours/shared";
 import { store } from "./store.ts";
@@ -38,11 +38,10 @@ export function busyBlocks(range: DateRange, exclude: Set<string> = new Set()): 
   }
   const calendars = store.map("calendar");
   for (const e of store.all("event")) {
-    if (e.all_day || !e.start_time || e.date < range.from || e.date > range.to) continue;
+    if (e.all_day || !e.start_time) continue;
     const cal = calendars.get(e.calendar);
     if (cal && !cal.visible) continue;
-    const s = minutesOf(e.start_time);
-    out.push({ date: e.date, start: s, end: e.end_time ? minutesOf(e.end_time) : s + 30 });
+    for (const { date, span } of eventDays(e, range.from, range.to)) if (span) out.push({ date, start: span.start, end: span.end });
   }
   return out;
 }

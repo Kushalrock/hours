@@ -1,6 +1,42 @@
 // Settings › Notifications: quiet hours, optional summaries and the Close the day prompt.
 
+import { formatTime, toTimeStr } from "@hours/shared";
+import { FOREVER, pauseNotifications, resumeNotifications, tomorrowAt, usePausedUntil } from "../../data/devicePrefs.ts";
 import { Group, RadioPills, Row, SectionHead, Toggle, saveSettings, useSettings } from "./parts.tsx";
+
+/** "Paused until 4:30 pm", "Paused until tomorrow, 8 am", "Paused until you turn them back on". */
+function pauseLabel(until: string): string {
+  if (until === FOREVER) return "Paused on this device until you turn them back on";
+  const d = new Date(until);
+  const time = formatTime(toTimeStr(d), true);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return `Paused on this device until ${sameDay ? time : `${d.toLocaleDateString("en-GB", { weekday: "long" })}, ${time}`}`;
+}
+
+/** Per-device pause, so only one of your devices does the reminding. Stored on this device only. */
+function ThisDevice() {
+  const until = usePausedUntil();
+  return (
+    <Group label="This device">
+      <Row
+        title="Pause notifications on this device"
+        hint={until ? pauseLabel(until) : "Use this on devices that shouldn’t remind you, so the same task doesn’t pop up on several at once. Other devices keep reminding you."}
+        last
+        extra={
+          until ? undefined : (
+            <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" className="pill" onClick={() => pauseNotifications({ minutes: 60 })}>For an hour</button>
+              <button type="button" className="pill" onClick={() => pauseNotifications({ at: tomorrowAt(8) })}>Until tomorrow morning</button>
+              <button type="button" className="pill" onClick={() => pauseNotifications("forever")}>Until I turn them back on</button>
+            </div>
+          )
+        }
+      >
+        <Toggle label="Pause notifications on this device" checked={!!until} onChange={(v) => (v ? pauseNotifications("forever") : resumeNotifications())} />
+      </Row>
+    </Group>
+  );
+}
 
 export function NotificationsSection() {
   const s = useSettings();
@@ -8,6 +44,8 @@ export function NotificationsSection() {
   return (
     <>
       <SectionHead title="Notifications" intro="Reminders are scheduled on each device. Quiet hours silence everything, everywhere." />
+
+      <ThisDevice />
 
       <Group label="Quiet hours">
         <Row

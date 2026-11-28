@@ -3,7 +3,7 @@
 
 import { useMemo } from "react";
 import {
-  compareToday, isWeekend, minutesOf, taskCategory,
+  compareToday, eventCoversDay, eventDayPosition, eventSpanOn, isWeekend, minutesOf, taskCategory,
   type CalendarEvent, type DateStr, type Task,
 } from "@hours/shared";
 import { store, useStoreVersion } from "./store.ts";
@@ -70,13 +70,14 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
   }
 
   for (const e of store.all("event")) {
-    if (e.date !== day || e.all_day || !e.start_time) continue;
+    const span = eventSpanOn(e, day);
+    if (!span) continue;
     const cal = calendars.get(e.calendar);
     if (cal && !cal.visible) continue;
     // Events Hours created for a task are already shown as the task.
     if (e.owned_by_hours && tasks.some((t) => t.google_event_id === e.google_event_id)) continue;
     const cat = eventCategory(e);
-    const start = minutesOf(e.start_time);
+    const start = span.start;
     const link = store.all("meeting_link").find((l) => l.google_event_id === e.google_event_id);
     const p = link ? projects.get(link.project) : undefined;
     items.push({
@@ -84,7 +85,7 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
       kind: "event",
       title: e.title,
       start,
-      end: e.end_time ? minutesOf(e.end_time) : start + 30,
+      end: span.end,
       due: null,
       category: cat,
       colour: cat ? (categories.get(cat)?.colour ?? null) : null,
@@ -122,4 +123,36 @@ export function useDay(day: DateStr, filter = "all"): AgendaItem[] {
   const v = useStoreVersion();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => buildDay(day, filter), [day, filter, v]);
+}
+
+export interface AllDayItem {
+  id: string;
+  title: string;
+  colour: string | null;
+  /** "Day 2 of 3" for events spanning several days. */
+  position: { index: number; total: number } | null;
+}
+
+/** All-day events covering `day` (trips, birthdays, out of office), on visible calendars. */
+export function allDayEvents(day: DateStr, filter = "all"): AllDayItem[] {
+  const calendars = store.map("calendar");
+  const categories = store.map("category");
+  const weekend = isWeekend(day);
+  const out: AllDayItem[] = [];
+  for (const e of store.all("event")) {
+    if (!e.all_day || !eventCoversDay(e, day)) continue;
+    const cal = calendars.get(e.calendar);
+    if (cal && !cal.visible) continue;
+    const cat = eventCategory(e);
+    if (filter !== "all" && cat !== filter) continue;
+    if (weekend && cat && categories.get(cat)?.quiet_weekends) continue;
+    out.push({ id: e.id, title: e.title, colour: cat ? (categories.get(cat)?.colour ?? null) : null, position: eventDayPosition(e, day) });
+  }
+  return out.sort((a, b) => a.title.localeCompare(b.title));
+}
+
+export function useAllDay(day: DateStr, filter = "all"): AllDayItem[] {
+  const v = useStoreVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => allDayEvents(day, filter), [day, filter, v]);
 }

@@ -19,15 +19,18 @@ describe("events in", () => {
 
   test("all-day and cancelled", () => {
     expect(eventToRecord({ id: "e", start: { date: "2026-11-28" }, end: { date: "2026-11-29" } }, "c", "UTC")).toMatchObject({ all_day: true, start_time: null, date: "2026-11-28" });
+    // Multi-day: Google's end date is exclusive.
+    expect(eventToRecord({ id: "e", start: { date: "2026-12-04" }, end: { date: "2026-12-07" } }, "c", "UTC")).toMatchObject({ date: "2026-12-04", end_date: "2026-12-06" });
+    expect(eventToRecord({ id: "e", start: { date: "2026-11-28" }, end: { date: "2026-11-29" } }, "c", "UTC")).toMatchObject({ end_date: null });
     expect(eventToRecord({ id: "e", status: "cancelled" }, "c", "UTC")).toBeNull();
   });
 
-  test("overnight event ends at end of first day; hours-owned flag", () => {
+  test("overnight event keeps its real end on the next day; hours-owned flag", () => {
     const r = eventToRecord({
       id: "e", start: { dateTime: "2026-11-27T22:00:00Z" }, end: { dateTime: "2026-11-28T01:00:00Z" },
       extendedProperties: { private: { hours_task_id: "t1" } },
     }, "c", "UTC");
-    expect(r).toMatchObject({ end_time: "23:59", owned_by_hours: true });
+    expect(r).toMatchObject({ date: "2026-11-27", start_time: "22:00", end_date: "2026-11-28", end_time: "01:00", owned_by_hours: true });
   });
 
   test("record ids are stable and short", () => {

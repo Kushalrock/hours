@@ -103,7 +103,7 @@ describe("interval habit reminders", () => {
 
   test("quiet during meetings", () => {
     const ev: CalendarEvent = {
-      id: "e1", updated_at: "", deleted: false, calendar: "c", google_event_id: "g", title: "Sync", date: DAY,
+      id: "e1", updated_at: "", deleted: false, calendar: "c", google_event_id: "g", title: "Sync", date: DAY, end_date: null,
       start_time: "11:30", end_time: "12:30", all_day: false, owned_by_hours: false,
     };
     const r = { ...base, quiet_in_meetings: true };

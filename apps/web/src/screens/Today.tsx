@@ -11,6 +11,7 @@ import { AppShell } from "../components/AppShell.tsx";
 import { AddBar } from "../components/AddBar.tsx";
 import { DayLine, type DayBlock, type DaySlot } from "../components/DayLine.tsx";
 import { HabitStrip } from "../components/HabitStrip.tsx";
+import { AllDayLine } from "../components/AllDayLine.tsx";
 import { SoftCircle } from "../components/SoftCircle.tsx";
 import { IconArrowRight } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
@@ -150,6 +151,9 @@ export function TodayScreen() {
         <section aria-label="Today’s agenda" style={{ flex: "1 1 380px", minWidth: 0, display: "flex", flexDirection: "column", gap: "2.25rem", paddingTop: phone ? 0 : "0.25rem" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             {!phone && <p className="label" style={{ marginBottom: "0.75rem" }}>Today</p>}
+            <div style={{ paddingBottom: 10 }}>
+              <AllDayLine day={day} filter={filter} compact={phone} />
+            </div>
 
             {collapseDone && doneTimed.length > 0 && !showDone && !phone && (
               <DoneSummary items={doneTimed} onClick={() => setShowDone(true)} />

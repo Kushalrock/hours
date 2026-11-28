@@ -7,7 +7,7 @@
 // always allowed because totals are reported per category, project and habit.
 
 import {
-  addDays, dayMet, findFreeSlots, isScheduledOn, minutesOf, streak, taskState, timeFromMinutes,
+  addDays, dayMet, eventDays, eventLastDay, findFreeSlots, isScheduledOn, minutesOf, streak, taskState, timeFromMinutes,
   type BusyBlock, type CalendarEvent, type Category, type DateStr, type EntityName, type Habit,
   type HabitLog, type Project, type Settings, type Task, type TimeEntry,
 } from "@hours/shared";
@@ -155,9 +155,8 @@ function busyBlocks(data: Records, from: DateStr, to: DateStr): BusyBlock[] {
     out.push({ date: t.date, start: s, end: s + (t.duration ?? 30) });
   }
   for (const e of list<CalendarEvent>(data, "event")) {
-    if (e.all_day || !e.start_time || e.date < from || e.date > to) continue;
-    const s = minutesOf(e.start_time);
-    out.push({ date: e.date, start: s, end: e.end_time ? minutesOf(e.end_time) : s + 30 });
+    if (e.all_day || !e.start_time) continue;
+    for (const { date, span } of eventDays(e, from, to)) if (span) out.push({ date, start: span.start, end: span.end });
   }
   return out;
 }
@@ -186,11 +185,12 @@ export function getSchedule(ctx: ToolCtx, args: { range?: unknown }) {
     });
   }
   for (const e of list<CalendarEvent>(ctx.data, "event")) {
-    if (e.date < from || e.date > to) continue;
+    if (eventLastDay(e) < from || e.date > to) continue;
     items.push({
       type: "event",
       id: e.id,
       date: e.date,
+      end_date: e.end_date ?? e.date,
       start: e.start_time,
       end: e.end_time,
       all_day: e.all_day,

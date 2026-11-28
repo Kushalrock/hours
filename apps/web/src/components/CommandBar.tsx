@@ -11,6 +11,7 @@ import { addFromLine, previewLine, settings } from "../data/actions.ts";
 import { useAll } from "../data/store.ts";
 import { whenLabel } from "../data/tasks.ts";
 import { useTheme } from "../theme/theme.tsx";
+import { pauseNotifications, resumeNotifications, usePausedUntil } from "../data/devicePrefs.ts";
 import { Chips } from "./Chips.tsx";
 import { IconSearch } from "./icons.tsx";
 import { QuickAddHost, openQuickAdd } from "./QuickAddSheet.tsx";
@@ -62,6 +63,7 @@ function CommandDialog() {
   const habits = useAll("habit");
   useAll("settings");
   const ai = settings().ai_enabled;
+  const paused = usePausedUntil();
 
   const close = () => setCommandOpen(false);
   const go = (path: string) => () => {
@@ -90,10 +92,13 @@ function CommandDialog() {
       theme("paper", "Paper"),
       theme("ink", "Ink"),
       theme("study", "Study"),
+      paused
+        ? { label: "Resume notifications on this device", aliases: ["notifications", "unpause", "resume"], run: () => { resumeNotifications(); close(); } }
+        : { label: "Pause notifications on this device", aliases: ["notifications", "pause", "mute", "silence"], run: () => { pauseNotifications("forever"); close(); } },
       { label: "Sign out", aliases: ["signout", "logout"], run: () => { close(); void signOut(); } },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [paused]);
 
   const text = q.trim();
   const slash = text.startsWith("/");

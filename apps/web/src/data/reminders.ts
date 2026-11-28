@@ -13,6 +13,7 @@ import {
 } from "@hours/shared";
 import { logHabit, settings, toggleDone } from "./actions.ts";
 import { store } from "./store.ts";
+import { notificationsPaused } from "./devicePrefs.ts";
 
 const MIN = 60_000;
 /** How far ahead each plan looks. Re-planned well before it runs out. */
@@ -85,7 +86,8 @@ function tick() {
 
 function fire(f: PlannedReminder, notifyNow: boolean) {
   due = [...due.filter((d) => d.reminder !== f.reminder), f];
-  if (notifyNow && quietViews === 0) void notify(f);
+  // Paused on this device: still listed (the ambient screen shows it quietly), never notified.
+  if (notifyNow && quietViews === 0 && !notificationsPaused()) void notify(f);
 }
 
 /** Drop due reminders that no longer ask for anything, and old ones. */

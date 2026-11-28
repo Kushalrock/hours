@@ -3,6 +3,7 @@
 
 import type { DateStr, Task, CalendarEvent } from "./types.ts";
 import { formatTime, minutesOf, numberWord } from "./time.ts";
+import { eventSpanOn } from "./events.ts";
 
 export interface SentenceSegment {
   text: string;
@@ -25,8 +26,8 @@ export function dayItems(tasks: Task[], events: CalendarEvent[], day: DateStr, c
     ...tasks.filter((t) => !t.deleted && t.date === day).map((t) => ({
       id: t.id, title: t.title, start: t.start_time ? minutesOf(t.start_time) : null, category: catOf(t), done: !!t.completed_at, kind: "task" as const,
     })),
-    ...events.filter((e) => !e.deleted && e.date === day && !e.all_day && e.start_time).map((e) => ({
-      id: e.id, title: e.title, start: minutesOf(e.start_time!), category: eventCat(e), done: false, kind: "event" as const,
+    ...events.filter((e) => !e.deleted && eventSpanOn(e, day)).map((e) => ({
+      id: e.id, title: e.title, start: eventSpanOn(e, day)!.start, category: eventCat(e), done: false, kind: "event" as const,
     })),
   ];
   return items;

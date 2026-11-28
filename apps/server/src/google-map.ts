@@ -81,15 +81,17 @@ export function eventToRecord(ev: GEvent, calendarId: string, timeZone: string):
     owned_by_hours: !!ev.extendedProperties?.private?.[TASK_ID_PROPERTY],
   };
   if (ev.start.date) {
-    return { ...base, date: ev.start.date, start_time: null, end_time: null, all_day: true };
+    // Google's all-day end date is exclusive: a one-day event ends the next day.
+    const last = ev.end?.date ? addDays(ev.end.date, -1) : ev.start.date;
+    return { ...base, date: ev.start.date, end_date: last > ev.start.date ? last : null, start_time: null, end_time: null, all_day: true };
   }
   const s = localStamp(ev.start, timeZone);
   if (!s) return null;
   const e = localStamp(ev.end, timeZone) ?? s;
   const [sd, st] = s.split("T") as [string, string];
   const [ed, et] = e.split("T") as [string, string];
-  // Events running past midnight end at the end of their first day in Hours' day view.
-  return { ...base, date: sd, start_time: st, end_time: ed === sd ? et : "23:59", all_day: false };
+  // Events running past midnight keep their real end; views show them on every day they cover.
+  return { ...base, date: sd, end_date: ed > sd ? ed : null, start_time: st, end_time: et, all_day: false };
 }
 
 /** Fields of an `event` record that differ from what is stored (empty when nothing changed). */

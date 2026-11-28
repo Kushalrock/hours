@@ -16,6 +16,7 @@
 import type { CalendarEvent, DateStr, Habit, HabitLog, Reminder, Settings, Task, TimeStr } from "./types.ts";
 import { addDays, formatTime, fromDateStr, minutesOf, mondayOf, toDateStr } from "./time.ts";
 import { countOn, dayMet, isScheduledOn, slotsLogged } from "./habits.ts";
+import { eventSpanOn } from "./events.ts";
 
 /**
  * Optional reminder fields beyond the base entity. Records store any field, so these sync like
@@ -98,10 +99,11 @@ export function inQuietHours(ms: number, quiet: Settings["quiet_hours"] | undefi
 function inMeeting(ms: number, events: CalendarEvent[]): boolean {
   const day = toDateStr(new Date(ms));
   const m = minutesOfDay(ms);
-  return events.some(
-    (e) => !e.deleted && !e.all_day && e.date === day && e.start_time != null && e.end_time != null &&
-      m >= minutesOf(e.start_time) && m < minutesOf(e.end_time),
-  );
+  return events.some((e) => {
+    if (e.deleted) return false;
+    const span = eventSpanOn(e, day);
+    return !!span && m >= span.start && m < span.end;
+  });
 }
 
 /** Spoken duration: "a few minutes", "45 minutes", "an hour", "an hour and a half", "3 hours". */

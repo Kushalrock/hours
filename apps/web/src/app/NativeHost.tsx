@@ -13,6 +13,7 @@ import {
 import { logHabit, toggleDone } from "../data/actions.ts";
 import { buildDay, withPastEventsDone } from "../data/day.ts";
 import { useUpcomingReminders } from "../data/reminders.ts";
+import { usePausedUntil } from "../data/devicePrefs.ts";
 import { store, useStoreVersion } from "../data/store.ts";
 import { openQuickAdd } from "../components/QuickAddSheet.tsx";
 import { useTheme } from "../theme/theme.tsx";
@@ -83,6 +84,7 @@ export function NativeHost() {
   const version = useStoreVersion();
   const upcoming = useUpcomingReminders();
   const native = shell() !== "web";
+  const paused = usePausedUntil();
 
   // Desktop: the OS-wide Ctrl/Cmd+K shortcut.
   useEffect(() => onOpenCommandBar(() => setCommandOpen(true)), [setCommandOpen]);
@@ -117,7 +119,8 @@ export function NativeHost() {
   // Android: hand the planned reminders to exact alarms so they fire with the app closed.
   useEffect(() => {
     if (!native) return;
-    const list: NativeReminder[] = upcoming.map((f) => ({
+    // Paused on this device: hand the shell an empty list, which cancels its alarms.
+    const list: NativeReminder[] = (paused ? [] : upcoming).map((f) => ({
       id: f.key,
       at: f.at,
       title: f.title,
@@ -126,7 +129,7 @@ export function NativeHost() {
       data: f.target_type === "task" ? { taskId: f.target } : { habitId: f.target, slot: f.slot },
     }));
     void scheduleNativeReminders(list);
-  }, [upcoming, native]);
+  }, [upcoming, native, paused]);
 
   // Android: refresh the home-screen widgets when today's data changes (debounced).
   useEffect(() => {

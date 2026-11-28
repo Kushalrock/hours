@@ -16,3 +16,4 @@ export * from "./reminders.ts";
 export * from "./habitView.ts";
 export * from "./time-entries.ts";
 export * from "./sun.ts";
+export * from "./events.ts";

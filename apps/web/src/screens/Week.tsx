@@ -16,6 +16,7 @@ import { IconArrowRight, IconChevronLeft, IconChevronRight, IconMore, IconPlus }
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { settings, toggleDone } from "../data/actions.ts";
 import { buildDay, withPastEventsDone, type AgendaItem } from "../data/day.ts";
+import { AllDayLine } from "../components/AllDayLine.tsx";
 import { moveToDay, moveToSomeday, moveToWeek, proposeSlots } from "../data/planning.ts";
 import { store, useAll, useStoreVersion } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -651,6 +652,7 @@ function DayColumn({
         <span className="serif tabular" style={{ fontSize: 30, fontWeight: 300, letterSpacing: "-0.02em" }}>{fromDateStr(date).getDate()}</span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 12, minHeight: 360, flexGrow: 1 }}>
+        <AllDayLine day={date} compact />
         {rows.map((r) =>
           r.kind === "ghost" ? (
             <Ghost key={`g-${r.p.id}`} p={r.p} />
@@ -747,6 +749,9 @@ function PhoneDay({
         >
           {meta}
         </span>
+      </div>
+      <div style={{ paddingTop: 6 }}>
+        <AllDayLine day={date} compact />
       </div>
       {ghosts.map((p) => (
         <div key={`g-${p.id}`} style={{ paddingTop: 6 }}>

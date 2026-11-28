@@ -4,7 +4,7 @@
 
 import { useMemo } from "react";
 import {
-  actualBlocks, addDays, datesBetween, isoAt, minutesOf, newId, newTimeEntry, nowMinutes, plannedBlocks,
+  actualBlocks, addDays, datesBetween, eventDays, isoAt, minutesOf, newId, newTimeEntry, nowMinutes, plannedBlocks,
   planEntryId, sumMinutes, taskCategory, toDateStr, totals,
   type DateStr, type DayTimeInput, type GroupBy, type ParsedAddedWork, type TimeBlock, type TimePlan, type TotalRow,
 } from "@hours/shared";
@@ -28,18 +28,20 @@ export function plansByDate(from: DateStr, to: DateStr): Map<DateStr, TimePlan[]
   }
   const links = new Map(store.all("meeting_link").map((l) => [l.google_event_id, l]));
   for (const e of store.all("event")) {
-    if (e.date < from || e.date > to || e.all_day || !e.start_time) continue;
+    if (e.all_day || !e.start_time) continue;
     const cal = calendars.get(e.calendar);
     if (cal && !cal.visible) continue;
     // Events Hours created for a task are counted as the task.
     if (e.owned_by_hours && hoursEvents.has(e.google_event_id)) continue;
-    const start = minutesOf(e.start_time);
-    const end = e.end_time ? minutesOf(e.end_time) : start + 30;
     const link = links.get(e.google_event_id);
-    push({
-      ref: e.id, kind: "event", title: e.title, date: e.date, start, end: end > start ? end : end + 1440,
-      task: null, project: link && store.get("project", link.project) ? link.project : null, category: eventCategory(e), tags: [],
-    });
+    // An event running past midnight counts on each day it covers.
+    for (const { date, span } of eventDays(e, from, to)) {
+      if (!span) continue;
+      push({
+        ref: date === e.date ? e.id : `${e.id}@${date}`, kind: "event", title: e.title, date, start: span.start, end: span.end,
+        task: null, project: link && store.get("project", link.project) ? link.project : null, category: eventCategory(e), tags: [],
+      });
+    }
   }
   return out;
 }

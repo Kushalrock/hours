@@ -125,8 +125,12 @@ export interface CalendarEvent extends SyncBase {
   calendar: string;
   google_event_id: string;
   title: string;
+  /** First day. */
   date: DateStr;
+  /** Last day for events that run past midnight or span several days; null means the same day as `date`. */
+  end_date: DateStr | null;
   start_time: TimeStr | null;
+  /** End time on `end_date` (or on `date` when end_date is null). */
   end_time: TimeStr | null;
   all_day: boolean;
   owned_by_hours: boolean;

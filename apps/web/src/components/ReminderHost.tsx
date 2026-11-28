@@ -12,6 +12,7 @@ import {
   useDueReminders, useNotificationPermission,
 } from "../data/reminders.ts";
 import { IconClose } from "./icons.tsx";
+import { usePausedUntil } from "../data/devicePrefs.ts";
 
 export { startReminders };
 
@@ -22,8 +23,10 @@ export function ReminderHost() {
   const reminders = useAll("reminder");
   const due = useDueReminders();
   const { permission, asked } = useNotificationPermission();
+  const paused = usePausedUntil();
 
-  if (loc.startsWith("/ambient")) return null;
+  // Ambient shows reminders its own way; a paused device stays silent.
+  if (loc.startsWith("/ambient") || paused) return null;
 
   const showPrompt = permission === "default" && !asked && reminders.length > 0;
   const showDue = permission !== "granted" ? due.slice(-3) : [];
