@@ -9,6 +9,7 @@ import {
 } from "@hours/shared";
 
 type AnyRec = { id: string; updated_at: HLC; deleted: boolean } & Record<string, unknown>;
+type WriteHook = (raw: AnyRec | undefined, view: AnyRec | undefined, fields: Record<string, unknown>) => Record<string, unknown>;
 type Listener = () => void;
 
 interface Meta {
@@ -86,6 +87,17 @@ export class Store {
     this.invalidate(entity);
   }
 
+  private writeHooks = new Map<EntityName, WriteHook>();
+
+  /**
+   * Adjust fields before they are written (used to keep a task's date, times and zone consistent
+   * when it is shown converted to this device's zone). `view` is the record as the app sees it.
+   */
+  setWriteHook(entity: EntityName, fn: WriteHook | null) {
+    if (fn) this.writeHooks.set(entity, fn);
+    else this.writeHooks.delete(entity);
+  }
+
   /** Re-derive an entity's records (e.g. after the device's time zone changed). */
   invalidate(entity: EntityName) {
     for (const k of [...this.transformed.keys()]) if (k.startsWith(`${entity}:`)) this.transformed.delete(k);
@@ -101,6 +113,13 @@ export class Store {
     const out = fn(r);
     this.transformed.set(key, { src: r, out });
     return out;
+  }
+
+  /** The stored record, before any read transform (e.g. a task in its own time zone). */
+  getRaw<E extends EntityName>(entity: E, id: string | null | undefined): EntityMap[E] | undefined {
+    if (!id) return undefined;
+    const r = this.data.get(entity)?.get(id);
+    return r && !r.deleted ? (r as unknown as EntityMap[E]) : undefined;
   }
 
   get<E extends EntityName>(entity: E, id: string | null | undefined): EntityMap[E] | undefined {
@@ -126,16 +145,23 @@ export class Store {
   /** Create a record. Every field is written so other devices get the whole record. */
   create<E extends EntityName>(entity: E, rec: Omit<EntityMap[E], "updated_at"> & { id?: string }): EntityMap[E] {
     const id = rec.id ?? newId();
-    const fields = { ...rec, id, deleted: false } as Record<string, unknown>;
+    let fields = { ...rec, id, deleted: false } as Record<string, unknown>;
     delete fields.updated_at;
+    const hook = this.writeHooks.get(entity);
+    if (hook) fields = hook(undefined, undefined, fields);
     this.change(entity, id, fields);
     return this.get(entity, id)!;
   }
 
   update<E extends EntityName>(entity: E, id: string, fields: Partial<EntityMap[E]>) {
-    const f = { ...fields } as Record<string, unknown>;
+    let f = { ...fields } as Record<string, unknown>;
     delete f.id;
     delete f.updated_at;
+    const hook = this.writeHooks.get(entity);
+    if (hook) {
+      const raw = this.data.get(entity)?.get(id);
+      f = hook(raw, raw ? this.view(entity, raw) : undefined, f);
+    }
     if (Object.keys(f).length) this.change(entity, id, f);
   }
 

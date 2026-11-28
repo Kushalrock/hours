@@ -259,7 +259,11 @@ export function AmbientScreen() {
         style={{
           minHeight: "100%",
           boxSizing: "border-box",
-          padding: phone ? "28px 22px 22px" : wide ? "3rem 4.5rem 2.5rem" : "3rem 3rem 2.5rem",
+          padding: phone
+            ? "calc(28px + var(--sat)) calc(22px + var(--sar)) calc(22px + var(--sab)) calc(22px + var(--sal))"
+            : wide
+              ? "calc(3rem + var(--sat)) calc(4.5rem + var(--sar)) calc(2.5rem + var(--sab)) calc(4.5rem + var(--sal))"
+              : "calc(3rem + var(--sat)) calc(3rem + var(--sar)) calc(2.5rem + var(--sab)) calc(3rem + var(--sal))",
           display: "flex",
           flexDirection: "column",
           justifyContent: night.almostOff ? "center" : "space-between",

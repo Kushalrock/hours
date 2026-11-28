@@ -3,10 +3,10 @@
 // title, notes, when, project and category, priority, tags, recurrence, reminders, calendar sync,
 // steps, a simple timer, and delete. A quiet note shows when another device changed it.
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useLocation } from "wouter";
 import {
-  describeRecurrence, formatDuration, taskCategory, today, type Priority, type Reminder, type Subtask, type Task,
+  describeRecurrence, formatDuration, formatTime, instantOf, sameZone, zoneCity, zonedParts, taskCategory, today, type Priority, type Reminder, type Subtask, type Task,
   type TimeEntry,
 } from "@hours/shared";
 import { useIsPhone, useUI } from "../app/ui.tsx";
@@ -21,6 +21,7 @@ import {
   subtasksOf, toggleStep, trackedMinutes, whenChoice, whenFields, whenLabel, type WhenChoice,
 } from "../data/tasks.ts";
 import { useTheme } from "../theme/theme.tsx";
+import { currentZone } from "../data/timezone.ts";
 import "../components/capture.css";
 
 type Editor = "when" | "place" | "priority" | "tags" | "repeat" | "reminder" | null;
@@ -337,6 +338,65 @@ function WhenEditor({ t }: { t: Task }) {
           </select>
         </label>
       </div>
+      {t.date && (t.start_time || t.due_time) && <ZoneEditor t={t} />}
+    </div>
+  );
+}
+
+const FLOATING = "__floating__";
+
+/**
+ * Which time zone a timed task's time belongs to. By default it's the zone you created it in, and it
+ * shifts when you travel. Floating keeps the same clock time anywhere. Picking another zone means
+ * "the time shown is in that zone" (e.g. a call at 4 pm Tokyo time while you're at home).
+ */
+function ZoneEditor({ t }: { t: Task }) {
+  const raw = store.getRaw("task", t.id);
+  const here = currentZone();
+  const zone = (raw?.time_zone as string | null | undefined) ?? null;
+  const zones = useMemo(() => {
+    let list: string[] = [];
+    try {
+      list = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+    } catch {
+      list = [];
+    }
+    const extra = [here, zone].filter((z): z is string => !!z && !list.includes(z));
+    return [...extra, ...list];
+  }, [here, zone]);
+  const anchor = t.start_time ?? t.due_time!;
+  // What the shown time is over there, when the task belongs to another zone.
+  const thereTime = zone && !sameZone(zone, here) ? zonedParts(instantOf(t.date!, anchor, here), zone).time : null;
+
+  const pick = (value: string) => {
+    if (value === FLOATING) {
+      store.update("task", t.id, { time_zone: null, date: t.date, start_time: t.start_time, due_time: t.due_time });
+      return;
+    }
+    // Keep the clock time on screen and say it belongs to the chosen zone.
+    store.update("task", t.id, { time_zone: value, date: t.date, start_time: t.start_time, due_time: t.due_time });
+  };
+
+  return (
+    <div className="picker-row" style={{ alignItems: "flex-end" }}>
+      <label className="field" style={{ flex: "1 1 240px", minWidth: 0 }}>
+        <span>Time zone</span>
+        <select className="input" value={zone ?? FLOATING} onChange={(e) => pick(e.target.value)}>
+          <option value={FLOATING}>Floating: same clock time anywhere</option>
+          {zones.map((z) => (
+            <option key={z} value={z}>
+              {zoneCity(z)}{sameZone(z, here) ? " (here)" : ""} · {z}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span className="quiet" style={{ fontSize: 13, flex: "1 1 200px", paddingBottom: 12 }}>
+        {zone === null
+          ? "Stays at this clock time wherever you are."
+          : thereTime
+            ? `${formatTime(thereTime, true)} in ${zoneCity(zone)}. Shown here in your time.`
+            : "Moves with the clock if you travel to another time zone."}
+      </span>
     </div>
   );
 }

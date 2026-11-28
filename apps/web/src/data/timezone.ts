@@ -8,7 +8,7 @@
 //   running at home doesn't pull everything back while you travel.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { SETTINGS_ID, deviceTimeZone, localizeEvent, sameZone, type CalendarEvent } from "@hours/shared";
+import { SETTINGS_ID, deviceTimeZone, localizeEvent, localizeTask, sameZone, type CalendarEvent, type Task } from "@hours/shared";
 import { store } from "./store.ts";
 
 const HOME_KEY = "hours.homeZone";
@@ -61,9 +61,37 @@ export function useZone(): { zone: string; away: boolean } {
   return { zone, away: !sameZone(zone, home) };
 }
 
-/** Show meetings in this device's zone. Re-derived whenever the zone changes. */
+const WHEN = ["date", "start_time", "due_time"] as const;
+
+/**
+ * Keep a task's wall-clock fields and its zone together. The app shows tasks converted to this
+ * device's zone, so any edit to the date or times is written as "these values, in this zone".
+ * New timed tasks get this device's zone. An explicit `time_zone` in the edit (the zone picker,
+ * or choosing floating) is written as given.
+ */
+function taskWriteHook(raw: Record<string, unknown> | undefined, view: Record<string, unknown> | undefined, fields: Record<string, unknown>) {
+  if ("time_zone" in fields) return fields;
+  const touchesWhen = WHEN.some((k) => k in fields);
+  if (!raw) {
+    // Created: timed tasks belong to the zone they were made in.
+    return (fields.start_time || fields.due_time) && fields.date ? { ...fields, time_zone: current } : fields;
+  }
+  if (!touchesWhen) return fields;
+  const zone = raw.time_zone as string | null | undefined;
+  if (zone === null) return fields; // floating by choice
+  const out = { ...fields };
+  // Fill the untouched wall-clock fields from what the app shows, so all three are in the new zone.
+  for (const k of WHEN) if (!(k in out) && view) out[k] = view[k];
+  // Untimed now: leave the zone as it was (it has no effect until a time is set again).
+  if ((out.start_time || out.due_time) && out.date) out.time_zone = current;
+  return out;
+}
+
+/** Show meetings and zoned tasks in this device's zone. Re-derived whenever the zone changes. */
 function installEventTransform() {
   store.setTransform("event", (r) => localizeEvent(r as unknown as CalendarEvent) as unknown as typeof r);
+  store.setTransform("task", (r) => localizeTask(r as unknown as Task, current) as unknown as typeof r);
+  store.setWriteHook("task", taskWriteHook);
 }
 
 function checkZone() {
@@ -71,6 +99,7 @@ function checkZone() {
   if (sameZone(z, current)) return;
   current = z;
   store.invalidate("event");
+  store.invalidate("task");
   for (const l of listeners) l();
 }
 
@@ -102,6 +131,8 @@ export function useZoneWatch() {
       window.removeEventListener("pointerdown", recordZone);
       window.removeEventListener("keydown", recordZone);
       store.setTransform("event", null);
+      store.setTransform("task", null);
+      store.setWriteHook("task", null);
     };
   }, []);
 }

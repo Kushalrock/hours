@@ -3,6 +3,14 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Android and phones draw the app edge to edge: keep content clear of status, navigation and cutout areas. */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
 html, body, #root { margin: 0; min-height: 100%; }
 
 body {
@@ -41,7 +49,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .page {
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 2rem 3.5rem 2.5rem;
+  padding: calc(2rem + var(--sat)) calc(3.5rem + var(--sar)) calc(2.5rem + var(--sab)) calc(3.5rem + var(--sal));
   display: flex;
   flex-direction: column;
   gap: 3rem;
@@ -285,7 +293,7 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
   border-left: 1px solid var(--border);
   z-index: 50;
   overflow-y: auto;
-  padding: 2rem;
+  padding: calc(2rem + var(--sat)) calc(2rem + var(--sar)) calc(2rem + var(--sab)) 2rem;
 }
 .dialog {
   position: fixed;
@@ -305,7 +313,7 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
 
 @media (max-width: 720px) {
   body { font-size: 16px; }
-  .page { padding: 28px 22px 22px; gap: 22px; }
+  .page { padding: calc(28px + var(--sat)) calc(22px + var(--sar)) calc(22px + var(--sab)) calc(22px + var(--sal)); gap: 22px; }
   .topbar { flex-wrap: nowrap; gap: 8px; }
   .nav { gap: 22px; font-size: 15px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1 1 auto; }
   .topbar-tools { flex-wrap: nowrap; }
@@ -314,8 +322,8 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
   .addbar { height: 54px; padding: 0 6px 0 18px; }
   .addbar input { font-size: 16px; }
   .kbd { display: none; }
-  .panel { width: 100vw; border-left: none; padding: 1.5rem 1.25rem; }
-  .dialog { top: auto; bottom: 0; transform: translateX(-50%); border-radius: 24px 24px 0 0; max-height: 88vh; }
+  .panel { width: 100vw; border-left: none; padding: calc(1.5rem + var(--sat)) calc(1.25rem + var(--sar)) calc(1.5rem + var(--sab)) calc(1.25rem + var(--sal)); }
+  .dialog { top: auto; bottom: 0; transform: translateX(-50%); border-radius: 24px 24px 0 0; max-height: calc(88vh - var(--sat)); padding-bottom: var(--sab); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -143,8 +143,8 @@ export function taskSnapshot(t: Task, settings: Pick<Settings, "completed_event"
     description: t.notes ?? "",
     start: `${t.date}T${t.start_time}`,
     end: addMinutesStamp(t.date, t.start_time, duration),
-    // Tasks keep wall-clock times and are written in the zone you are in now.
-    ...(validZone(settings.time_zone) ? { tz: settings.time_zone! } : {}),
+    // A task's own zone wins (it shifts when you travel); floating tasks use the zone you are in now.
+    ...(validZone(t.time_zone) ? { tz: t.time_zone! } : validZone(settings.time_zone) ? { tz: settings.time_zone! } : {}),
   };
 }
 

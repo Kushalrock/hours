@@ -130,3 +130,9 @@ describe("travel", () => {
     expect(taskSnapshot(task, { ...base, time_zone: "Mars/Olympus" })!.tz).toBeUndefined();
   });
 });
+
+test("a task's own zone wins over the settings zone", () => {
+  const t = { ...newTask({ title: "Call", date: "2026-12-02", start_time: "16:00", time_zone: "Asia/Kolkata" }), updated_at: "" } as Task;
+  expect(taskSnapshot(t, { completed_event: "mark_done", default_duration: 30, time_zone: "Asia/Tokyo" })!.tz).toBe("Asia/Kolkata");
+});
+

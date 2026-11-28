@@ -279,7 +279,9 @@ async function pullCalendar(
       taskChangedMs: Math.max(hlcMs(taskRec.clocks.date), hlcMs(taskRec.clocks.start_time), hlcMs(taskRec.clocks.duration)),
     });
     if (decision === "google") {
-      changes.push({ entity: "task", id: link.task_id, fields: taskTimeFromSnapshot(google) });
+      // Moved in Google: the new time is in the zone the event was written in.
+      const zoneField = task.time_zone ? { time_zone: linkTz } : {};
+      changes.push({ entity: "task", id: link.task_id, fields: { ...taskTimeFromSnapshot(google), ...zoneField } });
       const snapshot: EventSnapshot = { ...link.snapshot, start: google.start, end: google.end };
       await saveLink(userId, { ...link, snapshot });
       link.snapshot = snapshot;

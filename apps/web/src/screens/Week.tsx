@@ -250,7 +250,7 @@ export function WeekScreen() {
             className="round-btn"
             aria-label="Add a task"
             onClick={() => startAdd(addDay && days.includes(addDay) ? addDay : todayIdx >= 0 ? today : monday)}
-            style={{ width: 56, height: 56, alignSelf: "flex-end", marginTop: "auto", position: "sticky", bottom: 22 }}
+            style={{ width: 56, height: 56, alignSelf: "flex-end", marginTop: "auto", position: "sticky", bottom: "calc(22px + var(--sab))" }}
           >
             <IconPlus size={22} />
           </button>
