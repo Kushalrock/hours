@@ -1,9 +1,11 @@
-// Settings › Appearance: theme for this device only. Previews are drawn from the shared theme tokens.
+// Settings › Appearance: theme for this device only, and a link to run device setup again.
+// Previews are drawn from the shared theme tokens.
 
+import { Link } from "wouter";
 import { THEMES, type ThemeChoice, type ThemeTokens } from "@hours/shared";
 import { useIsPhone } from "../../app/ui.tsx";
 import { useTheme } from "../../theme/theme.tsx";
-import { Group, SectionHead } from "./parts.tsx";
+import { Group, Row, SectionHead } from "./parts.tsx";
 
 const CHOICES: { value: ThemeChoice; label: string; note: string }[] = [
   { value: "system", label: "System", note: "Paper when this device is light, Ink when it is dark" },
@@ -43,52 +45,64 @@ function Mini({ t, half }: { t: ThemeTokens; half?: "left" | "right" }) {
 }
 
 export function AppearanceSection() {
-  const { choice, setChoice } = useTheme();
-  const phone = useIsPhone();
   return (
     <>
       <SectionHead title="Appearance" intro="This device only. Each phone, computer and browser keeps its own theme, so the office screen can stay light while your phone goes dark." />
       <Group label="Theme">
-        <div role="radiogroup" aria-label="Theme" style={{ display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(180px, 1fr))", gap: 16, paddingTop: 6 }}>
-          {CHOICES.map((c) => {
-            const on = choice === c.value;
-            return (
-              <button
-                key={c.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setChoice(c.value)}
-                style={{ textAlign: "left", border: "none", background: "transparent", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", gap: 10 }}
-              >
-                <span
-                  style={{
-                    position: "relative",
-                    display: "block",
-                    height: 110,
-                    borderRadius: 16,
-                    overflow: "hidden",
-                    boxShadow: on ? "0 0 0 2px var(--text)" : "0 0 0 1px var(--border)",
-                  }}
-                >
-                  {c.value === "system" ? (
-                    <>
-                      <Mini t={THEMES.paper} half="left" />
-                      <Mini t={THEMES.ink} half="right" />
-                    </>
-                  ) : (
-                    <Mini t={THEMES[c.value]} />
-                  )}
-                </span>
-                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span style={{ fontSize: 16, fontWeight: on ? 500 : 400 }}>{c.label}</span>
-                  <span className="quiet" style={{ fontSize: 13, lineHeight: 1.4 }}>{c.note}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <ThemePicker />
+      </Group>
+      <Group label="This device">
+        <Row title="Set up this device again" hint="Theme, notifications, home time zone and ambient display, one step at a time" last>
+          <Link href="/onboarding?kind=device" className="btn">Start device setup</Link>
+        </Row>
       </Group>
     </>
+  );
+}
+
+/** The four theme choices with live previews. Also used by device setup. */
+export function ThemePicker() {
+  const { choice, setChoice } = useTheme();
+  const phone = useIsPhone();
+  return (
+    <div role="radiogroup" aria-label="Theme" style={{ display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(180px, 1fr))", gap: 16, paddingTop: 6 }}>
+      {CHOICES.map((c) => {
+        const on = choice === c.value;
+        return (
+          <button
+            key={c.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => setChoice(c.value)}
+            style={{ textAlign: "left", border: "none", background: "transparent", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", gap: 10 }}
+          >
+            <span
+              style={{
+                position: "relative",
+                display: "block",
+                height: 110,
+                borderRadius: 16,
+                overflow: "hidden",
+                boxShadow: on ? "0 0 0 2px var(--text)" : "0 0 0 1px var(--border)",
+              }}
+            >
+              {c.value === "system" ? (
+                <>
+                  <Mini t={THEMES.paper} half="left" />
+                  <Mini t={THEMES.ink} half="right" />
+                </>
+              ) : (
+                <Mini t={THEMES[c.value]} />
+              )}
+            </span>
+            <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ fontSize: 16, fontWeight: on ? 500 : 400 }}>{c.label}</span>
+              <span className="quiet" style={{ fontSize: 13, lineHeight: 1.4 }}>{c.note}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
