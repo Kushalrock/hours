@@ -22,7 +22,7 @@ import { Lead, Progress, Title, sectionStyle, type Step } from "./onboarding/par
 /** The steps for a kind of setup. Ambient display is offered only above 720 px. */
 function stepsFor(kind: OnboardingKind, wide: boolean): Step[] {
   const device: Step[] = ["appearance", "notifications", "timezone", ...(wide ? (["ambient"] as Step[]) : []), "done"];
-  return kind === "account" ? ["welcome", "google", "categories", "assistant", ...device] : device;
+  return kind === "account" ? ["welcome", "categories", "google", "assistant", ...device] : device;
 }
 
 export function OnboardingScreen() {

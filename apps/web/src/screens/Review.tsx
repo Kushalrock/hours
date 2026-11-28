@@ -56,6 +56,11 @@ function diffText(d: number): string {
 const PERIOD_WORD: Record<Period, string> = { day: "today’s", week: "this week’s", month: "this month’s" };
 
 export function ReviewScreen() {
+  // Example question from the person's own projects, never a made-up name.
+  const askProjects = useAll("project");
+  const busiest = askProjects.filter((p) => !p.archived).sort((a, b) => a.order - b.order)[0];
+  const askExample = busiest ? `Ask “how much went to ${busiest.name} this month?”` : "Ask “where did my time go this week?”";
+
   const { now } = useUI();
   const { colour, study } = useTheme();
   const phone = useIsPhone();
@@ -367,7 +372,7 @@ export function ReviewScreen() {
           }}
         >
           <label className="sr-only" htmlFor="review-ask">Ask about your time</label>
-          <input id="review-ask" name="q" type="text" placeholder="Ask “how much went to Exo this month?”" autoComplete="off" />
+          <input id="review-ask" name="q" type="text" placeholder={askExample} autoComplete="off" />
           <button type="submit" className="round-btn" aria-label="Ask">
             <IconArrowRight size={18} />
           </button>

@@ -2,7 +2,7 @@
 // Google, categories and the assistant. The device steps follow (see DeviceSteps.tsx).
 
 import { useEffect, useState } from "react";
-import { newCategory, type Category } from "@hours/shared";
+import { SETTINGS_ID, newCategory, type Calendar, type Category } from "@hours/shared";
 import { IconPlus } from "../../components/icons.tsx";
 import { useIsPhone } from "../../app/ui.tsx";
 import { ApiError, api } from "../../data/api.ts";
@@ -63,6 +63,7 @@ export function GoogleStep({ back, next }: StepProps) {
         Hours never edits an event it did not create.
       </StepHead>
       {accounts.length > 0 && <CalendarList showVisibility={false} />}
+      {accounts.length > 0 && <DefaultCalendarPicker />}
       {google === "checking" && <Notice>Checking whether this server can connect to Google…</Notice>}
       {google === "not_set_up" && (
         <Notice>
@@ -73,13 +74,56 @@ export function GoogleStep({ back, next }: StepProps) {
       {google === "ready" && (
         <ConnectGoogleButton primary={!accounts.length} label={accounts.length ? "Connect another Google account" : "Connect Google"} />
       )}
-      <Footer onBack={back} onNext={next} skip={accounts.length || google === "not_set_up" ? undefined : next} />
+      <Footer onBack={back} onNext={() => { ensureDefaultCalendar(); next(); }} skip={accounts.length || google === "not_set_up" ? undefined : next} />
     </main>
+  );
+}
+
+const writable = (c: Calendar) => c.sync_mode === "two_way" || c.sync_mode === "to_google";
+
+/** The account's main calendar (its id is the account email), if Hours can write to it. */
+function primaryWritable(): Calendar | undefined {
+  const accounts = new Map(store.all("calendar_account").map((a) => [a.id, a.google_email.toLowerCase()]));
+  const cals = store.all("calendar").filter(writable);
+  return cals.find((c) => c.google_id.toLowerCase() === accounts.get(c.account)) ?? cals[0];
+}
+
+/** Continuing without choosing: use the main calendar so the required default is never empty. */
+function ensureDefaultCalendar() {
+  const s = store.get("settings", SETTINGS_ID);
+  if (!s || s.default_calendar) return;
+  const p = primaryWritable();
+  if (p) store.update("settings", SETTINGS_ID, { default_calendar: p.id });
+}
+
+/** Required: where tasks you put on a calendar go, unless a category or project says otherwise. */
+function DefaultCalendarPicker() {
+  const calendars = useAll("calendar").filter(writable).sort((a, b) => a.name.localeCompare(b.name));
+  const s = useAll("settings")[0];
+  const value = s?.default_calendar ?? "";
+  useEffect(() => {
+    if (!value && calendars.length) ensureDefaultCalendar();
+  }, [value, calendars.length]);
+  if (!calendars.length) {
+    return <Notice>To put tasks on a calendar, set one calendar to Two-way or To Google above.</Notice>;
+  }
+  return (
+    <label className="field" style={{ maxWidth: 480 }}>
+      <span>Default calendar (required): where timed tasks go when they’re put on your calendar</span>
+      <select className="input" value={value} onChange={(e) => s && store.update("settings", SETTINGS_ID, { default_calendar: e.target.value || null })}>
+        {!value && <option value="">Choose a calendar</option>}
+        {calendars.map((c) => (
+          <option key={c.id} value={c.id}>{c.name}</option>
+        ))}
+      </select>
+    </label>
   );
 }
 
 function CategoryRow({ c }: { c: Category }) {
   const { colour } = useTheme();
+  // Categories come before calendars in setup; the calendar choice appears once calendars exist.
+  const hasCalendars = useAll("calendar").length > 0;
   const phone = useIsPhone();
   const [picking, setPicking] = useState(false);
   return (
@@ -105,10 +149,12 @@ function CategoryRow({ c }: { c: Category }) {
             style={{ fontSize: 26, fontWeight: 300, border: "none", borderBottom: "1px solid var(--border)", background: "transparent", color: "var(--text)", padding: "2px 0", minWidth: 0, borderRadius: 0 }}
           />
         </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, gridColumn: phone ? "1 / -1" : undefined }}>
-          <span className="quiet" style={{ fontSize: 12 }}>Default calendar</span>
-          <CategoryCalendarSelect category={c} />
-        </label>
+        {hasCalendars && (
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, gridColumn: phone ? "1 / -1" : undefined }}>
+            <span className="quiet" style={{ fontSize: 12 }}>Default calendar</span>
+            <CategoryCalendarSelect category={c} />
+          </label>
+        )}
       </div>
       {picking && <ColourPicker label={`Colour for ${c.name}`} value={c.colour} onChange={(v) => { store.update("category", c.id, { colour: v }); setPicking(false); }} />}
     </div>
