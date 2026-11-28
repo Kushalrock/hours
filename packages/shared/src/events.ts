@@ -125,3 +125,36 @@ export function localizeEvent<T extends Pick<CalendarEvent, "date" | "end_date" 
   const end = e.end_at ? zonedParts(new Date(e.end_at), timeZone) : s;
   return { ...e, date: s.date, start_time: s.time, end_date: end.date > s.date ? end.date : null, end_time: end.time };
 }
+
+/** Wall-clock date and time in `timeZone` → the exact instant. */
+export function instantOf(date: DateStr, time: string, timeZone: string): Date {
+  // Start from the time as if it were UTC, then correct by the zone's offset at that moment (twice, for DST edges).
+  const asUtc = Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +time.slice(0, 2), +time.slice(3, 5));
+  let t = asUtc;
+  for (let i = 0; i < 2; i++) {
+    const p = zonedParts(new Date(t), timeZone);
+    const shown = Date.UTC(+p.date.slice(0, 4), +p.date.slice(5, 7) - 1, +p.date.slice(8, 10), +p.time.slice(0, 2), +p.time.slice(3, 5));
+    t += asUtc - shown;
+  }
+  return new Date(t);
+}
+
+type ZonedTask = { date: DateStr | null; start_time: string | null; due_time: string | null; time_zone?: string | null };
+
+/**
+ * A task's date and times in `timeZone` (device zone by default). Tasks with a zone shift when you
+ * travel; floating tasks (no zone) and undated tasks are returned unchanged.
+ */
+export function localizeTask<T extends ZonedTask>(t: T, timeZone?: string): T {
+  const from = t.time_zone;
+  if (!from || !t.date || (!t.start_time && !t.due_time)) return t;
+  const to = timeZone ?? deviceTimeZone();
+  if (sameZone(from, to)) return t;
+  const anchor = t.start_time ?? t.due_time!;
+  const moved = zonedParts(instantOf(t.date, anchor, from), to);
+  const out = { ...t, date: moved.date };
+  if (t.start_time) out.start_time = moved.time;
+  if (t.due_time) out.due_time = t.start_time ? zonedParts(instantOf(t.date, t.due_time, from), to).time : moved.time;
+  return out;
+}
+

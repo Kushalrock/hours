@@ -61,3 +61,22 @@ test("zone aliases are the same zone, and old names read as current ones", () =>
   expect(sameZone("Asia/Tokyo", "Asia/Kolkata")).toBe(false);
   expect(zoneCity("Asia/Calcutta")).toBe("Kolkata");
 });
+
+import { instantOf, localizeTask } from "./events.ts";
+describe("task zones", () => {
+  test("a timed task made in Kolkata shifts to Tokyo time; floating tasks don't", () => {
+    const t = { date: "2026-12-02", start_time: "16:00", due_time: null, time_zone: "Asia/Kolkata" };
+    expect(localizeTask(t, "Asia/Tokyo")).toMatchObject({ date: "2026-12-02", start_time: "19:30" });
+    expect(localizeTask(t, "Asia/Kolkata")).toBe(t);
+    const floating = { ...t, time_zone: null };
+    expect(localizeTask(floating, "Asia/Tokyo")).toBe(floating);
+    // Late evening in Kolkata is the next morning in Tokyo's... no: same night, crossing midnight.
+    expect(localizeTask({ ...t, start_time: "22:00" }, "Asia/Tokyo")).toMatchObject({ date: "2026-12-03", start_time: "01:30" });
+    expect(localizeTask({ ...t, start_time: null, due_time: "18:00" }, "America/New_York")).toMatchObject({ date: "2026-12-02", due_time: "07:30" });
+  });
+  test("instantOf respects daylight saving", () => {
+    expect(instantOf("2026-07-01", "09:00", "Europe/London").toISOString()).toBe("2026-07-01T08:00:00.000Z");
+    expect(instantOf("2026-01-01", "09:00", "Europe/London").toISOString()).toBe("2026-01-01T09:00:00.000Z");
+  });
+});
+

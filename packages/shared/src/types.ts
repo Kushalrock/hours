@@ -74,6 +74,12 @@ export interface Task extends SyncBase {
   date: DateStr | null;
   start_time: TimeStr | null;
   due_time: TimeStr | null;
+  /**
+   * Zone `date`/`start_time`/`due_time` are in (IANA). Timed tasks get the zone of the device they
+   * were created on and shift with it when you travel (4 pm in Kolkata shows as 7:30 pm in Tokyo).
+   * Null means floating: the same clock time wherever you are.
+   */
+  time_zone?: string | null;
   /** Minutes. */
   duration: number | null;
   project: string | null;
