@@ -26,7 +26,7 @@ export function ReminderHost() {
   const paused = usePausedUntil();
 
   // Ambient shows reminders its own way; a paused device stays silent.
-  if (loc.startsWith("/ambient") || loc.startsWith("/onboarding") || paused) return null;
+  if (loc.startsWith("/ambient") || loc.startsWith("/onboarding") || loc.startsWith("/close") || paused) return null;
 
   const showPrompt = permission === "default" && !asked && reminders.length > 0;
   const showDue = permission !== "granted" ? due.slice(-3) : [];

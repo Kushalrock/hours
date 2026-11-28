@@ -12,8 +12,8 @@
 
 import { Hono } from "hono";
 import {
-  defaultSettings, localizeEvent, localizeTask, planReminders,
-  type CalendarEvent, type Habit, type HabitLog, type PlannedReminder, type ReminderAction, type ReminderRule,
+  defaultSettings, localizeEvent, localizeTask, meetingCounts, planReminders, reviewPlan,
+  type CalendarEvent, type DayClose, type Habit, type HabitLog, type PlannedReminder, type ReminderAction, type ReminderRule,
   type Settings, type Task,
 } from "@hours/shared";
 import type { Env } from "./app.ts";
@@ -31,7 +31,8 @@ export interface UpcomingReminder {
   title: string;
   body: string;
   actions: ReminderAction[];
-  data: { taskId: string } | { habitId: string; slot: string | null };
+  /** The daily review carries the screen to open when the notification is tapped. */
+  data: { taskId: string } | { habitId: string; slot: string | null } | { open: string; date: string };
 }
 
 function validZone(tz: string | undefined): string | null {
@@ -51,7 +52,10 @@ function toUpcoming(f: PlannedReminder): UpcomingReminder {
     title: f.title,
     body: f.body,
     actions: f.actions,
-    data: f.target_type === "task" ? { taskId: f.target } : { habitId: f.target, slot: f.slot },
+    data:
+      f.target_type === "task" ? { taskId: f.target }
+      : f.target_type === "review" ? { open: `/close?date=${f.target}`, date: f.target }
+      : { habitId: f.target, slot: f.slot },
   };
 }
 
@@ -70,8 +74,9 @@ export async function upcomingReminders(userId: string, from: number, to: number
     tasks: live<Task>(data.task).map((t) => localizeTask(t, timeZone)),
     habits: live<Habit>(data.habit),
     logs: live<HabitLog>(data.habit_log),
-    events: live<CalendarEvent>(data.event).map((e) => localizeEvent(e, timeZone)),
+    events: live<CalendarEvent>(data.event).filter((e) => meetingCounts(e.response_status)).map((e) => localizeEvent(e, timeZone)),
     quietHours: settings.quiet_hours,
+    review: reviewPlan(settings, live<DayClose>(data.day_close)),
   });
   return plan.map(toUpcoming);
 }

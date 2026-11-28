@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  actualBlocks, isoAt, parseAddedWork, planEntryId, plannedBlocks, reviewSummary, spellNumber, sumMinutes, totals,
+  actualBlocks, isoAt, meetingCounts, parseAddedWork, unconfirmedBlocks, planEntryId, plannedBlocks, reviewSummary, spellNumber, sumMinutes, totals,
   type DayTimeInput, type TimePlan,
 } from "./time-entries.ts";
 import { newTimeEntry } from "./factories.ts";
@@ -8,30 +8,34 @@ import type { TimeEntry } from "./types.ts";
 
 const DAY = "2026-11-27";
 
+// Done tasks by default, so these tests are about blocks rather than the counting rules below.
 const plan = (ref: string, start: number, end: number, extra: Partial<TimePlan> = {}): TimePlan => ({
-  ref, kind: "task", title: ref, date: DAY, start, end, task: ref, project: null, category: "work", tags: [], ...extra,
+  ref, kind: "task", title: ref, date: DAY, start, end, task: ref, project: null, category: "work", tags: [], done: true, ...extra,
 });
+
+const meeting = (ref: string, start: number, end: number, extra: Partial<TimePlan> = {}): TimePlan =>
+  plan(ref, start, end, { kind: "event", task: null, done: undefined, ...extra });
 
 const entry = (p: Partial<TimeEntry> & { start: string }): TimeEntry => ({ ...newTimeEntry(p), updated_at: "" }) as TimeEntry;
 
 const input = (plans: TimePlan[], entries: TimeEntry[] = [], until: number | null = null): DayTimeInput => ({ date: DAY, plans, entries, until });
 
 describe("planned and actual blocks", () => {
-  test("an unclosed past day counts its plan as actual", () => {
+  test("a past day counts its done tasks as planned", () => {
     const i = input([plan("a", 540, 600), plan("b", 600, 690)]);
     expect(sumMinutes(actualBlocks(i))).toBe(150);
     expect(sumMinutes(plannedBlocks(i))).toBe(150);
   });
 
-  test("today counts only what has happened", () => {
-    const i = input([plan("a", 540, 600), plan("b", 600, 690), plan("c", 800, 860)], [], 630);
+  test("today counts only meetings that have happened", () => {
+    const i = input([meeting("a", 540, 600), meeting("b", 600, 690), meeting("c", 800, 860)], [], 630);
     expect(sumMinutes(actualBlocks(i))).toBe(90);
     expect(sumMinutes(plannedBlocks(i))).toBe(210);
     expect(sumMinutes(plannedBlocks(i, true))).toBe(90);
   });
 
   test("a future day has no actual time", () => {
-    expect(actualBlocks(input([plan("a", 540, 600)], [], -1))).toEqual([]);
+    expect(actualBlocks(input([plan("a", 540, 600), meeting("m", 600, 660)], [], -1))).toEqual([]);
   });
 
   test("a correction replaces the plan, a skipped block counts nothing", () => {
@@ -57,6 +61,50 @@ describe("planned and actual blocks", () => {
     const other = entry({ source: "added", label: "Yesterday", start: isoAt("2026-11-26", 600), end: isoAt("2026-11-26", 660) });
     const i = input([plan("a", 540, 600), plan("b", 600, 690)], [timer, added, other]);
     expect(sumMinutes(actualBlocks(i))).toBe(75 + 90 + 60);
+  });
+});
+
+describe("counting rules", () => {
+  test("meetings count unless declined; the caller drops declined ones", () => {
+    expect(meetingCounts("accepted")).toBe(true);
+    expect(meetingCounts("tentative")).toBe(true);
+    expect(meetingCounts("needsAction")).toBe(true);
+    expect(meetingCounts(null)).toBe(true);
+    expect(meetingCounts(undefined)).toBe(true);
+    expect(meetingCounts("declined")).toBe(false);
+  });
+
+  test("a meeting counts by default; a Didn't answer removes it", () => {
+    const m = meeting("m", 600, 660);
+    expect(sumMinutes(actualBlocks(input([m])))).toBe(60);
+    const no = entry({ id: planEntryId(DAY, "m"), source: "planned", reviewed: true, skipped: true, start: isoAt(DAY, 600), end: isoAt(DAY, 660) });
+    expect(sumMinutes(actualBlocks(input([m], [no])))).toBe(0);
+  });
+
+  test("a different time for a meeting counts the corrected span", () => {
+    const moved = entry({ id: planEntryId(DAY, "m"), source: "planned", reviewed: true, start: isoAt(DAY, 610), end: isoAt(DAY, 700) });
+    expect(sumMinutes(actualBlocks(input([meeting("m", 600, 660)], [moved])))).toBe(90);
+  });
+
+  test("an open timed task is unconfirmed until done or answered", () => {
+    const t = plan("t", 540, 600, { done: false });
+    const i = input([t]);
+    expect(sumMinutes(actualBlocks(i))).toBe(0);
+    expect(unconfirmedBlocks(i).map((b) => b.ref)).toEqual(["t"]);
+    expect(unconfirmedBlocks(i)[0]!.unconfirmed).toBe(true);
+    const yes = entry({ id: planEntryId(DAY, "t"), source: "planned", reviewed: true, task: "t", start: isoAt(DAY, 540), end: isoAt(DAY, 600) });
+    const answered = input([t], [yes]);
+    expect(sumMinutes(actualBlocks(answered))).toBe(60);
+    expect(unconfirmedBlocks(answered)).toEqual([]);
+  });
+
+  test("a done task counts even if finished before its planned time", () => {
+    expect(sumMinutes(actualBlocks(input([plan("t", 900, 960)], [], 600)))).toBe(60);
+  });
+
+  test("unconfirmed time today only covers what has started", () => {
+    const i = input([plan("a", 540, 600, { done: false }), plan("b", 900, 960, { done: false })], [], 570);
+    expect(unconfirmedBlocks(i).map((b) => [b.ref, b.end])).toEqual([["a", 570]]);
   });
 });
 

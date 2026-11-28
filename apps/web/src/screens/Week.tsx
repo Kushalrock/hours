@@ -2,7 +2,7 @@
 // Desktop moves tasks by drag and drop; every task can also be moved from a small menu (phone, keyboard).
 
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   addDays, dayMet, dayName, formatTime, fromDateStr, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
   tasksThisWeek, timeFromMinutes, toDateStr, weekDays, weekSentence,
@@ -15,7 +15,7 @@ import { SoftCircle } from "../components/SoftCircle.tsx";
 import { IconArrowRight, IconChevronLeft, IconChevronRight, IconMore, IconPlus } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { settings, toggleDone } from "../data/actions.ts";
-import { buildDay, withPastEventsDone, type AgendaItem } from "../data/day.ts";
+import { buildDay, markPastEvents, type AgendaItem } from "../data/day.ts";
 import { AllDayLine } from "../components/AllDayLine.tsx";
 import { moveToDay, moveToSomeday, moveToWeek, proposeSlots } from "../data/planning.ts";
 import { store, useAll, useStoreVersion } from "../data/store.ts";
@@ -86,7 +86,7 @@ export function WeekScreen() {
 
   const byDay = useMemo(
     () =>
-      days.map((d) => withPastEventsDone(buildDay(d, filter), d < today ? 24 * 60 : d === today ? nowMin : -1)),
+      days.map((d) => markPastEvents(buildDay(d, filter), d < today ? 24 * 60 : d === today ? nowMin : -1)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [days, filter, v, today, nowMin],
   );
@@ -608,6 +608,9 @@ function DayColumn({
   onAdd: () => void;
 }) {
   const { colour, study } = useTheme();
+  const { openMeeting } = useUI();
+  const past = date < toDateStr(new Date());
+  const open = (i: AgendaItem) => (i.task ? onOpen(i.task.id) : i.event && i.past ? openMeeting({ id: i.event.id, date }) : undefined);
 
   // Planned minutes per category colour, for the bar under the column.
   const bars = new Map<string, number>();
@@ -660,12 +663,12 @@ function DayColumn({
             <div
               key={r.i.id}
               {...(r.i.task ? dragProps(r.i.task.id) : {})}
-              onClick={() => r.i.task && onOpen(r.i.task.id)}
+              onClick={() => open(r.i)}
               style={{
                 display: "flex",
                 gap: 8,
                 alignItems: "flex-start",
-                cursor: r.i.task ? "pointer" : undefined,
+                cursor: r.i.task || r.i.past ? "pointer" : undefined,
                 opacity: dragging && dragging === r.i.task?.id ? 0.5 : 1,
               }}
             >
@@ -674,7 +677,7 @@ function DayColumn({
                 <span className="tabular" style={{ fontSize: 12, color: "var(--quiet)" }}>{timeLabel(r.i)}</span>
                 <span
                   className={study ? "serif" : undefined}
-                  style={{ fontSize: study ? 16 : 15, lineHeight: 1.25, letterSpacing: "-0.01em", color: r.i.done ? "var(--done)" : "var(--text)", overflowWrap: "anywhere" }}
+                  style={{ fontSize: study ? 16 : 15, lineHeight: 1.25, letterSpacing: "-0.01em", color: r.i.done ? "var(--done)" : r.i.past ? "var(--quiet)" : "var(--text)", overflowWrap: "anywhere" }}
                 >
                   {r.i.title}
                 </span>
@@ -700,6 +703,11 @@ function DayColumn({
         >
           {dayMeta(items, isToday, nowMin)}
         </span>
+        {past && (
+          <Link href={`/close?date=${date}`} className="quiet" style={{ fontSize: 13 }}>
+            Review this day
+          </Link>
+        )}
         <div style={{ display: "flex", height: 4, borderRadius: 2, overflow: "hidden", background: "var(--rule)" }} aria-hidden="true">
           {[...bars.entries()].map(([c, m]) => (
             <span key={c || "none"} style={{ width: `${Math.min(100, (m / 600) * 100)}%`, background: c ? colour(c) : "var(--quiet)" }} />
@@ -722,6 +730,9 @@ function PhoneDay({
   onOpen: (id: string) => void;
 }) {
   const { study } = useTheme();
+  const { openMeeting } = useUI();
+  const past = date < toDateStr(new Date());
+  const open = (i: AgendaItem) => (i.task ? onOpen(i.task.id) : i.event && i.past ? openMeeting({ id: i.event.id, date }) : undefined);
   const meta = isToday ? `Today  ·  ${dayMeta(items, true, nowMin).split("  ·  ").slice(1).join("") || hoursText(timedMinutes(items))}` : items.length ? hoursText(timedMinutes(items)) : "Free";
   return (
     <div
@@ -761,19 +772,19 @@ function PhoneDay({
       {items.map((i, idx) => (
         <div
           key={i.id}
-          onClick={() => i.task && onOpen(i.task.id)}
+          onClick={() => open(i)}
           style={{
             display: "grid",
             gridTemplateColumns: "46px minmax(0, 1fr) auto",
             alignItems: "center",
             fontSize: 15,
             borderTop: idx === 0 ? undefined : "1px solid var(--rule)",
-            cursor: i.task ? "pointer" : undefined,
+            cursor: i.task || i.past ? "pointer" : undefined,
             minHeight: 44,
           }}
         >
           <span className="tabular" style={{ fontSize: 12, color: "var(--quiet)" }}>{timeLabel(i)}</span>
-          <span className={study ? "serif" : undefined} style={{ color: i.done ? "var(--done)" : "var(--text)", overflowWrap: "anywhere", fontSize: study ? 16 : 15 }}>
+          <span className={study ? "serif" : undefined} style={{ color: i.done ? "var(--done)" : i.past ? "var(--quiet)" : "var(--text)", overflowWrap: "anywhere", fontSize: study ? 16 : 15 }}>
             {i.title}
           </span>
           {i.task ? (
@@ -797,6 +808,11 @@ function PhoneDay({
           )}
         </div>
       ))}
+      {past && (
+        <Link href={`/close?date=${date}`} className="quiet" style={{ fontSize: 13, padding: "10px 0", minHeight: 44, display: "flex", alignItems: "center" }}>
+          Review this day
+        </Link>
+      )}
     </div>
   );
 }

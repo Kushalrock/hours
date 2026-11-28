@@ -309,7 +309,7 @@ export interface LinkedMeeting {
 
 /** Links for a project. Series and title links appear once, with the meetings they cover. */
 export function projectMeetings(projectId: string, day: DateStr = toDateStr(new Date())): LinkedMeeting[] {
-  const events = store.all("event");
+  const events = store.all("event").filter((e) => e.response_status !== "declined");
   const links = store.all("meeting_link");
   return links
     .filter((l) => l.project === projectId)

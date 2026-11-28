@@ -8,6 +8,9 @@ interface UICtx {
   setFilter: (f: string) => void;
   taskId: string | null;
   openTask: (id: string | null) => void;
+  /** Meeting sheet for correcting a past meeting (attended / didn't / different time). */
+  meeting: { id: string; date: string } | null;
+  openMeeting: (m: { id: string; date: string } | null) => void;
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
   /** Local time, ticking every 30 s. */
@@ -19,6 +22,7 @@ const Ctx = createContext<UICtx | null>(null);
 export function UIProvider({ children }: { children: ReactNode }) {
   const [filter, setFilter] = useState("all");
   const [taskId, openTask] = useState<string | null>(null);
+  const [meeting, openMeeting] = useState<{ id: string; date: string } | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
@@ -41,7 +45,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
-  const value = useMemo(() => ({ filter, setFilter, taskId, openTask, commandOpen, setCommandOpen, now }), [filter, taskId, commandOpen, now]);
+  const value = useMemo(
+    () => ({ filter, setFilter, taskId, openTask, meeting, openMeeting, commandOpen, setCommandOpen, now }),
+    [filter, taskId, meeting, commandOpen, now],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

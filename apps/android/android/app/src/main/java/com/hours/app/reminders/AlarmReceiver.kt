@@ -40,9 +40,18 @@ class AlarmReceiver : BroadcastReceiver() {
             if (!nm.areNotificationsEnabled()) { Log.w(TAG, "notifications are turned off for Hours"); return }
             val id = reminder.optString("id")
 
+            // A reminder may name a screen to open (the daily review: data.open = "/close?date=…").
+            // MainActivity turns hours://close?date=… into a location hash the web app follows.
+            val openIntent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val data = reminder.optJSONObject("data")
+            if (data != null && data.optString("open").startsWith("/close")) {
+                val date = data.optString("date")
+                openIntent.setAction(Intent.ACTION_VIEW)
+                openIntent.setData(Uri.parse("hours://close" + if (date.isNotEmpty()) "?date=" + Uri.encode(date) else ""))
+            }
             val open = PendingIntent.getActivity(
-                context, 0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                context, Reminders.notificationId(id),
+                openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val builder = NotificationCompat.Builder(context, Reminders.CHANNEL_ID)
@@ -59,7 +68,8 @@ class AlarmReceiver : BroadcastReceiver() {
 
             // Android shows at most three buttons; the web layer picks the ones that fit.
             val actions = reminder.optJSONArray("actions")
-            val names = if (actions != null && actions.length() > 0) {
+            // An explicit empty list means no buttons (the daily review); only a missing list gets the default.
+            val names = if (actions != null) {
                 (0 until actions.length()).map { actions.optString(it) }
             } else {
                 listOf("done", "snooze")

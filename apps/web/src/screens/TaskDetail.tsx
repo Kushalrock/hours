@@ -22,6 +22,8 @@ import {
 } from "../data/tasks.ts";
 import { useTheme } from "../theme/theme.tsx";
 import { currentZone } from "../data/timezone.ts";
+import { HowItWent } from "../components/HowItWent.tsx";
+import { planFor } from "../data/time.ts";
 import "../components/capture.css";
 
 type Editor = "when" | "place" | "priority" | "tags" | "repeat" | "reminder" | null;
@@ -76,6 +78,24 @@ function useDraft(value: string, commit: (v: string) => void) {
       if (draft !== value) commit(draft);
     },
   };
+}
+
+/**
+ * For a timed task on today or an earlier day: Done / Didn't happen / Different time, written to
+ * the same review record as the daily review. Hidden until the task's time has started.
+ */
+function HowItWentRow({ t }: { t: Task }) {
+  const { now } = useUI();
+  if (!t.date || !t.start_time || t.date > today()) return null;
+  const plan = planFor(t.date, t.id);
+  if (!plan) return null;
+  if (t.date === today() && plan.start > now.getHours() * 60 + now.getMinutes()) return null;
+  return (
+    <section className="tp-section" aria-label="How it went" style={{ gap: 8 }}>
+      <span className="label">How it went</span>
+      <HowItWent plan={plan} compact />
+    </section>
+  );
 }
 
 const PRIORITY_LABEL: Record<Priority, string> = { none: "No priority", low: "Low priority", medium: "Medium priority", high: "High priority" };
@@ -228,6 +248,8 @@ function TaskBody({ task: t, phone, onClose }: { task: Task; phone: boolean; onC
       {editor === "repeat" && <RepeatEditor t={t} onSkipped={(id) => openTask(id)} />}
 
       <CalendarRow t={t} />
+
+      <HowItWentRow t={t} />
 
       <section className="tp-section" aria-label="Steps" style={{ gap: 0 }}>
         <span className="label" style={{ paddingBottom: 4 }}>

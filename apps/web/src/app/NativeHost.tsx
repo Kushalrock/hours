@@ -11,7 +11,7 @@ import {
   type NativeReminder, type WidgetSnapshot,
 } from "../native/bridge.ts";
 import { logHabit, toggleDone } from "../data/actions.ts";
-import { buildDay, withPastEventsDone } from "../data/day.ts";
+import { buildDay, markPastEvents } from "../data/day.ts";
 import { useUpcomingReminders } from "../data/reminders.ts";
 import { usePausedUntil } from "../data/devicePrefs.ts";
 import { useZoneWatch } from "../data/timezone.ts";
@@ -26,9 +26,10 @@ function widgetSnapshot(colour: (c: string | null | undefined) => string): Widge
   const now = new Date();
   const day = toDateStr(now);
   const nowMin = nowMinutes(now);
-  const items = withPastEventsDone(buildDay(day), nowMin);
-  const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done, kind: i.kind }));
-  const next = items.find((i) => !i.done && i.start != null && i.end! > nowMin);
+  const items = markPastEvents(buildDay(day), nowMin);
+  // A meeting that has ended is behind you for the sentence, but it is not shown as done.
+  const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done || !!i.past, kind: i.kind }));
+  const next = items.find((i) => !i.done && !i.past && i.start != null && i.end! > nowMin);
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
   const at = (m: number) => startOfDay.getTime() + m * 60_000;
@@ -36,9 +37,9 @@ function widgetSnapshot(colour: (c: string | null | undefined) => string): Widge
   const to = 23 * 60;
   const frac = (m: number) => Math.min(1, Math.max(0, (m - from) / (to - from)));
   const logs = store.all("habit_log");
-  const open = items.filter((i) => !i.done);
+  const open = items.filter((i) => !i.done && !i.past);
   const shown = open.slice(0, 6);
-  const doneCount = items.filter((i) => i.done).length;
+  const doneCount = items.filter((i) => i.done || i.past).length;
   return {
     date: day,
     dayName: dayName(day),
@@ -112,10 +113,21 @@ export function NativeHost() {
   );
 
   // Quick add from widgets and the launcher shortcut (hours://add → #add), also while the app is open.
+  // The daily review notification opens hours://close?date=… → #close-YYYY-MM-DD.
   useEffect(() => {
+    const openClose = () => {
+      const m = /^#close(?:-(\d{4}-\d{2}-\d{2}))?$/.exec(location.hash);
+      if (m) {
+        history.replaceState(null, "", m[1] ? `/close?date=${m[1]}` : "/close");
+        dispatchEvent(new PopStateEvent("popstate"));
+      }
+    };
     const on = () => {
       if (location.hash.startsWith("#add")) openQuickAdd();
+      openClose();
     };
+    // The page may have loaded with the hash already set.
+    openClose();
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
@@ -130,7 +142,10 @@ export function NativeHost() {
       title: f.title,
       body: f.body,
       actions: f.actions,
-      data: f.target_type === "task" ? { taskId: f.target } : { habitId: f.target, slot: f.slot },
+      data:
+        f.target_type === "task" ? { taskId: f.target }
+        : f.target_type === "review" ? { open: `/close?date=${f.target}`, date: f.target }
+        : { habitId: f.target, slot: f.slot },
     }));
     void scheduleNativeReminders(list);
   }, [upcoming, native, paused]);

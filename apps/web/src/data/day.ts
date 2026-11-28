@@ -3,7 +3,7 @@
 
 import { useMemo } from "react";
 import {
-  compareToday, eventCoversDay, eventDayPosition, eventSpanOn, isWeekend, minutesOf, taskCategory,
+  compareToday, eventCoversDay, eventDayPosition, eventSpanOn, isWeekend, linkFor, meetingCounts, minutesOf, taskCategory,
   type CalendarEvent, type DateStr, type Task,
 } from "@hours/shared";
 import { store, useStoreVersion } from "./store.ts";
@@ -22,13 +22,15 @@ export interface AgendaItem {
   projectName: string | null;
   calendarName: string | null;
   done: boolean;
+  /** A meeting that has ended. Shown quietly; not "done" (only the daily review says it happened). */
+  past?: boolean;
   carried: boolean;
   task?: Task;
   event?: CalendarEvent;
 }
 
 export function eventCategory(e: CalendarEvent): string | null {
-  const link = store.all("meeting_link").find((l) => l.google_event_id === e.google_event_id);
+  const link = linkFor(e, store.all("meeting_link"));
   if (link) {
     const p = store.get("project", link.project);
     if (p?.category) return p.category;
@@ -70,6 +72,8 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
   }
 
   for (const e of store.all("event")) {
+    // Declined meetings are hidden everywhere and never count.
+    if (!meetingCounts(e.response_status)) continue;
     const span = eventSpanOn(e, day);
     if (!span) continue;
     const cal = calendars.get(e.calendar);
@@ -78,7 +82,7 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
     if (e.owned_by_hours && tasks.some((t) => t.google_event_id === e.google_event_id)) continue;
     const cat = eventCategory(e);
     const start = span.start;
-    const link = store.all("meeting_link").find((l) => l.google_event_id === e.google_event_id);
+    const link = linkFor(e, store.all("meeting_link"));
     const p = link ? projects.get(link.project) : undefined;
     items.push({
       id: e.id,
@@ -114,9 +118,12 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
     });
 }
 
-/** Events end on their own; treat a past event as done for progress and the sentence. */
-export function withPastEventsDone(items: AgendaItem[], nowMin: number): AgendaItem[] {
-  return items.map((i) => (i.kind === "event" && i.end != null && i.end <= nowMin ? { ...i, done: true } : i));
+/**
+ * Mark meetings that have ended as past. They are not done: whether you went is the daily
+ * review's question. Callers may still treat them as behind you for the sentence and progress.
+ */
+export function markPastEvents(items: AgendaItem[], nowMin: number): AgendaItem[] {
+  return items.map((i) => (i.kind === "event" && i.end != null && i.end <= nowMin ? { ...i, past: true } : i));
 }
 
 export function useDay(day: DateStr, filter = "all"): AgendaItem[] {
@@ -140,7 +147,7 @@ export function allDayEvents(day: DateStr, filter = "all"): AllDayItem[] {
   const weekend = isWeekend(day);
   const out: AllDayItem[] = [];
   for (const e of store.all("event")) {
-    if (!e.all_day || !eventCoversDay(e, day)) continue;
+    if (!e.all_day || !eventCoversDay(e, day) || !meetingCounts(e.response_status)) continue;
     const cal = calendars.get(e.calendar);
     if (cal && !cal.visible) continue;
     const cat = eventCategory(e);

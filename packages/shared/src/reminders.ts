@@ -11,12 +11,14 @@
 //   target is met (unless turned off). Optionally quiet during calendar meetings.
 // - Habit, slot (`slot_follow_up`): at each slot not yet logged, plus an optional follow-up
 //   `offset` minutes (15 or 30) later if still not logged.
+// - Daily review: one fire a day at `review.time`, skipped once that day is closed. It has no
+//   reminder record; its key is `review:<at>` and its target is the date being reviewed.
 // - Quiet hours silence everything. A snooze moves the next fire of that reminder.
 //
 // Wall-clock maths ("09:00 on 27 November") uses the runtime's local zone by default. Pass
 // `timeZone` (an IANA name) to plan for another zone, for example on the server, which runs in UTC.
 
-import type { CalendarEvent, DateStr, Habit, HabitLog, Reminder, Settings, Task, TimeStr } from "./types.ts";
+import type { CalendarEvent, DateStr, DayClose, Habit, HabitLog, Reminder, Settings, Task, TimeStr } from "./types.ts";
 import { addDays, formatTime, fromDateStr, minutesOf, mondayOf, toDateStr } from "./time.ts";
 import { countOn, dayMet, isScheduledOn, slotsLogged } from "./habits.ts";
 import { eventSpanOn, instantOf } from "./events.ts";
@@ -43,8 +45,10 @@ export type ReminderAction = "plus_one" | "took_it" | "done" | "snooze";
 export interface PlannedReminder {
   /** Stable per fire: reminder id plus fire time. Use as the notification tag. */
   key: string;
+  /** Reminder record id, or REVIEW_REMINDER for the daily review. */
   reminder: string;
-  target_type: "task" | "habit";
+  target_type: "task" | "habit" | "review";
+  /** Task or habit id, or the date being reviewed (`YYYY-MM-DD`) for the daily review. */
   target: string;
   /** Epoch milliseconds. */
   at: number;
@@ -67,11 +71,40 @@ export interface PlanInput {
   /** Calendar events, used for "quiet during meetings". */
   events?: CalendarEvent[];
   quietHours?: Settings["quiet_hours"];
+  /** The daily review notification, or null/undefined for none. See reviewPlan(). */
+  review?: ReviewPlan | null;
   /**
    * IANA zone that "local" means for wall-clock times (task dates and times, habit windows and
    * slots, quiet hours, ISO times without an offset). Default: the runtime's own zone.
    */
   timeZone?: string;
+}
+
+/** When and whether the daily review notification fires. */
+export interface ReviewPlan {
+  /** `HH:MM` wall-clock time. */
+  time: TimeStr;
+  /** Dates already closed (a day_close record exists); no review fire for them. */
+  closed: DateStr[];
+}
+
+/** Reminder id used for every daily review fire (there is no reminder record behind it). */
+export const REVIEW_REMINDER = "review";
+export const DEFAULT_REVIEW_TIME = "23:00";
+
+/** The review time from settings, falling back to the default for older records or bad values. */
+export function reviewTimeOf(settings: Pick<Settings, "review_time">): TimeStr {
+  const t = settings.review_time;
+  return t && /^\d{2}:\d{2}$/.test(t) ? t : DEFAULT_REVIEW_TIME;
+}
+
+/**
+ * The review part of a plan from settings and day closes. Null when the person chose never to be
+ * asked (close_day_prompt "never"); both other values mean one notification at the review time.
+ */
+export function reviewPlan(settings: Pick<Settings, "close_day_prompt" | "review_time">, closes: Pick<DayClose, "date" | "deleted">[]): ReviewPlan | null {
+  if (settings.close_day_prompt === "never") return null;
+  return { time: reviewTimeOf(settings), closed: closes.filter((c) => !c.deleted).map((c) => c.date) };
 }
 
 export const DEFAULT_INTERVAL = 90;
@@ -312,6 +345,28 @@ function planSlots(r: ReminderRule, h: Habit, input: PlanInput): PlannedReminder
   return out;
 }
 
+function planReview(review: ReviewPlan, input: PlanInput): PlannedReminder[] {
+  const closed = new Set(review.closed);
+  const out: PlannedReminder[] = [];
+  for (const day of daysInRange(input.from, input.to, input.timeZone)) {
+    if (closed.has(day)) continue;
+    const at = localMs(day, minutesOf(review.time), input.timeZone);
+    if (at <= input.from || at > input.to || inQuietHours(at, input.quietHours, input.timeZone)) continue;
+    out.push({
+      key: `${REVIEW_REMINDER}:${at}`,
+      reminder: REVIEW_REMINDER,
+      target_type: "review",
+      target: day,
+      at,
+      slot: null,
+      title: "Review your day",
+      body: "A minute to set what really happened.",
+      actions: [],
+    });
+  }
+  return out;
+}
+
 /**
  * Every reminder fire in (from, to], sorted by time. Fires for finished tasks, met habits,
  * logged slots and quiet hours are left out.
@@ -346,6 +401,7 @@ export function planReminders(input: PlanInput): PlannedReminder[] {
     }
     out.push(...fires.filter((f) => f.at > input.from && f.at <= input.to && !inQuietHours(f.at, input.quietHours, input.timeZone)));
   }
+  if (input.review) out.push(...planReview(input.review, input));
   return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
 }
 
@@ -372,9 +428,11 @@ function sampleFor(r: ReminderRule, input: PlanInput, tasks: Map<string, Task>, 
 
 /**
  * Whether a fired reminder still asks for something: the task is open, the slot is not logged,
- * or the counter habit has had no log since the fire (and is not yet met).
+ * the counter habit has had no log since the fire (and is not yet met), or the reviewed day is
+ * not closed yet (`closed` lists closed dates).
  */
-export function stillDue(f: PlannedReminder, tasks: Task[], habits: Habit[], logs: HabitLog[], timeZone?: string): boolean {
+export function stillDue(f: PlannedReminder, tasks: Task[], habits: Habit[], logs: HabitLog[], timeZone?: string, closed: DateStr[] = []): boolean {
+  if (f.target_type === "review") return !closed.includes(f.target);
   if (f.target_type === "task") {
     const t = tasks.find((x) => x.id === f.target);
     return !!t && !t.deleted && !t.completed_at;

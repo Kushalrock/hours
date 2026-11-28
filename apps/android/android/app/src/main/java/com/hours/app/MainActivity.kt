@@ -76,12 +76,16 @@ class MainActivity : BridgeActivity() {
         hashFor(intent)?.let { if (pageLoaded) applyHash(it) else pendingHash = it }
     }
 
-    /** hours://add -> "#add", hours://add?voice=1 -> "#add-voice". Anything else is ignored. */
+    /**
+     * hours://add -> "#add", hours://add?voice=1 -> "#add-voice", hours://close?date=2026-11-28 ->
+     * "#close-2026-11-28" (the daily review). Anything else is ignored.
+     */
     private fun hashFor(intent: Intent?): String? {
         val data = intent?.data ?: return null
         if (data.scheme != "hours") return null
         return when (data.host) {
             "add" -> if (data.getQueryParameter("voice") == "1") "#add-voice" else "#add"
+            "close" -> data.getQueryParameter("date")?.takeIf { Regex("""\d{4}-\d{2}-\d{2}""").matches(it) }?.let { "#close-$it" } ?: "#close"
             else -> null
         }
     }

@@ -329,7 +329,12 @@ export function ReviewScreen() {
 
         <aside style={{ flex: "1 1 380px", minWidth: 0, display: "flex", flexDirection: "column", gap: phone ? 24 : "2.25rem" }}>
           {period === "day" ? (
-            <DayBlocks blocks={time.actual} catColour={(id) => (id && catById.get(id) ? colour(catById.get(id)!.colour) : "var(--quiet)")} />
+            <DayBlocks
+              date={from}
+              today={today}
+              blocks={[...time.actual, ...time.unconfirmed].sort((a, b) => a.start - b.start)}
+              catColour={(id) => (id && catById.get(id) ? colour(catById.get(id)!.colour) : "var(--quiet)")}
+            />
           ) : (
             <ByDay
               days={time.days}
@@ -493,25 +498,56 @@ function rank(order: string[], key: string | null): number {
   return i < 0 ? 999 : i;
 }
 
-/** The day's actual blocks, in order, for the Day view. */
-function DayBlocks({ blocks, catColour }: { blocks: TimeBlock[]; catColour: (id: string | null) => string }) {
+/**
+ * The day's blocks, in order, for the Day view. Unconfirmed tasks show hatched and don't count.
+ * A task or meeting opens its panel or sheet to correct how it went; "Review this day" opens the
+ * full daily review for that date.
+ */
+function DayBlocks({ date, today, blocks, catColour }: { date: DateStr; today: DateStr; blocks: TimeBlock[]; catColour: (id: string | null) => string }) {
+  const { openTask, openMeeting } = useUI();
   const list = blocks.filter((b) => !b.skipped && b.end > b.start);
+  const open = (b: TimeBlock) => {
+    if (b.task) openTask(b.task);
+    else if (b.kind === "event" && b.ref) openMeeting({ id: b.ref.split("@")[0]!, date });
+  };
   return (
     <section aria-label="Through the day" style={{ display: "flex", flexDirection: "column" }}>
       <SectionLabel>Through the day</SectionLabel>
       {list.length === 0 && <p className="quiet" style={{ margin: 0, padding: "10px 0" }}>Nothing recorded.</p>}
-      {list.map((b) => (
-        <div key={b.id} style={{ display: "grid", gridTemplateColumns: "92px minmax(0, 1fr) auto", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: "1px solid var(--rule)" }}>
-          <span className="quiet tabular" style={{ fontSize: 13 }}>
-            {formatTime(timeFromMinutes(b.start))}–{formatTime(timeFromMinutes(b.end))}
-          </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <span className="dot sm" style={{ background: catColour(b.category) }} />
-            <span className="serif" style={{ fontSize: 17, overflowWrap: "anywhere" }}>{b.title || "Untitled"}</span>
-          </span>
-          <span className="quiet tabular" style={{ fontSize: 13 }}>{formatDuration(b.end - b.start)}</span>
-        </div>
-      ))}
+      {list.map((b) => {
+        const clickable = !!b.task || b.kind === "event";
+        return (
+          <div
+            key={b.id}
+            onClick={clickable ? () => open(b) : undefined}
+            style={{
+              display: "grid", gridTemplateColumns: "92px minmax(0, 1fr) auto", alignItems: "center", gap: 12, padding: "10px 0",
+              borderBottom: "1px solid var(--rule)", cursor: clickable ? "pointer" : undefined, color: b.unconfirmed ? "var(--quiet)" : undefined,
+            }}
+          >
+            <span className="quiet tabular" style={{ fontSize: 13 }}>
+              {formatTime(timeFromMinutes(b.start))}–{formatTime(timeFromMinutes(b.end))}
+            </span>
+            <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              <span
+                className="dot sm"
+                style={
+                  b.unconfirmed
+                    ? { background: "transparent", backgroundImage: `repeating-linear-gradient(135deg, transparent 0 2px, ${catColour(b.category)} 2px 3px)` }
+                    : { background: catColour(b.category) }
+                }
+              />
+              <span className="serif" style={{ fontSize: 17, overflowWrap: "anywhere" }}>{b.title || "Untitled"}</span>
+            </span>
+            <span className="quiet tabular" style={{ fontSize: 13 }}>{b.unconfirmed ? "not confirmed" : formatDuration(b.end - b.start)}</span>
+          </div>
+        );
+      })}
+      {date <= today && (
+        <Link href={`/close?date=${date}`} className="quiet" style={{ fontSize: 14, padding: "12px 0", minHeight: 44, display: "flex", alignItems: "center" }}>
+          Review this day
+        </Link>
+      )}
     </section>
   );
 }

@@ -2,11 +2,19 @@
 // and the template Review summary used when the assistant is off.
 //
 // Planned time is derived from scheduled tasks and meetings on visible calendars. Nothing is stored
-// for it until the person corrects a block in Close the day; the correction is a time_entry with
-// source "planned", reviewed true and a predictable id (planEntryId). Timer and added entries are
-// always stored. An unclosed day still counts its planned blocks as actual.
+// for it until the person answers for a block in the daily review (or later from the task panel or
+// the meeting sheet); the answer is a time_entry with source "planned", reviewed true and a
+// predictable id (planEntryId), skipped for "didn't happen". Timer and added entries are always
+// stored.
+//
+// Counting rules:
+// - Declined meetings are left out of the plan by the caller and never count.
+// - Any other meeting (accepted, tentative, no answer yet, or your own) counts as attended up to
+//   now unless the review says otherwise.
+// - A timed task counts once it is done or confirmed in the review. Until then its time is
+//   "unconfirmed": shown (unconfirmedBlocks) but not added to totals.
 
-import type { DateStr, Project, TimeEntry } from "./types.ts";
+import type { CalendarEvent, DateStr, Project, TimeEntry } from "./types.ts";
 import { addDays, fromDateStr, numberWord, toDateStr } from "./time.ts";
 import type { SentenceSegment } from "./sentence.ts";
 
@@ -26,6 +34,8 @@ export interface TimePlan {
   project: string | null;
   category: string | null;
   tags: string[];
+  /** Tasks: completed. A done task counts as it was planned until a review answer says otherwise. */
+  done?: boolean;
 }
 
 /** A span of time on one day, planned or actual. */
@@ -52,6 +62,8 @@ export interface TimeBlock {
   entry: string | null;
   /** Timer still running. */
   running?: boolean;
+  /** A past timed task nobody has confirmed yet (from unconfirmedBlocks). Never counted. */
+  unconfirmed?: boolean;
 }
 
 export interface DayTimeInput {
@@ -184,11 +196,17 @@ export function plannedBlocks(input: DayTimeInput, clipToNow = false): TimeBlock
   return list.sort((a, b) => a.start - b.start);
 }
 
+/** Meetings count unless you declined them. */
+export function meetingCounts(response: CalendarEvent["response_status"] | undefined): boolean {
+  return response !== "declined";
+}
+
 /**
- * What actually happened on a day. Each planned item counts as planned unless it was corrected
- * (dragged or marked as not happened) or a timer ran on its task that day; uncorrected plans only
- * count up to `until`. Timer and added entries are added as they are. Skipped blocks are returned
- * with `skipped: true` so the UI can show them; totals ignore them.
+ * What actually happened on a day. A review answer (a stored correction) always wins. Without
+ * one, a meeting counts up to `until`, a done task counts as planned, and an open task does not
+ * count (see unconfirmedBlocks). A timer on a task that day replaces its plan. Timer and added
+ * entries are added as they are. Skipped blocks are returned with `skipped: true` so the UI can
+ * show them; totals ignore them.
  */
 export function actualBlocks(input: DayTimeInput): TimeBlock[] {
   const own = entriesOn(input);
@@ -209,12 +227,35 @@ export function actualBlocks(input: DayTimeInput): TimeBlock[] {
       continue;
     }
     if (p.task && timedTasks.has(p.task)) continue;
+    if (p.kind === "task") {
+      // A done task happened, even if it was finished before its planned time.
+      if (p.done && !(input.until != null && input.until < 0)) out.push(fromPlan(p));
+      continue;
+    }
     const b = clip(fromPlan(p), input.until);
     if (b) out.push(b);
   }
   for (const x of own) {
     if (x.e.source === "planned" && used.has(x.e.id)) continue;
     out.push(fromEntry(x.e, x.span, x.e.source === "planned" ? refOf(x.e, input.date) : null));
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * Timed tasks whose planned time has started but that are neither done nor answered in the
+ * review, and had no timer. Shown (hatched) next to the actual time, never added to it.
+ */
+export function unconfirmedBlocks(input: DayTimeInput): TimeBlock[] {
+  const own = entriesOn(input);
+  const answered = new Set(own.filter((x) => x.e.source === "planned").map((x) => x.e.id));
+  const timedTasks = new Set(own.filter((x) => x.e.source !== "planned" && x.e.task).map((x) => x.e.task!));
+  const out: TimeBlock[] = [];
+  for (const p of input.plans) {
+    if (p.kind !== "task" || p.done || answered.has(planEntryId(p.date, p.ref))) continue;
+    if (p.task && timedTasks.has(p.task)) continue;
+    const b = clip(fromPlan(p), input.until);
+    if (b) out.push({ ...b, unconfirmed: true });
   }
   return out.sort((a, b) => a.start - b.start);
 }

@@ -19,7 +19,7 @@ import { IconClose, IconExpand } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { toggleDone } from "../data/actions.ts";
 import { nightState, useAmbientPrefs } from "../data/ambient.ts";
-import { useDay, withPastEventsDone, type AgendaItem } from "../data/day.ts";
+import { useDay, markPastEvents, type AgendaItem } from "../data/day.ts";
 import { quickLog } from "../data/habits.ts";
 import { ACTION_LABELS, actOnReminder, useDueReminders } from "../data/reminders.ts";
 import { store, useAll, useRecord } from "../data/store.ts";
@@ -176,8 +176,8 @@ export function AmbientScreen() {
   const day = toDateStr(now);
   const nowMin = nowMinutes(now);
   const raw = useDay(day, "all");
-  const items = useMemo(() => withPastEventsDone(raw, nowMin), [raw, nowMin]);
-  const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done, kind: i.kind }));
+  const items = useMemo(() => markPastEvents(raw, nowMin), [raw, nowMin]);
+  const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done || !!i.past, kind: i.kind }));
   const sentence = daySentence(sentenceItems, nowMin, study);
   const doneLine = progressLine(sentenceItems, nowMin, study).split("  ·  ")[0] ?? "";
   const timed = items.filter((i) => i.start != null);
@@ -401,7 +401,7 @@ function ReminderLine({ f, colour }: { f: PlannedReminder; colour: Colour }) {
     if (cat) fill = colour(cat.colour);
     if (action === "plus_one" && h) label = `+1 ${h.name.toLowerCase()}`;
   }
-  const text = f.target_type === "task" ? [f.title, f.body].filter(Boolean).join("  ·  ") : f.body || f.title;
+  const text = f.target_type === "task" ? [f.title, f.body].filter(Boolean).join("  ·  ") : f.target_type === "review" ? f.title : f.body || f.title;
   return (
     <div role="status" style={{ display: "flex", alignItems: "center", gap: 14, padding: "8px 8px 8px 20px", borderRadius: 999, border: "1px solid var(--rule)", maxWidth: "100%" }}>
       <span style={{ fontSize: 15, minWidth: 0, whiteSpace: "pre-wrap" }}>{text}</span>

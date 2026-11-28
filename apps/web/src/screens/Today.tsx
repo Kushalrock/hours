@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   addDays, dayName, daySentence, formatDuration, formatLongDate, formatLongDateStudy, formatTime,
-  fromDateStr, minutesOf, nowMinutes, progressLine, setProperNouns, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr, zoneCity,
+  fromDateStr, minutesOf, nowMinutes, progressLine, reviewTimeOf, setProperNouns, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr, zoneCity,
   type DayItem,
 } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
@@ -17,19 +17,20 @@ import { SoftCircle } from "../components/SoftCircle.tsx";
 import { IconArrowRight } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { runCarryOver, settings, toggleDone } from "../data/actions.ts";
-import { useDay, withPastEventsDone, type AgendaItem } from "../data/day.ts";
+import { useDay, markPastEvents, type AgendaItem } from "../data/day.ts";
+import { useDueReminders } from "../data/reminders.ts";
 import { store, useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
 
 export function TodayScreen() {
-  const { now, filter, openTask } = useUI();
+  const { now, filter, openTask, openMeeting } = useUI();
   const { colour, study } = useTheme();
   const phone = useIsPhone();
   const [, navigate] = useLocation();
   const day = toDateStr(now);
   const nowMin = nowMinutes(now);
   const raw = useDay(day, filter);
-  const items = useMemo(() => withPastEventsDone(raw, nowMin), [raw, nowMin]);
+  const items = useMemo(() => markPastEvents(raw, nowMin), [raw, nowMin]);
   const tomorrow = useDay(addDays(day, 1), filter);
   const allTasks = useAll("task");
   const habits = useAll("habit");
@@ -40,7 +41,8 @@ export function TodayScreen() {
   // on a fresh device). Idempotent: carried tasks already have today's date.
   useEffect(() => runCarryOver(day), [day, allTasks]);
 
-  const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done, kind: i.kind }));
+  // A meeting that has ended is behind you for the sentence and progress, but not shown as done.
+  const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done || !!i.past, kind: i.kind }));
   setProperNouns([...store.all("project").map((p) => p.name), ...store.all("category").map((c) => c.name)]);
   const sentence = daySentence(sentenceItems, nowMin, study);
   const progress = progressLine(sentenceItems, nowMin, study);
@@ -50,16 +52,22 @@ export function TodayScreen() {
   const nextItem = timed.find((i) => !i.done && i.end! > nowMin);
   const doneTimed = timed.filter((i) => i.done);
   const evening = nowMin >= 18 * 60 && timed.every((i) => i.done || i.end! <= nowMin);
+  const openItem = (i: AgendaItem) => (i.task ? openTask(i.task.id) : i.event && (i.past || i.start! <= nowMin) ? openMeeting({ id: i.event.id, date: day }) : undefined);
   const collapseDone = phone || doneTimed.length >= 4 || evening;
   const weekCount = tasksThisWeek(allTasks, day).length;
   const carried = items.filter((i) => i.carried && !i.done).length;
   const unslotted = tomorrow.filter((i) => i.start == null && !i.done).length;
   const s = settings();
-  const closed = useAll("day_close").some((c) => c.date === day);
-  const looksOff = timed.some((i) => i.kind === "task" && !i.done && i.end! <= nowMin);
-  const offerClose =
-    !closed && nowMin >= 18 * 60 && timed.length > 0 &&
-    (s.close_day_prompt === "every_evening" || (s.close_day_prompt === "when_off" && looksOff));
+  const closes = useAll("day_close");
+  const closed = closes.some((c) => c.date === day);
+  // "Review your day" shows after the review time, or once the review notification has fired (which
+  // may be for yesterday, just after midnight), until that day is closed. Never = no link.
+  const dueReview = useDueReminders().find((f) => f.target_type === "review" && !closes.some((c) => c.date === f.target));
+  const reviewDay =
+    s.close_day_prompt === "never" ? null
+    : dueReview ? dueReview.target
+    : !closed && nowMin >= minutesOf(reviewTimeOf(s)) ? day
+    : null;
 
   const blocks: DayBlock[] = timed.map((i) => ({ id: i.id, start: i.start!, end: i.end!, colour: colour(i.colour) }));
   const slots: DaySlot[] = habits
@@ -165,10 +173,10 @@ export function TodayScreen() {
             {timed.map((i) => {
               if (i.done && collapseDone && !showDone) return null;
               const isNext = i.id === nextItem?.id;
-              return <AgendaRow key={i.id} item={i} next={isNext} phone={phone} onOpen={() => i.task && openTask(i.task.id)} />;
+              return <AgendaRow key={i.id} item={i} next={isNext} phone={phone} onOpen={() => openItem(i)} />;
             })}
             {anytime.length > 0 && phone &&
-              anytime.filter((i) => !i.done).map((i) => <AgendaRow key={i.id} item={i} phone onOpen={() => i.task && openTask(i.task.id)} />)}
+              anytime.filter((i) => !i.done).map((i) => <AgendaRow key={i.id} item={i} phone onOpen={() => openItem(i)} />)}
             {phone && (doneTimed.length > 0 || anytime.some((i) => i.done)) && (
               <DoneSummary items={[...doneTimed, ...anytime.filter((i) => i.done)]} onClick={() => setShowDone((s) => !s)} />
             )}
@@ -200,13 +208,13 @@ export function TodayScreen() {
             </div>
           )}
 
-          {offerClose && (
+          {reviewDay && (
             <Link
-              href="/close"
+              href={reviewDay === day ? "/close" : `/close?date=${reviewDay}`}
               className={study ? "serif" : undefined}
               style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 0", minHeight: 44, borderTop: "1px solid var(--rule)", borderBottom: "1px solid var(--rule)", textDecoration: "none", fontSize: 16, fontStyle: study ? "italic" : undefined }}
             >
-              <span>Close the day. Under a minute to set what really happened.</span>
+              <span>{reviewDay === day ? "Review your day" : "Review yesterday"}<span className="quiet">  ·  under a minute</span></span>
               <IconArrowRight size={18} />
             </Link>
           )}
@@ -293,12 +301,12 @@ export function AgendaRow({ item: i, next, phone, onOpen }: { item: AgendaItem; 
     <div
       onClick={onOpen}
       style={{
+        cursor: i.task || i.past ? "pointer" : undefined,
         display: "grid",
         gridTemplateColumns: `${phone ? 50 : 64}px minmax(0, 1fr) 44px`,
         alignItems: "center",
         padding: next ? (phone ? "14px 0" : "16px 0") : i.done ? (study ? "8px 0" : "10px 0") : phone ? "8px 0" : "10px 0",
         borderTop: `1px solid ${next ? "var(--accent-rule)" : "var(--rule)"}`,
-        cursor: i.task ? "pointer" : undefined,
       }}
     >
       <span className="tabular" style={{ fontSize: phone || study ? 13 : 14, color: next ? "var(--text)" : "var(--quiet)", fontWeight: next ? 500 : undefined }}>
@@ -310,7 +318,7 @@ export function AgendaRow({ item: i, next, phone, onOpen }: { item: AgendaItem; 
           style={{
             fontSize: titleSize,
             fontStyle: next && study ? "italic" : undefined,
-            color: i.done ? "var(--done)" : next && study ? colour(i.colour) : "var(--text)",
+            color: i.done ? "var(--done)" : i.past ? "var(--quiet)" : next && study ? colour(i.colour) : "var(--text)",
             letterSpacing: next ? (study ? "-0.01em" : "-0.02em") : "-0.01em",
             overflowWrap: "anywhere",
           }}

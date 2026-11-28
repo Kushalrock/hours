@@ -1,6 +1,6 @@
-// Settings › Notifications: quiet hours, optional summaries and the Close the day prompt.
+// Settings › Notifications: quiet hours, optional summaries and the daily review.
 
-import { formatTime, toTimeStr, zoneCity } from "@hours/shared";
+import { formatTime, reviewTimeOf, toTimeStr, zoneCity } from "@hours/shared";
 import { FOREVER, pauseNotifications, resumeNotifications, tomorrowAt, usePausedUntil } from "../../data/devicePrefs.ts";
 import { homeZone, setHomeZone, useZone } from "../../data/timezone.ts";
 import { Group, RadioPills, Row, SectionHead, Toggle, saveSettings, useSettings } from "./parts.tsx";
@@ -85,19 +85,47 @@ export function NotificationsSection() {
         </Row>
       </Group>
 
-      <Group label="Close the day">
-        <Row title="Ask me to close the day" hint="A one-minute evening check of what really happened" last>
+      <Group label="Daily review">
+        <Row
+          title="Ask me to review the day"
+          hint="One quiet notification, a one-minute look at what really happened. Skipped once the day is closed."
+          last={s.close_day_prompt === "never"}
+        >
           <RadioPills
-            label="Close the day prompt"
-            value={s.close_day_prompt}
+            label="Daily review"
+            value={s.close_day_prompt === "never" ? "never" : "every_evening"}
             options={[
-              { value: "every_evening", label: "Every evening" },
-              { value: "when_off", label: "When the day looks off" },
+              { value: "every_evening", label: "Every day" },
               { value: "never", label: "Never" },
             ]}
             onChange={(v) => saveSettings({ close_day_prompt: v })}
           />
         </Row>
+        {s.close_day_prompt !== "never" && (
+          <Row title="Daily review at" hint="Habits and slots later than this are not asked about">
+            <input
+              className="input"
+              type="time"
+              aria-label="Daily review at"
+              style={{ width: 150 }}
+              value={reviewTimeOf(s)}
+              onChange={(e) => e.target.value && saveSettings({ review_time: e.target.value })}
+            />
+          </Row>
+        )}
+        {s.close_day_prompt !== "never" && (
+          <Row
+            title="When I correct a task’s time, move it on my calendar too"
+            hint="Only for calendars Hours can write to (two-way or to Google). Meetings you were invited to never change; corrections to them stay in Hours."
+            last
+          >
+            <Toggle
+              label="Move corrected tasks on my calendar"
+              checked={s.review_updates_calendar !== false}
+              onChange={(v) => saveSettings({ review_updates_calendar: v })}
+            />
+          </Row>
+        )}
       </Group>
     </>
   );

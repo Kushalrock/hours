@@ -17,6 +17,7 @@ import { SettingsScreen } from "../screens/Settings.tsx";
 import { OnboardingScreen } from "../screens/Onboarding.tsx";
 import { ChangePasswordScreen, SignInScreen } from "../screens/SignIn.tsx";
 import { TaskPanel } from "../screens/TaskDetail.tsx";
+import { MeetingSheet } from "../components/MeetingSheet.tsx";
 import { CommandBar } from "../components/CommandBar.tsx";
 import { ReminderHost } from "../components/ReminderHost.tsx";
 import { NativeHost } from "./NativeHost.tsx";
@@ -65,6 +66,7 @@ export function App() {
         <Route component={TodayScreen} />
       </Switch>
       <TaskPanel />
+      <MeetingSheet />
       <CommandBar />
       <ReminderHost />
       <StartupRedirects />

@@ -143,6 +143,23 @@ d("reminders/upcoming", () => {
   test("users are isolated", async () => {
     const r = await upcoming(tokB, "2026-11-30T15:00:00Z", "2026-12-01T15:00:00Z", "Asia/Tokyo");
     expect(r.status).toBe(200);
-    expect(r.json.reminders).toEqual([]);
+    // B has no records of its own, only the daily review from default settings.
+    expect((r.json.reminders as any[]).map((x) => x.id.split(":")[0])).toEqual(["review"]);
+  });
+
+  test("the daily review fires at the review time until the day is closed", async () => {
+    const r = await upcoming(tokB, "2026-11-30T15:00:00Z", "2026-12-01T15:00:00Z", "Asia/Tokyo");
+    expect(r.json.reminders[0]).toEqual({
+      id: `review:${iso("2026-12-01T14:00:00Z")}`, at: iso("2026-12-01T14:00:00Z"), title: "Review your day",
+      body: "A minute to set what really happened.", actions: [], data: { open: "/close?date=2026-12-01", date: "2026-12-01" },
+    });
+    const clock = new Clock("rem-test-b");
+    const pushed = await call("/sync/push", {
+      token: tokB,
+      body: { changes: [{ entity: "day_close", id: "close-2026-12-01", fields: { date: "2026-12-01", closed_at: "2026-12-01T13:00:00Z" }, hlc: clock.now() }] },
+    });
+    expect(pushed.status).toBe(200);
+    const after = await upcoming(tokB, "2026-11-30T15:00:00Z", "2026-12-01T15:00:00Z", "Asia/Tokyo");
+    expect(after.json.reminders).toEqual([]);
   });
 });

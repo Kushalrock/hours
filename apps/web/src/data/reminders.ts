@@ -8,7 +8,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import {
-  SNOOZE_MINUTES, planReminders, stillDue,
+  SNOOZE_MINUTES, meetingCounts, planReminders, reviewPlan, stillDue,
   type PlannedReminder, type ReminderAction, type ReminderRule,
 } from "@hours/shared";
 import { logHabit, settings, toggleDone } from "./actions.ts";
@@ -58,9 +58,27 @@ function plan(from: number, to: number): PlannedReminder[] {
     tasks: store.all("task"),
     habits: store.all("habit"),
     logs: store.all("habit_log"),
-    events: store.all("event"),
+    // Declined meetings don't make interval reminders quiet.
+    events: store.all("event").filter((e) => meetingCounts(e.response_status)),
     quietHours: settings().quiet_hours,
+    review: reviewPlan(settings(), store.all("day_close")),
   });
+}
+
+function closedDates(): string[] {
+  return store.all("day_close").map((c) => c.date);
+}
+
+/** Where a tapped notification leads: the daily review opens that day's review, the rest open Hours. */
+export function reminderPath(f: PlannedReminder): string | null {
+  return f.target_type === "review" ? `/close?date=${f.target}` : null;
+}
+
+/** Client-side navigation from outside React (wouter follows pushState plus popstate). */
+function openPath(path: string) {
+  if (location.pathname + location.search === path) return;
+  history.pushState(null, "", path);
+  dispatchEvent(new PopStateEvent("popstate"));
 }
 
 /** Fire everything that came due since the last check, then wait for the next one. */
@@ -96,7 +114,8 @@ function prune(now = Date.now()) {
   const tasks = store.all("task");
   const habits = store.all("habit");
   const logs = store.all("habit_log");
-  const next = due.filter((f) => now - f.at < DUE_TTL && stillDue(f, tasks, habits, logs));
+  const closed = closedDates();
+  const next = due.filter((f) => now - f.at < DUE_TTL && stillDue(f, tasks, habits, logs, undefined, closed));
   if (next.length !== due.length) due = next;
   if (fired.size > 2000) fired.clear();
 }
@@ -247,6 +266,8 @@ async function notify(f: PlannedReminder) {
     n.onclick = () => {
       window.focus();
       n.close();
+      const path = reminderPath(f);
+      if (path) openPath(path);
     };
   } catch {
     /* notifications blocked or unavailable; the reminder is still listed in the app */
@@ -262,6 +283,11 @@ function onWorkerMessage(e: MessageEvent) {
   if (!d || d.type !== "hours-reminder" || !d.key) return;
   const f = due.find((x) => x.key === d.key);
   if (!f) return;
+  const path = reminderPath(f);
+  if (path && (!d.action || d.action === "dismiss" || d.action === "open")) {
+    openPath(path);
+    return;
+  }
   const action = (d.action && d.action in ACTION_LABELS ? d.action : "dismiss") as ReminderAction | "dismiss";
   if (action !== "dismiss") actOnReminder(f, action);
 }
