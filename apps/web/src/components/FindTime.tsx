@@ -11,7 +11,7 @@ import {
 import { DayLine, type DayBlock } from "./DayLine.tsx";
 import { IconCheck, IconClose } from "./icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
-import { applyAll, applyProposal, plan, useAiEnabled, type Proposal } from "../data/assistant.ts";
+import { applyAll, applyProposal, assistantFailure, plan, useAiEnabled, type Proposal } from "../data/assistant.ts";
 import { useDay } from "../data/day.ts";
 import { busyBlocks, taskDuration } from "../data/planning.ts";
 import { store } from "../data/store.ts";
@@ -122,7 +122,7 @@ export function FindTime({
       } catch (e) {
         // The assistant could not help (no key, busy models): fall back to the plain rules.
         runRules(avoid);
-        setNote(`${e instanceof Error ? e.message : "The assistant is unavailable."} These are the earliest free gaps instead.`);
+        setNote(`${assistantFailure(e).message} Meanwhile, these are the earliest free gaps.`);
       } finally {
         setBusy(false);
       }

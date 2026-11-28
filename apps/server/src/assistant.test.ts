@@ -1,9 +1,10 @@
 // Assistant tests. The model endpoint is always a fake: modelDeps.fetch is swapped per test.
 // Tool and model-client tests are pure; route tests need the dev database and skip without it.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { defaultSettings, newCategory, newTask, type EntityName } from "@hours/shared";
-import { MAX_ATTEMPTS, complete, modelDeps, type AiConfig } from "./assistantModel.ts";
-import { runTool, type Records, type ToolCtx } from "./assistantTools.ts";
+import { defaultSettings, newCategory, newHabit, newProject, newTask, type EntityName } from "@hours/shared";
+import { AssistantError, MAX_ATTEMPTS, complete, modelDeps, type AiConfig } from "./assistantModel.ts";
+import { runTool, type Proposal, type Records, type ToolCtx } from "./assistantTools.ts";
+import { toolFumbled } from "./assistant.ts";
 
 if (!process.env.SECRET_KEY) process.env.SECRET_KEY = Buffer.alloc(32, 7).toString("base64");
 
@@ -85,11 +86,158 @@ describe("tools", () => {
       ],
     }) as { shown: number; rejected: { reason: string }[] };
     expect(r.shown).toBe(2);
-    expect(r.rejected[0]!.reason).toContain("never edits events");
+    expect(r.rejected[0]!.reason).toContain("never edits");
     expect(c.proposals[0]).toMatchObject({ kind: "schedule", task_id: "t-dentist", title: "Call the dentist", start_time: "12:15" });
     expect(c.proposals[1]).toMatchObject({ kind: "create", category: "cat-work", duration: 120 });
     // The data object is untouched.
     expect((c.data.task.find((t) => t.id === "t-dentist") as { start_time: unknown }).start_time).toBeNull();
+  });
+});
+
+// ---------- command proposals ----------
+
+const xenoCat = { ...newCategory({ name: "Xeno" }), id: "cat-xeno" };
+const launch = { ...newProject({ name: "Launch plan", category: "cat-work" }), id: "proj-launch" };
+const gym = { ...newTask({ title: "Gym", date: "2026-11-30", start_time: "18:00", duration: 60 }), id: "t-gym" };
+const focus = { ...newTask({ title: "Focus block", date: "2026-11-30", start_time: "15:00", duration: 60, google_event_id: "g-focus" }), id: "t-focus" };
+const ownedEvent = { id: "e-focus", calendar: "c1", google_event_id: "g-focus", title: "Focus block", date: "2026-11-30", start_time: "15:00", end_time: "16:00", all_day: false, owned_by_hours: true, deleted: false };
+const standup = { id: "e-standup", calendar: "c1", google_event_id: "g2", title: "Standup", date: "2026-11-30", start_time: "09:30", end_time: "09:45", all_day: false, owned_by_hours: false, recurring_event_id: "series-standup", response_status: "accepted", deleted: false };
+const cal = { id: "c1", account: "a1", google_id: "x", name: "Work calendar", colour: "#000", sync_mode: "two_way", visible: true, category: "cat-work", deleted: false };
+
+function cmdCtx(): ToolCtx {
+  return {
+    data: records({
+      category: [work, xenoCat], project: [launch], task: [slides, inbox, gym, focus], event: [meeting, ownedEvent, standup], calendar: [cal],
+    } as unknown as Partial<Records>),
+    privacy: "titles_notes", today: "2026-11-30", nowMinute: 8 * 60, proposals: [], drafts: [], allowProposals: true,
+  };
+}
+const propose = (c: ToolCtx, changes: unknown[]) => runTool(c, "propose_changes", { changes }) as { shown: number; rejected: { index: number; reason: string }[]; conflicts?: string[] };
+
+describe("command proposals", () => {
+  test("get_schedule gives meetings their calendar, response, series and owning task", () => {
+    const r = runTool(cmdCtx(), "get_schedule", { range: { from: "2026-11-30", to: "2026-11-30" } }) as { items: Record<string, unknown>[] };
+    const su = r.items.find((i) => i.id === "e-standup")!;
+    expect(su).toMatchObject({ calendar: "Work calendar", response_status: "accepted", series_id: "series-standup", owned_by_hours: false, task_id: null, start: "09:30" });
+    expect(r.items.find((i) => i.id === "e-focus")).toMatchObject({ owned_by_hours: true, task_id: "t-focus" });
+    expect(r.items.find((i) => i.id === "t-slides")).toMatchObject({ category: "Work", duration: 60 });
+  });
+
+  test("a meeting Hours did not create gets a review answer, never an edit or delete", () => {
+    const c = cmdCtx();
+    const r = propose(c, [
+      { kind: "delete_task", event_id: "e-vendor", reason: "x" },
+      { kind: "update_task", task_id: "e-vendor", fields: { start_time: "15:00" }, reason: "x" },
+      { kind: "move", task_id: "e-vendor", start_time: "15:00", reason: "x" },
+      { kind: "complete_task", task_id: "e-vendor", reason: "x" },
+      { kind: "meeting_review", event_id: "e-vendor", answer: "didnt", reason: "stays in Google" },
+    ]);
+    expect(r.shown).toBe(1);
+    expect(r.rejected.map((x) => x.index)).toEqual([0, 1, 2, 3]);
+    for (const x of r.rejected) expect(x.reason).toContain("never edits or deletes");
+    expect(c.proposals).toHaveLength(1);
+    expect(c.proposals[0]).toMatchObject({ kind: "meeting_review", event_id: "e-vendor", answer: "didnt", date: "2026-11-30", stays_in_google: true, title: "Vendor call" });
+    expect(c.proposals.some((p) => p.kind === "delete_task" || p.kind === "update_task")).toBe(false);
+  });
+
+  test("an event Hours created for a task is changed through the task", () => {
+    const c = cmdCtx();
+    const r = propose(c, [
+      { kind: "delete_task", event_id: "e-focus", reason: "x" },
+      { kind: "update_task", task_id: "e-focus", fields: { start_time: "16:00" }, reason: "x" },
+      { kind: "hide_meeting", event_id: "e-focus", scope: "this", reason: "x" },
+    ]);
+    expect(r.shown).toBe(2);
+    expect(c.proposals[0]).toMatchObject({ kind: "delete_task", task_id: "t-focus" });
+    expect(c.proposals[1]).toMatchObject({ kind: "update_task", task_id: "t-focus", fields: { start_time: "16:00" } });
+    expect(r.rejected[0]!.reason).toContain("delete_task");
+  });
+
+  test("unknown ids are rejected for every kind that needs one", () => {
+    const c = cmdCtx();
+    const r = propose(c, [
+      { kind: "update_task", task_id: "nope", fields: { title: "x" }, reason: "x" },
+      { kind: "delete_task", task_id: "nope", reason: "x" },
+      { kind: "complete_task", task_id: "nope", reason: "x" },
+      { kind: "meeting_review", event_id: "nope", answer: "attended", reason: "x" },
+      { kind: "hide_meeting", event_id: "nope", scope: "series", reason: "x" },
+      { kind: "move", task_id: "nope", date: "2026-12-01", reason: "x" },
+      { kind: "rewrite", reason: "x" },
+    ]);
+    expect(r.shown).toBe(0);
+    expect(r.rejected).toHaveLength(7);
+    expect(c.proposals).toHaveLength(0);
+    expect(toolFumbled(r)).toBe(true);
+  });
+
+  test("review answers, hiding, completing, logging and updates validate their fields", () => {
+    const c = cmdCtx();
+    const r = propose(c, [
+      { kind: "meeting_review", event_id: "e-standup", answer: "different_time", start_time: "09:40", end_time: "10:00", reason: "x" },
+      { kind: "meeting_review", event_id: "e-standup", answer: "different_time", start_time: "10:00", reason: "x" },
+      { kind: "meeting_review", task_id: "t-gym", answer: "didnt", reason: "x" },
+      { kind: "hide_meeting", event_id: "e-standup", scope: "series", reason: "x" },
+      { kind: "complete_task", task_id: "t-dentist", reason: "x" },
+      { kind: "log_time", minutes: 120, label: "Email", project: "launch", reason: "x" },
+      { kind: "log_time", label: "Email", reason: "x" },
+      { kind: "update_task", task_id: "t-slides", fields: { title: "Q4 slides v2", priority: "urgent", category: "Xeno" }, reason: "x" },
+      { kind: "update_task", task_id: "t-slides", fields: { priority: "urgent" }, reason: "x" },
+    ]);
+    expect(r.rejected.map((x) => x.index)).toEqual([1, 6, 8]);
+    const [diff, skip, hide, done, log, upd] = c.proposals as Proposal[];
+    expect(diff).toMatchObject({ kind: "meeting_review", answer: "different_time", start_time: "09:40", end_time: "10:00" });
+    expect(skip).toMatchObject({ kind: "meeting_review", task_id: "t-gym", answer: "didnt", date: "2026-11-30" });
+    expect(hide).toMatchObject({ kind: "hide_meeting", scope: "series", series_id: "series-standup", stays_in_google: true });
+    expect(done).toMatchObject({ kind: "complete_task", task_id: "t-dentist" });
+    expect(log).toMatchObject({ kind: "log_time", minutes: 120, title: "Email", project: "proj-launch", category: "cat-work", date: "2026-11-30" });
+    expect(upd!.fields).toEqual({ title: "Q4 slides v2", category: "cat-xeno" });
+  });
+
+  test("project names are matched loosely, fall back to a category, or offer a new project", () => {
+    const c = cmdCtx();
+    propose(c, [
+      { kind: "create", title: "Pitch deck", date: "2026-11-30", start_time: "15:00", end_time: "17:00", project: "Xeno", reason: "x" },
+      { kind: "create", title: "Outline", project: "launch", reason: "x" },
+      { kind: "create", title: "Brief", project: "Orbit", category: "Work", reason: "x" },
+    ]);
+    expect(c.proposals[0]).toMatchObject({ project: null, category: "cat-xeno", duration: 120, new_project: null });
+    expect(c.proposals[1]).toMatchObject({ project: "proj-launch", category: "cat-work" });
+    expect(c.proposals[2]).toMatchObject({ project: null, category: "cat-work", new_project: { name: "Orbit", category: "cat-work" } });
+  });
+
+  test("habit_log validates by habit kind", () => {
+    const read = { ...newHabit({ name: "Read", kind: "duration", target: 20 }), id: "h-read" };
+    const water = { ...newHabit({ name: "Water", kind: "counter", target: 8 }), id: "h-water" };
+    const pills = { ...newHabit({ name: "Pills", kind: "slots", target: 2, slots: ["08:00", "20:00"] }), id: "h-pills" };
+    const c = cmdCtx();
+    (c.data.habit as unknown[]).push(read, water, pills);
+    const r = propose(c, [
+      { kind: "habit_log", habit_id: "h-read", date: "2026-11-29", minutes: 30, reason: "x" },
+      { kind: "habit_log", habit_id: "h-water", count: 6, reason: "x" },
+      { kind: "habit_log", habit_id: "h-pills", slot: "20:00", reason: "x" },
+      { kind: "habit_log", habit_id: "h-pills", slot: "12:00", reason: "x" },
+      { kind: "habit_log", habit_id: "h-read", reason: "x" },
+      { kind: "habit_log", habit_id: "nope", minutes: 5, reason: "x" },
+    ]);
+    expect(r.rejected.map((x) => x.index)).toEqual([3, 4, 5]);
+    expect(c.proposals.map((p) => [p.habit_id, p.minutes ?? p.count ?? p.slot, p.date])).toEqual([
+      ["h-read", 30, "2026-11-29"], ["h-water", 6, "2026-11-30"], ["h-pills", "20:00", "2026-11-30"],
+    ]);
+    const habits = runTool(c, "get_habits", { range: { from: "2026-11-30", to: "2026-11-30" } }) as { habits: { id: string }[] };
+    expect(habits.habits.map((h) => h.id)).toEqual(["h-read", "h-water", "h-pills"]);
+  });
+
+  test("proposals in one batch that fill the same time are flagged", () => {
+    const c = cmdCtx();
+    const r = propose(c, [
+      { kind: "move", task_id: "t-gym", date: "2026-11-30", start_time: "15:30", reason: "x" },
+      { kind: "create", title: "Pitch deck", date: "2026-11-30", start_time: "15:00", duration: 120, reason: "x" },
+      { kind: "create", title: "Call Ma", date: "2026-11-30", start_time: "19:00", duration: 30, reason: "x" },
+    ]);
+    expect(r.conflicts).toHaveLength(1);
+    expect(c.proposals[1]!.conflict).toContain("Overlaps “Gym”");
+    expect(c.proposals[0]!.conflict).toContain("Pitch deck");
+    expect(c.proposals[2]!.conflict).toBeNull();
   });
 });
 
@@ -111,7 +259,7 @@ describe("model client", () => {
 
   test("retries are capped", async () => {
     const calls = fakeModel([{ status: 500 }, { status: 500 }, { status: 500 }, { status: 500 }, { status: 500 }]);
-    await expect(complete(cfg, ["a", "b", "c", "d", "e"], { messages: [] })).rejects.toThrow("busy");
+    await expect(complete(cfg, ["a", "b", "c", "d", "e"], { messages: [] })).rejects.toThrow("didn’t answer");
     expect(calls.length).toBe(MAX_ATTEMPTS);
   });
 
@@ -119,6 +267,42 @@ describe("model client", () => {
     fakeModel([{ status: 401 }]);
     const err = await complete(cfg, ["a"], { messages: [] }).catch((e: Error) => e);
     expect(String((err as Error).message)).not.toContain("sk-test");
+    expect((err as AssistantError).code).toBe("key_refused");
+    expect((err as Error).message).toBe("Your OpenRouter key was refused. Check it in Settings › Assistant.");
+  });
+
+  test("provider failures map to stable codes without the provider's text", async () => {
+    const raw = (status: number, message: string) => {
+      modelDeps.fetch = async () => new Response(JSON.stringify({ error: { message } }), { status });
+    };
+    const codeOf = async (models = ["a"]) => {
+      const e = await complete(cfg, models, { messages: [] }).catch((x: AssistantError) => x);
+      expect(e).toBeInstanceOf(AssistantError);
+      expect((e as Error).message).not.toContain("sk-test");
+      expect((e as Error).message).not.toContain("SECRET-DETAIL");
+      return (e as AssistantError).code;
+    };
+    raw(429, "free-models-per-day SECRET-DETAIL");
+    expect(await codeOf(["a", "b"])).toBe("rate_limited");
+    raw(404, "No endpoints found SECRET-DETAIL");
+    expect(await codeOf()).toBe("model_unavailable");
+    raw(400, "x/y is not a valid model ID SECRET-DETAIL");
+    expect(await codeOf()).toBe("model_unavailable");
+    raw(503, "down SECRET-DETAIL");
+    expect(await codeOf(["a", "b", "c"])).toBe("provider_down");
+    raw(400, "bad messages SECRET-DETAIL");
+    expect(await codeOf()).toBe("provider_refused");
+    modelDeps.fetch = async () => { throw new Error("network SECRET-DETAIL"); };
+    expect(await codeOf()).toBe("provider_down");
+  });
+
+  test("an unavailable model falls through to the next one", async () => {
+    let n = 0;
+    modelDeps.fetch = async () => (n++ === 0
+      ? new Response(JSON.stringify({ error: { message: "No endpoints found" } }), { status: 404 })
+      : Response.json({ choices: [{ message: { role: "assistant", content: "hi" } }] }));
+    const r = await complete(cfg, ["gone", "here"], { messages: [] });
+    expect(r.model).toBe("here");
   });
 });
 
@@ -235,6 +419,109 @@ d("assistant routes", async () => {
     expect(r.status).toBe(200);
     expect(calls[0]!.body.model).toBe("small");
     expect(r.json.proposals[0]).toMatchObject({ kind: "create", title: "Buy Ma’s gift" });
+  });
+
+  test("command: one line with three instructions gives three cards in order, nothing written", async () => {
+    await serverWrite(userId, [
+      { entity: "task", id: gym.id, fields: { ...gym } },
+    ]);
+    await setSettings({ ai_enabled: true, ai_privacy: "titles_notes", ai_models: { quick: "small", planning: "big", fallbacks: ["spare"] } });
+    const calls = fakeModel([
+      { message: toolCall("get_schedule", { range: { from: "2026-11-30", to: "2026-11-30" } }) },
+      {
+        message: toolCall("propose_changes", {
+          changes: [
+            { kind: "meeting_review", event_id: "e-vendor", date: "2026-11-30", answer: "didnt", reason: "Marked as not attended; it stays on your Google calendar." },
+            { kind: "update_task", task_id: "t-gym", fields: { start_time: "19:00" }, reason: "Moved to 7 pm." },
+            { kind: "create", title: "Pitch deck", date: "2026-11-30", start_time: "15:00", duration: 120, project: "Xeno", reason: "For Xeno." },
+          ],
+        }, "c2"),
+      },
+      { message: { content: "Three changes, ready when you are." } },
+    ]);
+    const r = await call("/assistant/plan", {
+      body: { kind: "command", line: "I didn't attend the 1 pm meeting, move gym to 7, and add a task 3 to 5 for Xeno called pitch deck", context: { today: "2026-11-30", now: "12:00" } },
+    });
+    expect(r.status).toBe(200);
+    expect(r.json.proposals.map((p: any) => p.kind)).toEqual(["meeting_review", "update_task", "create"]);
+    expect(r.json.proposals[0]).toMatchObject({ event_id: "e-vendor", answer: "didnt", stays_in_google: true });
+    expect(r.json.proposals[1]).toMatchObject({ task_id: "t-gym", fields: { start_time: "19:00" } });
+    expect(r.json.proposals[2]).toMatchObject({ title: "Pitch deck", start_time: "15:00", duration: 120, new_project: { name: "Xeno" } });
+    expect(r.json.proposals.every((p: any) => !p.conflict)).toBe(true);
+    // The quick model handles commands; the line reaches the model.
+    expect(calls[0]!.body.model).toBe("small");
+    expect(calls[0]!.body.messages.at(-1).content).toContain("move gym to 7");
+    const { allRecords } = await import("./sync.ts");
+    const data = await allRecords(userId);
+    expect((data.task.find((t) => t.id === "t-gym") as any).start_time).toBe("18:00");
+    expect(data.time_entry.length).toBe(0);
+  });
+
+  test("command: a fumbled tool call moves on to the planning model", async () => {
+    const calls = fakeModel([
+      { message: { content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "propose_changes", arguments: "{not json" } }] } },
+      { message: toolCall("propose_changes", { changes: [{ kind: "complete_task", task_id: "t-dentist", reason: "Done." }] }, "c2") },
+      { message: { content: "Marked done." } },
+    ]);
+    const r = await call("/assistant/plan", { body: { kind: "command", line: "mark the dentist call done", context: { today: "2026-11-30" } } });
+    expect(r.status).toBe(200);
+    expect(calls.map((c) => c.body.model)).toEqual(["small", "big", "big"]);
+    expect(r.json.proposals[0]).toMatchObject({ kind: "complete_task", task_id: "t-dentist" });
+  });
+
+  test("command needs a line, and provider failures come back with a code", async () => {
+    expect((await call("/assistant/plan", { body: { kind: "command", line: "  " } })).status).toBe(400);
+    modelDeps.fetch = async () => new Response(JSON.stringify({ error: { message: "nope" } }), { status: 401 });
+    const r = await call("/assistant/plan", { body: { kind: "command", line: "delete the 1 pm meeting" } });
+    expect(r.status).toBe(400);
+    expect(r.json).toEqual({ error: "Your provider key was refused. Check it in Settings › Assistant.", code: "key_refused" });
+    await setSettings({ ai_enabled: false });
+    const off = await call("/assistant/plan", { body: { kind: "command", line: "delete the 1 pm meeting" } });
+    expect(off.json.code).toBe("ai_off");
+    await setSettings({ ai_enabled: true });
+  });
+
+  test("review: a multi-part line becomes review answers for that day", async () => {
+    const read = { ...newHabit({ name: "Read", kind: "duration", target: 20 }), id: "h-read" };
+    const report = { ...newTask({ title: "Write the report", date: "2026-11-30" }), id: "t-report" };
+    const landlord = { ...newTask({ title: "Email the landlord", date: "2026-11-30" }), id: "t-landlord" };
+    await serverWrite(userId, [
+      { entity: "habit", id: read.id, fields: { ...read } },
+      { entity: "task", id: report.id, fields: { ...report } },
+      { entity: "task", id: landlord.id, fields: { ...landlord } },
+    ]);
+    const calls = fakeModel([
+      { message: toolCall("get_schedule", { range: { from: "2026-11-30", to: "2026-11-30" } }) },
+      { message: toolCall("get_habits", { range: { from: "2026-11-30", to: "2026-11-30" } }, "c2") },
+      {
+        message: toolCall("propose_changes", {
+          changes: [
+            { kind: "meeting_review", event_id: "e-vendor", answer: "didnt", reason: "The 1 pm one." },
+            { kind: "meeting_review", task_id: "t-gym", answer: "didnt", reason: "Gym didn't happen." },
+            { kind: "log_time", task_id: "t-report", minutes: 120, reason: "The report took two hours." },
+            { kind: "habit_log", habit_id: "h-read", minutes: 30, reason: "Read for half an hour." },
+            { kind: "update_task", task_id: "t-landlord", fields: { date: "2026-12-01" }, reason: "Pushed to tomorrow." },
+          ],
+        }, "c3"),
+      },
+      { message: { content: "Five answers for today." } },
+    ]);
+    const r = await call("/assistant/plan", {
+      body: {
+        kind: "review", date: "2026-11-30", context: { today: "2026-11-30", now: "21:00" },
+        line: "missed the 1 pm meeting, gym didn't happen, the report took 2 hours, read 30 min, push the landlord thing to tomorrow",
+      },
+    });
+    expect(r.status).toBe(200);
+    expect(r.json.proposals.map((p: any) => p.kind)).toEqual(["meeting_review", "meeting_review", "log_time", "habit_log", "update_task"]);
+    expect(r.json.proposals.every((p: any) => p.date === "2026-11-30" || p.kind === "update_task")).toBe(true);
+    expect(r.json.proposals[2]).toMatchObject({ task_id: "t-report", minutes: 120, title: "Write the report" });
+    expect(r.json.proposals[3]).toMatchObject({ habit_id: "h-read", minutes: 30, title: "Read" });
+    expect(r.json.proposals[4]).toMatchObject({ task_id: "t-landlord", fields: { date: "2026-12-01" } });
+    const prompt = calls[0]!.body.messages.at(-1).content as string;
+    expect(prompt).toContain("daily review for 2026-11-30");
+    expect(prompt).toContain("push the landlord thing");
+    expect((await call("/assistant/plan", { body: { kind: "review", date: "2026-11-30", line: "" } })).status).toBe(400);
   });
 
   test("bad plan kind is rejected", async () => {

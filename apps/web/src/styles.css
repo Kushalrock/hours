@@ -275,6 +275,19 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
   gap: 12px;
 }
 
+/* Command results under the add bar: "Here's what I'll do" cards, a one-line reply, or a failure. */
+.addbar-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; }
+.cmd-result { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.proposal.cmd-card { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
+.cmd-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 2px; }
+.cmd-result-actions .btn { height: 44px; font-size: 14px; }
+.cmd-result-link { font-size: 14px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; }
+.cmd-editor { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.cmd-field-day { width: 170px; }
+.cmd-field-time { width: 130px; }
+.addbar-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.addbar-choice .pill { height: 44px; font-size: 13px; }
+
 /* ---------- Overlays ---------- */
 
 .scrim {

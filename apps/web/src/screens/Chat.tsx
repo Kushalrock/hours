@@ -10,9 +10,11 @@ import { FindTime } from "../components/FindTime.tsx";
 import { IconArrowLeft, IconArrowRight, IconPlus } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import {
-  applyProposal, chat, getUsage, proposalCategory, proposalTitle, proposalWhen, useAiEnabled,
+  CHAT_STORE_KEY, applyProposal, assistantFailure, chat, getUsage, proposalAction, proposalCategory, proposalNote, proposalTitle, proposalWhen,
+  turnOffAssistant, useAiEnabled,
   type ChatTurn, type Proposal, type Usage,
 } from "../data/assistant.ts";
+import type { AssistantErrorView } from "@hours/shared";
 import { store, useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
 
@@ -26,7 +28,7 @@ interface Turn extends ChatTurn {
   dismissed?: string[];
 }
 
-const STORE_KEY = "hours.chat";
+const STORE_KEY = CHAT_STORE_KEY;
 
 function loadTurns(): Turn[] {
   try {
@@ -88,7 +90,7 @@ function Conversation({ initial, onClose }: { initial: string; onClose: () => vo
   const [turns, setTurns] = useState<Turn[]>(loadTurns);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AssistantErrorView | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [model, setModel] = useState<string | null>(null);
   const started = useRef(false);
@@ -116,7 +118,7 @@ function Conversation({ initial, onClose }: { initial: string; onClose: () => vo
       setModel(res.model);
       setTurns((ts) => [...ts, { id: `a${Date.now()}`, role: "assistant", content: res.reply, proposals: res.proposals, drafts: res.drafts }]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The assistant didn’t answer.");
+      setError(assistantFailure(e));
     } finally {
       setBusy(false);
     }
@@ -231,7 +233,18 @@ function Conversation({ initial, onClose }: { initial: string; onClose: () => vo
           ),
         )}
         {busy && <p className="quiet" role="status" style={{ margin: 0, fontSize: 14 }}>Thinking…</p>}
-        {error && <p className="quiet" role="status" style={{ margin: 0, fontSize: 14 }}>{error}</p>}
+        {error && (
+          <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45 }}>{error.message}</p>
+            <div className="cmd-result-actions">
+              {error.retry && turns.at(-1)?.role === "user" && (
+                <button type="button" className="btn" onClick={() => { const last = turns.at(-1)!; setTurns((ts) => ts.slice(0, -1)); void send(last.content); }}>Try again</button>
+              )}
+              {error.settings && <Link href="/settings/assistant" className="link-btn cmd-result-link">Settings › Assistant</Link>}
+              {error.turnOff && <button type="button" className="btn" style={{ border: "none" }} onClick={() => { turnOffAssistant(); setError(null); }}>Turn off the assistant</button>}
+            </div>
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 
@@ -303,12 +316,16 @@ export function ProposalCard({
     const n = added.length;
     return (
       <span className="quiet" style={{ fontSize: 12 }}>
-        {n ? `Added ${n === 1 ? "it" : n === 2 ? "both" : `all ${n}`}` : "Left as it was"}
+        {n ? `Done${n > 1 ? `, ${n} changes` : ""}` : "Left as it was"}
       </span>
     );
   }
 
-  const addLabel = open.length === 1 ? "Add" : open.length === 2 ? "Add both" : "Add all";
+  // Cards that change existing things say "Do it"; new tasks say "Add".
+  const allNew = open.every((p) => p.kind === "create" || p.kind === "create_project");
+  const addLabel = allNew
+    ? open.length === 1 ? "Add" : open.length === 2 ? "Add both" : "Add all"
+    : open.length === 1 ? "Do it" : "Do all";
   return (
     <div className="proposal" style={{ ["--cat" as string]: catColour, flexDirection: "column", alignItems: "stretch", gap: 10, padding: phone ? "14px 16px" : "16px 18px" }}>
       <span className="label" style={{ fontSize: phone ? 11 : 12 }}>Proposed</span>
@@ -318,8 +335,12 @@ export function ProposalCard({
             <span>{proposalTitle(p)}</span>
             <span className="quiet">{proposalWhen(p)}</span>
           </div>
+          {!(p.kind === "create" || p.kind === "move" || p.kind === "schedule") && <span style={{ fontSize: 14 }}>{proposalAction(p)}</span>}
           {p.reason && <span className="quiet" style={{ fontSize: 12 }}>{p.reason}</span>}
-          {editing && (
+          {proposalNote(p) && <span className="quiet" style={{ fontSize: 12 }}>{proposalNote(p)}</span>}
+          {p.conflict && <span className="quiet" style={{ fontSize: 12 }}>{p.conflict}</span>}
+          {p.new_project && <span className="quiet" style={{ fontSize: 12 }}>No project called {p.new_project.name} yet. It is created with this.</span>}
+          {editing && (p.kind === "create" || p.kind === "move" || p.kind === "schedule") && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 4 }}>
               <label className="field" style={{ width: 170 }}>
                 <span>Day</span>

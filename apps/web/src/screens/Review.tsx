@@ -240,10 +240,15 @@ export function ReviewScreen() {
               <>
                 {"  ·  "}
                 <button type="button" className="link-btn" style={{ color: "var(--accent-rule)", textDecoration: "none", fontSize: 13 }} onClick={insights.rewrite}>
-                  Rewrite
+                  {insights.error ? "Try again" : "Rewrite"}
                 </button>
               </>
             )}
+          </p>
+        )}
+        {aiOn && insights.error && (
+          <p className="quiet" role="status" style={{ margin: 0, fontSize: 13 }}>
+            {insights.error} <Link href="/settings/assistant">Settings › Assistant</Link>
           </p>
         )}
       </section>

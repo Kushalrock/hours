@@ -3,13 +3,15 @@
 // to change it. "and then", "and also", ";" or a new line split the text into separate tasks,
 // each with its own chip row, all added with one tap.
 //
+// With the assistant on, a line that reads as an instruction ("move gym to 7", "I didn't go to
+// standup") is sent to the assistant and its proposals show in the sheet to confirm (CommandResult).
+//
 // Open it with openQuickAdd(), by rendering <QuickAddSheet open onClose />, or with the URL hash #add
 // (QuickAddHost listens for both and is mounted once, inside the command bar).
 
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
 import {
-  fmtChipDate, fmtChipTime, newTask, splitSpoken, type Chip, type ChipKind, type EntryPoint, type Priority, type Task,
+  commandIntent, fmtChipDate, fmtChipTime, newTask, splitSpoken, type Chip, type ChipKind, type EntryPoint, type Priority, type Task,
 } from "@hours/shared";
 import { settings } from "../data/actions.ts";
 import { useAll } from "../data/store.ts";
@@ -18,6 +20,7 @@ import {
 } from "../data/tasks.ts";
 import { useTheme } from "../theme/theme.tsx";
 import { IconCalendar, IconMic } from "./icons.tsx";
+import { CommandResult, useCommand } from "./CommandResult.tsx";
 import "./capture.css";
 
 type SpeechRec = {
@@ -82,7 +85,7 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
   const [spoken, setSpoken] = useState(false);
   const recRef = useRef<SpeechRec | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const [, navigate] = useLocation();
+  const cmd = useCommand();
   useAll("project");
   useAll("category");
   useAll("settings");
@@ -97,6 +100,7 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
     setEdits({});
     setPicker(null);
     setSpoken(false);
+    cmd.clear();
     const t = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(t);
   }, [open]);
@@ -119,6 +123,15 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
   const lines = splitSpoken(text);
   const previews = lines.map((line, i) => previewWithEdits(line, entry, edits[i]));
   const count = previews.filter((p) => p.parsed.title).length;
+  // One line that reads as an instruction goes to the assistant; several lines are always tasks.
+  const intent = ai && lines.length === 1 ? commandIntent(lines[0]!, { unparsed: previews[0]?.parsed.looksUnparsed }) : "add";
+  const asking = cmd.state.status !== "idle";
+  const ask = () => {
+    const line = text.trim();
+    if (!line) return;
+    recRef.current?.stop();
+    void cmd.run(line);
+  };
 
   const edit = (i: number, change: LineEdits) =>
     setEdits((cur) => {
@@ -127,6 +140,7 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
     });
 
   const submit = () => {
+    if (intent === "command") return ask();
     if (!count) return;
     recRef.current?.stop();
     addLines(lines.map((line, i) => ({ line, edits: edits[i] })), entry);
@@ -162,17 +176,14 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
         <div className="sheet-handle" aria-hidden="true" />
         <div className="qa-head">
           <span className="label">{lines.length > 1 ? `${lines.length} new tasks` : "New task"}</span>
-          {ai && (
-            <button
-              type="button"
-              className="qa-ask"
-              onClick={() => {
-                onClose();
-                navigate(`/chat?q=${encodeURIComponent(text.trim())}`);
-              }}
-            >
-              or ask when it fits →
-            </button>
+          {ai && !asking && text.trim() && (
+            intent === "command" ? (
+              <button type="button" className="qa-ask" onClick={() => { addLines([{ line: lines[0]!, edits: edits[0] }], entry); onClose(); }}>
+                Add as task instead
+              </button>
+            ) : (
+              <button type="button" className="qa-ask" onClick={ask}>Ask assistant</button>
+            )
           )}
         </div>
 
@@ -185,7 +196,10 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
             value={text}
             placeholder={listening ? "Listening…" : "Call the dentist tomorrow at 4"}
             enterKeyHint="done"
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (asking) cmd.clear();
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -195,7 +209,11 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
           />
         </label>
 
-        {previews.length > 0 && (
+        {asking && (
+          <CommandResult cmd={cmd} onAddAsTask={(line) => { addLines([{ line }], entry); onClose(); }} />
+        )}
+
+        {!asking && intent === "add" && previews.length > 0 && (
           <div className="qa-lines" aria-live="polite">
             {previews.map((p, i) => (
               <div key={i} className="qa-line">
@@ -214,7 +232,7 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         )}
 
-        {previews.length === 1 && previews[0]!.parsed.title && (
+        {!asking && intent === "add" && previews.length === 1 && previews[0]!.parsed.title && (
           <CalendarToggle
             fields={previews[0]!.fields}
             title={previews[0]!.parsed.title}
@@ -223,9 +241,11 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
         )}
 
         <div className="qa-buttons">
-          <button type="button" className="btn primary" disabled={!count} onClick={submit}>
-            {count > 1 ? `Add ${count} tasks` : "Add task"}
-          </button>
+          {!asking && (
+            <button type="button" className="btn primary" disabled={!count} onClick={submit}>
+              {intent === "command" ? "Ask assistant" : count > 1 ? `Add ${count} tasks` : "Add task"}
+            </button>
+          )}
           {Rec && (
             <button type="button" className="qa-mic" aria-label={listening ? "Stop listening" : "Speak instead"} aria-pressed={listening} onClick={toggleVoice}>
               <IconMic size={18} />

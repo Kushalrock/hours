@@ -20,3 +20,5 @@ export * from "./events.ts";
 export * from "./meetings.ts";
 export * from "./lifecycle.ts";
 export * from "./review.ts";
+export * from "./intent.ts";
+export * from "./assistant-errors.ts";

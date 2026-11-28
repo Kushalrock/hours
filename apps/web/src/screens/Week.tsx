@@ -2,7 +2,7 @@
 // Desktop moves tasks by drag and drop; every task can also be moved from a small menu (phone, keyboard).
 
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import {
   addDays, dayMet, dayName, formatTime, fromDateStr, hiddenWithProject, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
   tasksThisWeek, timeFromMinutes, toDateStr, weekDays, weekSentence,
@@ -60,7 +60,6 @@ export function WeekScreen() {
   const { now, filter, openTask } = useUI();
   const { colour, study } = useTheme();
   const phone = useIsPhone();
-  const [, navigate] = useLocation();
   const today = toDateStr(now);
   const nowMin = nowMinutes(now);
   const [offset, setOffset] = useState(0);
@@ -131,7 +130,6 @@ export function WeekScreen() {
   };
   const ghosts = (d: DateStr) => (plan?.placed ?? []).filter((p) => p.date === d);
 
-  const onAsk = (q: string) => navigate(`/chat?q=${encodeURIComponent(q)}`);
 
   // Drag and drop (desktop).
   const dragProps = (id: string) => ({
@@ -323,7 +321,6 @@ export function WeekScreen() {
             day={addDay ?? today}
             setDay={setAddDay}
             onClose={() => setAddOpen(false)}
-            onAsk={onAsk}
           />
         )}
         {moveSheet}
@@ -358,7 +355,6 @@ export function WeekScreen() {
             <div id="week-add" style={{ flex: 1, minWidth: 0 }}>
               <AddBar
                 place={addDay ? { date: addDay } : undefined}
-                onAsk={onAsk}
                 placeholder={
                   addDay
                     ? `Add to ${dayName(addDay)}, like “call bank at 4”`
@@ -865,13 +861,12 @@ function MoveSheet({ task, days, monday, onClose, onOpen }: { task: Task; days: 
 }
 
 function AddSheet({
-  days, day, setDay, onClose, onAsk,
+  days, day, setDay, onClose,
 }: {
   days: DateStr[];
   day: DateStr;
   setDay: (d: DateStr) => void;
   onClose: () => void;
-  onAsk: (q: string) => void;
 }) {
   return (
     <Sheet label="Add a task" onClose={onClose}>
@@ -883,7 +878,7 @@ function AddSheet({
           </button>
         ))}
       </div>
-      <AddBar voice entry="quick_add" place={{ date: day }} onAsk={onAsk} placeholder={`Add to ${dayName(day)}…`} />
+      <AddBar voice entry="quick_add" place={{ date: day }} placeholder={`Add to ${dayName(day)}…`} />
       <button type="button" className="btn" style={{ alignSelf: "flex-start" }} onClick={onClose}>Done</button>
     </Sheet>
   );

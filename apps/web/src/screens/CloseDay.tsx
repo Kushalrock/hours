@@ -4,8 +4,11 @@
 // screen; a phone shows one card at a time with Back / Next. Answers are stored as they are
 // tapped (see data/time.ts); "Close the day" marks the day as reviewed.
 // Works for earlier days too (/close?date=YYYY-MM-DD), so a past day can be corrected later.
+// With the assistant on, a line at the top answers many rows at once ("gym didn't happen, read 30
+// min"): the answers show as cards to confirm, and confirmed rows fold away (a phone moves on to the
+// next card when a whole section is answered). With it off the bar is not shown.
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
   addDays, countOn, dayName, habitLogOfEntry, minutesOn, minutesTarget, formatDuration, formatLongDate, formatLongDateStudy, formatTime, fromDateStr, isScheduledOn,
@@ -17,6 +20,8 @@ import { useIsPhone, useUI } from "../app/ui.tsx";
 import { IconCheck, IconChevronLeft, IconPlus } from "../components/icons.tsx";
 import { MinutesPicker, parseMinutes } from "../components/DurationLog.tsx";
 import { HowItWent } from "../components/HowItWent.tsx";
+import { CommandResult, useCommand } from "../components/CommandResult.tsx";
+import { answeredRow, reviewCommand, useAiEnabled, type Proposal } from "../data/assistant.ts";
 import { logHabit, setHabitMinutes, settings, unlogHabit } from "../data/actions.ts";
 import { applyPlacements, moveToDay, proposeSlots } from "../data/planning.ts";
 import { store, useAll } from "../data/store.ts";
@@ -57,6 +62,15 @@ export function CloseDayScreen() {
   const closed = useAll("day_close").find((c) => c.id === dayCloseId(day));
   const s = settings();
   const reviewTime = reviewTimeOf(s);
+  const ai = useAiEnabled();
+  // Rows answered from the typed line fold away, unless the person asks to see them again.
+  const [typed, setTyped] = useState<string[]>([]);
+  const [showTyped, setShowTyped] = useState(false);
+  const open = (id: string) => showTyped || !typed.includes(id);
+  const onApplied = (ps: Proposal[]) => {
+    const rows = ps.map(answeredRow).filter((x): x is string => !!x);
+    setTyped((cur) => [...cur, ...rows.filter((r) => !cur.includes(r))]);
+  };
 
   // Only what has started can be asked about.
   const started = (p: TimePlan) => until == null || (until >= 0 && p.start < until);
@@ -79,35 +93,46 @@ export function CloseDayScreen() {
         : [],
   );
 
+  const openMeetings = meetings.filter((p) => open(p.ref));
+  const openTimed = timedIds.filter(open);
+  // A task answered on another row (done, given a time) folds away here too.
+  const openUntimed = untimedIds.filter(open);
+  const openAnytime = anytimeIds.filter(open);
+  const openHabits = habitIds.filter(open);
+  const folded = typed.length && !showTyped
+    ? meetings.length + timedIds.length + untimedIds.length + anytimeIds.length + habitIds.length
+      - (openMeetings.length + openTimed.length + openUntimed.length + openAnytime.length + openHabits.length)
+    : 0;
+
   const sections: { key: string; title: string; intro: string; body: ReactNode }[] = [];
-  if (meetings.length) {
+  if (openMeetings.length) {
     sections.push({
       key: "meetings", title: "Meetings", intro: "Assumed attended unless you say otherwise.",
-      body: meetings.map((p) => <PlanRow key={p.ref} plan={p} phone={phone} />),
+      body: openMeetings.map((p) => <PlanRow key={p.ref} plan={p} phone={phone} />),
     });
   }
-  if (timedIds.length) {
+  if (openTimed.length) {
     sections.push({
       key: "tasks", title: "At a set time", intro: "Did these happen when planned?",
-      body: timedIds.map((id) => <TimedTaskRow key={id} id={id} day={day} plans={plans} phone={phone} />),
+      body: openTimed.map((id) => <TimedTaskRow key={id} id={id} day={day} plans={plans} phone={phone} />),
     });
   }
-  if (untimedIds.length) {
+  if (openUntimed.length) {
     sections.push({
       key: "untimed", title: "Done without a time", intro: "How long did each take?",
-      body: untimedIds.map((id) => <UntimedRow key={id} id={id} day={day} phone={phone} />),
+      body: openUntimed.map((id) => <UntimedRow key={id} id={id} day={day} phone={phone} />),
     });
   }
-  if (anytimeIds.length) {
+  if (openAnytime.length) {
     sections.push({
       key: "anytime", title: "Still open", intro: "Anytime and by-deadline tasks for the day.",
-      body: anytimeIds.map((id) => <AnytimeRow key={id} id={id} day={day} phone={phone} />),
+      body: openAnytime.map((id) => <AnytimeRow key={id} id={id} day={day} phone={phone} />),
     });
   }
-  if (habitIds.length) {
+  if (openHabits.length) {
     sections.push({
       key: "habits", title: "Habits", intro: isToday ? `What’s due by ${formatTime(reviewTime, true)}.` : "Log or un-log for that day.",
-      body: habitIds.map((id) => <HabitRow key={id} id={id} day={day} cutoff={isToday ? minutesOf(reviewTime) : 24 * 60} phone={phone} />),
+      body: openHabits.map((id) => <HabitRow key={id} id={id} day={day} cutoff={isToday ? minutesOf(reviewTime) : 24 * 60} phone={phone} />),
     });
   }
   sections.push({
@@ -222,12 +247,24 @@ export function CloseDayScreen() {
     </section>
   );
 
-  if (phone) return <PhoneReview header={header} heading={heading} sections={sections} footer={footer} />;
+  const bar = ai ? (
+    <ReviewBar
+      day={day}
+      isToday={isToday}
+      onApplied={onApplied}
+      folded={folded}
+      showingTyped={showTyped && typed.length > 0}
+      onToggleTyped={() => setShowTyped((v) => !v)}
+    />
+  ) : null;
+
+  if (phone) return <PhoneReview header={header} heading={heading} bar={bar} sections={sections} footer={footer} />;
 
   return (
     <div className="page" style={{ gap: "2.5rem" }}>
       {header}
       {heading}
+      {bar}
       {sections.map((sec) => (
         <Section key={sec.key} title={sec.title} intro={sec.intro}>{sec.body}</Section>
       ))}
@@ -236,7 +273,66 @@ export function CloseDayScreen() {
   );
 }
 
-function PhoneReview({ header, heading, sections, footer }: { header: ReactNode; heading: ReactNode; sections: { key: string; title: string; intro: string; body: ReactNode }[]; footer: ReactNode }) {
+/**
+ * "Tell it in your own words": one line answers many rows for this day. The assistant's answers show
+ * as cards; confirmed ones answer their rows, which then fold away.
+ */
+function ReviewBar({ day, isToday, onApplied, folded, showingTyped, onToggleTyped }: {
+  day: DateStr;
+  isToday: boolean;
+  onApplied: (ps: Proposal[]) => void;
+  /** Rows folded away after being answered from the line. */
+  folded: number;
+  showingTyped: boolean;
+  onToggleTyped: () => void;
+}) {
+  const [text, setText] = useState("");
+  const cmd = useCommand((line) => reviewCommand(day, line));
+  const busy = cmd.state.status === "busy";
+  const submit = () => {
+    const line = text.trim();
+    if (!line || busy) return;
+    void cmd.run(line);
+    setText("");
+  };
+  // Never lose what was typed: a failed request puts the line back.
+  useEffect(() => {
+    if (cmd.state.status === "error") setText((t) => t || (cmd.state.status === "error" ? cmd.state.line : ""));
+  }, [cmd.state]);
+  return (
+    <section aria-label="Answer in your own words" style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 820 }}>
+      <form
+        className="addbar"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <label htmlFor="review-line" className="sr-only">Say how {isToday ? "today" : "the day"} went</label>
+        <input
+          id="review-line"
+          type="text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={`Say how ${isToday ? "today" : dayName(day)} went, like “gym didn’t happen, read 30 min”`}
+          enterKeyHint="send"
+        />
+        <button type="submit" className="pill" style={{ height: 44 }} disabled={busy || !text.trim()}>Answer</button>
+      </form>
+      <CommandResult cmd={cmd} onApplied={onApplied} chat={false} />
+      {(folded > 0 || showingTyped) && (
+        <p className="quiet" style={{ margin: 0, fontSize: 13 }} role="status">
+          {showingTyped ? "Showing rows you answered by typing." : `${folded === 1 ? "One row" : `${folded} rows`} answered from what you typed.`}{" "}
+          <button type="button" className="link-btn" style={{ fontSize: 13, minHeight: 44 }} onClick={onToggleTyped}>
+            {showingTyped ? "Fold them away" : "Show them"}
+          </button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function PhoneReview({ header, heading, bar, sections, footer }: { header: ReactNode; heading: ReactNode; bar: ReactNode; sections: { key: string; title: string; intro: string; body: ReactNode }[]; footer: ReactNode }) {
   const [step, setStep] = useState(0);
   const total = sections.length + 1;
   const at = Math.min(step, total - 1);
@@ -245,6 +341,7 @@ function PhoneReview({ header, heading, sections, footer }: { header: ReactNode;
     <div className="page" style={{ gap: 22 }}>
       {header}
       {at === 0 && heading}
+      {bar}
       <p className="quiet" style={{ margin: 0, fontSize: 13 }} aria-live="polite">
         {at + 1} of {total}  ·  {sec ? sec.title : "Close the day"}
       </p>

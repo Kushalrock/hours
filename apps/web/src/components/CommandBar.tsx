@@ -1,10 +1,11 @@
 // Command bar (Ctrl/Cmd K), design/designs/CommandBar.html. One input that adds a task with a live
 // chip preview, searches tasks, projects, categories and habits, runs commands, and, when the
-// assistant is on, hands a question to the chat. With AI off the ask option is not shown at all.
+// assistant is on, asks the assistant: its proposals show inline as cards to confirm (CommandResult).
+// Lines that read as instructions put "Ask" first. With AI off the ask option is not shown at all.
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLocation } from "wouter";
-import { fmtChipDate, fuzzyScore, type ThemeChoice } from "@hours/shared";
+import { commandIntent, fmtChipDate, fuzzyScore, type ThemeChoice } from "@hours/shared";
 import { modKey, useUI } from "../app/ui.tsx";
 import { useAuth } from "../app/auth.tsx";
 import { addFromLine, previewLine, settings } from "../data/actions.ts";
@@ -15,6 +16,7 @@ import { pauseNotifications, resumeNotifications, usePausedUntil } from "../data
 import { Chips } from "./Chips.tsx";
 import { IconSearch } from "./icons.tsx";
 import { QuickAddHost, openQuickAdd } from "./QuickAddSheet.tsx";
+import { CommandResult, useCommand } from "./CommandResult.tsx";
 import "./capture.css";
 
 type Group = "Add" | "Ask" | "Commands" | "Go to" | "Tasks" | "Habits";
@@ -64,6 +66,7 @@ function CommandDialog() {
   useAll("settings");
   const ai = settings().ai_enabled;
   const paused = usePausedUntil();
+  const cmd = useCommand();
 
   const close = () => setCommandOpen(false);
   const go = (path: string) => () => {
@@ -181,9 +184,11 @@ function CommandDialog() {
     const ask: Item[] = ai ? [{ key: "ask", group: "Ask", label: <>Ask the assistant “{text}”</>, meta: "Tab", score: 0, run: () => askNow() }] : [];
 
     const nav = [...topCmds, ...topPlaces].sort((a, b) => b.score - a.score);
+    // An instruction ("move the 1 pm meeting to 3") puts Ask ahead of Add.
+    const first = ai && commandIntent(text, { unparsed: preview?.parsed.looksUnparsed }) === "command" ? [...ask, ...add] : [...add, ...ask];
     return strongNav
-      ? [...nav, ...add, ...ask, ...top(found, 6), ...top(hab, 4)]
-      : [...add, ...ask, ...nav, ...top(found, 6), ...top(hab, 4)];
+      ? [...nav, ...first, ...top(found, 6), ...top(hab, 4)]
+      : [...first, ...nav, ...top(found, 6), ...top(hab, 4)];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, tasks, projects, categories, habits, ai, colour]);
 
@@ -206,11 +211,11 @@ function CommandDialog() {
   }
   function askNow() {
     if (!ai || !text) return;
-    close();
-    navigate(`/chat?q=${encodeURIComponent(text)}`);
+    void cmd.run(text);
   }
-
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    // While the assistant's answer is showing, the result list is hidden; keys act on the cards instead.
+    if (cmd.state.status !== "idle" && (e.key === "Enter" || e.key.startsWith("Arrow"))) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (items.length) setSel((s) => (s + 1) % items.length);
@@ -245,19 +250,28 @@ function CommandDialog() {
             aria-expanded="true"
             aria-controls="cmd-list"
             aria-activedescendant={items[sel] ? `cmd-${items[sel]!.key}` : undefined}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              if (cmd.state.status !== "idle") cmd.clear();
+            }}
             onKeyDown={onKey}
           />
           <span className="kbd">Esc</span>
         </label>
 
-        {preview && preview.chips.length > 0 && (
+        {cmd.state.status !== "idle" && (
+          <div style={{ padding: "12px 18px 16px" }}>
+            <CommandResult cmd={cmd} onAddAsTask={(line) => { const t = addFromLine(line, "command_bar"); if (t) { setQ(""); setNote(`Added “${t.title}”`); } }} />
+          </div>
+        )}
+
+        {cmd.state.status === "idle" && preview && preview.chips.length > 0 && (
           <div className="cmd-preview" aria-live="polite">
             <Chips chips={preview.chips} />
           </div>
         )}
 
-        <div className="cmd-list" id="cmd-list" role="listbox" ref={listRef} aria-label="Results">
+        <div className="cmd-list" id="cmd-list" role="listbox" ref={listRef} aria-label="Results" hidden={cmd.state.status !== "idle"}>
           {items.length === 0 && <p className="cmd-empty quiet" style={{ margin: 0 }}>{slash ? "No command by that name." : "Nothing matches."}</p>}
           {items.map((it, i) => {
             const header = it.group !== lastGroup && it.group !== "Add" && it.group !== "Ask";

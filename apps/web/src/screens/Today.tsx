@@ -1,7 +1,7 @@
 // Today: the day as a sentence, the day line, the agenda, habits and the add bar.
 
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import {
   addDays, dayName, daySentence, formatDuration, formatLongDate, formatLongDateStudy, formatTime,
   fromDateStr, minutesOf, nowMinutes, progressLine, reviewTimeOf, setProperNouns, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr, zoneCity,
@@ -27,7 +27,6 @@ export function TodayScreen() {
   const { now, filter, openTask, openMeeting } = useUI();
   const { colour, study } = useTheme();
   const phone = useIsPhone();
-  const [, navigate] = useLocation();
   const day = toDateStr(now);
   const nowMin = nowMinutes(now);
   const raw = useDay(day, filter);
@@ -87,7 +86,6 @@ export function TodayScreen() {
     : `${study ? formatLongDateStudy(day) : formatLongDate(day)}  ·  ${formatTime(timeFromMinutes(nowMin), true)}`;
   const dateLine = dateLine0 + awayNote;
 
-  const onAsk = (q: string) => navigate(`/chat?q=${encodeURIComponent(q)}`);
 
   return (
     <AppShell
@@ -108,7 +106,7 @@ export function TodayScreen() {
         >
           <HabitStrip compact={phone} filter={filter} />
           <div style={{ flex: phone ? "1 1 auto" : "0 1 520px", minWidth: 260, width: phone ? "100%" : undefined }}>
-            <AddBar voice={phone} entry={phone ? "quick_add" : "add_bar"} onAsk={onAsk} placeholder={phone ? (settings().ai_enabled ? "Add or ask…" : "Add a task…") : undefined} />
+            <AddBar voice={phone} entry={phone ? "quick_add" : "add_bar"} placeholder={phone ? (settings().ai_enabled ? "Add or ask…" : "Add a task…") : undefined} />
           </div>
         </footer>
       }

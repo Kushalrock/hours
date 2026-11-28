@@ -41,8 +41,8 @@ export function ReminderHost() {
         zIndex: 30,
         right: phone ? "calc(12px + var(--sar))" : "calc(24px + var(--sar))",
         left: phone ? "calc(12px + var(--sal))" : undefined,
-        top: phone ? "calc(12px + var(--sat))" : undefined,
-        bottom: phone ? undefined : "calc(24px + var(--sab))",
+        // Top corner on every size, so it never covers the add bar at the bottom.
+        top: phone ? "calc(12px + var(--sat))" : "calc(84px + var(--sat))",
         width: phone ? undefined : 420,
         display: "flex",
         flexDirection: "column",

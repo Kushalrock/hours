@@ -334,7 +334,7 @@ export function AmbientScreen() {
 
               {prefs.elements.addBar && (
                 <div style={{ maxWidth: 560, width: "100%" }}>
-                  <AddBar entry="add_bar" voice={coarse} placeholder="Add a task…" />
+                  <AddBar entry="add_bar" voice={coarse} placeholder="Add a task…" assistant={false} />
                 </div>
               )}
 
