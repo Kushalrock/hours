@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { newTask, type Task } from "@hours/shared";
 import {
-  decideTimeChange, eventBody, eventRecordId, eventSnapshot, eventToRecord, localParts, planTaskPush, taskSnapshot,
+  decideTimeChange, eventBody, eventRecordId, eventSnapshot, eventToRecord, localParts, pickDefaultCalendar, planTaskPush, taskSnapshot,
   taskTimeFromSnapshot, unscheduledFields, validZone, type EventSnapshot, type TaskEventLink,
 } from "./google-map.ts";
 
@@ -33,6 +33,29 @@ describe("events in", () => {
     expect(r).toMatchObject({ date: "2026-11-27", start_time: "22:00", end_date: "2026-11-28", end_time: "01:00", owned_by_hours: true });
   });
 
+  test("series id and your response", () => {
+    const t = { start: { dateTime: "2026-11-27T09:30:00Z" }, end: { dateTime: "2026-11-27T10:00:00Z" } };
+    // Own event with no guests: no response, no series.
+    expect(eventToRecord({ id: "a", ...t }, "c", "UTC")).toMatchObject({ recurring_event_id: null, response_status: null });
+    // An occurrence of a series you were invited to.
+    const invited = eventToRecord({
+      id: "s_20261127", recurringEventId: "s", ...t,
+      organizer: { email: "boss@example.com" },
+      attendees: [{ email: "boss@example.com", responseStatus: "accepted" }, { email: "me@example.com", self: true, responseStatus: "declined" }],
+    }, "c", "UTC");
+    expect(invited).toMatchObject({ recurring_event_id: "s", response_status: "declined" });
+    // You organised it: your own event even though it has guests.
+    expect(eventToRecord({
+      id: "b", ...t, organizer: { self: true },
+      attendees: [{ email: "me@example.com", self: true, responseStatus: "accepted" }, { email: "x@example.com", responseStatus: "needsAction" }],
+    }, "c", "UTC")).toMatchObject({ response_status: null });
+    // Tentative and unanswered invitations pass through; unknown values and missing self entries are null.
+    expect(eventToRecord({ id: "c", ...t, attendees: [{ self: true, responseStatus: "tentative" }] }, "c", "UTC")!.response_status).toBe("tentative");
+    expect(eventToRecord({ id: "d", ...t, attendees: [{ self: true, responseStatus: "needsAction" }] }, "c", "UTC")!.response_status).toBe("needsAction");
+    expect(eventToRecord({ id: "e", ...t, attendees: [{ self: true, responseStatus: "maybe" }] }, "c", "UTC")!.response_status).toBeNull();
+    expect(eventToRecord({ id: "f", ...t, attendees: [{ email: "x@example.com", responseStatus: "accepted" }] }, "c", "UTC")!.response_status).toBeNull();
+  });
+
   test("record ids are stable and short", () => {
     const id = eventRecordId("cal", "x".repeat(500));
     expect(id).toBe(eventRecordId("cal", "x".repeat(500)));
@@ -41,6 +64,37 @@ describe("events in", () => {
 
   test("localParts handles zones", () => {
     expect(localParts(new Date("2026-11-27T23:30:00Z"), "America/New_York")).toEqual({ date: "2026-11-27", time: "18:30" });
+  });
+});
+
+describe("default calendar", () => {
+  const acc = [{ account_id: "a1", email: "Me@example.com" }];
+  const cal = (id: string, google_id: string, sync_mode: string, deleted = false) => ({ id, google_id, account: "a1", sync_mode, deleted });
+  const primary = cal("c_primary", "me@example.com", "two_way");
+  const team = cal("c_team", "team@group.calendar.google.com", "two_way");
+  const holidays = cal("c_hol", "en.holiday", "from_google");
+
+  test("empty: the account's primary calendar", () => {
+    expect(pickDefaultCalendar(null, [team, primary, holidays], acc)).toBe("c_primary");
+  });
+
+  test("a valid choice is never replaced", () => {
+    expect(pickDefaultCalendar("c_team", [team, primary], acc)).toBeNull();
+  });
+
+  test("a deleted or read-only choice is replaced", () => {
+    expect(pickDefaultCalendar("c_gone", [team, primary], acc)).toBe("c_primary");
+    expect(pickDefaultCalendar("c_hol", [team, primary, holidays], acc)).toBe("c_primary");
+    expect(pickDefaultCalendar("c_team", [cal("c_team", "t", "two_way", true), primary], acc)).toBe("c_primary");
+  });
+
+  test("primary cannot take tasks: the first calendar that can", () => {
+    expect(pickDefaultCalendar(null, [cal("c_primary", "me@example.com", "from_google"), holidays, team, cal("c_out", "o", "to_google")], acc)).toBe("c_out");
+  });
+
+  test("nothing can take tasks: leave it alone", () => {
+    expect(pickDefaultCalendar(null, [holidays], acc)).toBeNull();
+    expect(pickDefaultCalendar(null, [], acc)).toBeNull();
   });
 });
 

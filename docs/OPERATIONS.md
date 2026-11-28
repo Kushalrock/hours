@@ -1,0 +1,112 @@
+# Running Hours
+
+Everyday operations for the server owner: accounts, data, deploys and app builds.
+Live server: https://hours.example.com (Dokploy at https://dokploy.reposignal.com, project "Hours").
+
+All commands run from the repo root (`path/to/hours`) unless noted.
+
+## Secrets kept outside the repo (back these up)
+
+| File | What it is |
+| --- | --- |
+| `~/.hours-admin.json` | Server URL + admin token for the account tool. Anyone with it can manage accounts. |
+| `~/.hours-deploy/state.json` | Dokploy ids, database password, `SECRET_KEY` (encrypts Google tokens and AI keys), admin token. Losing `SECRET_KEY` means everyone reconnects Google and re-enters AI keys. |
+| `~/.hours-signing/hours-release.jks` + `keystore.env` | Android release signing key and its password. Losing it means existing Android installs can't be updated. |
+
+`~` is `C:\Users\<you>` on Windows.
+
+## Accounts
+
+```sh
+bun scripts/hours-admin.ts list
+bun scripts/hours-admin.ts add friend@example.com             # prints a starting password
+bun scripts/hours-admin.ts reset-password friend@example.com  # new starting password, signs out everywhere
+bun scripts/hours-admin.ts wipe-data friend@example.com       # deletes all their data, keeps the account
+bun scripts/hours-admin.ts remove friend@example.com          # deletes the account and all data
+```
+
+- Starting passwords must be changed at the next sign-in; Hours asks for a new one straight away.
+- `wipe-data` and `remove` ask you to type the email to confirm (add `--yes` to skip in scripts).
+- `wipe-data` deletes tasks, projects, categories, habits and logs, reminders, time entries, settings, the Google
+  connection, the AI key and that user's nightly backups. Deletions sync to their devices, which clear on the next
+  sync. To run first-time setup again on a device: Settings › Appearance › Start device setup.
+- Without the tool: Dokploy › Hours › hours app › Terminal, then `hours user add friend@example.com` (same for
+  `reset-password`, `list`, `remove`).
+
+The tool needs `HOURS_ADMIN_TOKEN` set on the server (it is) and `~/.hours-admin.json` locally:
+
+```json
+{ "server": "https://hours.example.com", "token": "<HOURS_ADMIN_TOKEN>" }
+```
+
+## Deploying a new server version
+
+Commit your changes first (the deploy uploads the committed code), then:
+
+```sh
+DOKPLOY_URL=https://dokploy.reposignal.com \
+DOKPLOY_TOKEN=<dokploy api token> \
+HOURS_DOMAIN=hours.example.com \
+GOOGLE_CLIENT_JSON="/path/to/oauth-client.json" \
+bun scripts/deploy-dokploy.ts
+```
+
+Dokploy then builds `deploy/Dockerfile` on the server (about a minute) and restarts the app. Check:
+https://hours.example.com/api/health should say `{"ok":true}`. Migrations run on start.
+Optional: `HOURS_CONTACT_EMAIL=you@example.com` shows a contact address on /privacy and /terms.
+
+Public pages for Google's OAuth branding: `/about`, `/privacy`, `/terms`.
+
+## Building the apps
+
+### On this Windows machine
+
+Set the server the apps fill in at sign-in, build the web app, then each shell:
+
+```sh
+# Windows installer (.exe and .msi)
+cd apps/desktop
+VITE_DEFAULT_SERVER=https://hours.example.com bunx tauri build
+# → apps/desktop/src-tauri/target/release/bundle/nsis/Hours_<version>_x64-setup.exe
+# → apps/desktop/src-tauri/target/release/bundle/msi/Hours_<version>_x64_en-US.msi
+
+# Android release APK (needs JDK 21)
+cd apps/web && VITE_DEFAULT_SERVER=https://hours.example.com bunx vite build
+cd ../android && bunx cap sync android
+cd android
+set -a; . ~/.hours-signing/keystore.env; set +a
+JAVA_HOME="$LOCALAPPDATA/mise/installs/java/temurin-21" ./gradlew --no-daemon --max-workers=2 assembleRelease
+# → apps/android/android/app/build/outputs/apk/release/app-release.apk
+```
+
+Copy finished files into `releases/<version>/` (ignored by git). Bump the version first in
+`apps/desktop/src-tauri/tauri.conf.json` (`version`) and `apps/android/android/app/build.gradle`
+(`versionName`, and increase `versionCode` by 1 — Android refuses updates with the same code).
+
+Make sure `apps/android/capacitor.config.json` has no `server.url` (that is only for testing against a dev server).
+
+### With GitHub Actions (Windows, macOS, Android)
+
+`.github/workflows/release.yml` builds all three and attaches them to a draft GitHub release.
+
+1. In the repo: Settings › Secrets and variables › Actions
+   - Variable `HOURS_DEFAULT_SERVER` = `https://hours.example.com`
+   - Secret `ANDROID_KEYSTORE_BASE64` = output of `base64 -w0 ~/.hours-signing/hours-release.jks`
+   - Secret `ANDROID_KEYSTORE_PASSWORD` = the password in `~/.hours-signing/keystore.env`
+2. Run it: push a tag (`git tag v0.1.1 && git push origin v0.1.1`) or Actions › Release builds › Run workflow.
+3. Download from the draft release on GitHub, then publish it.
+
+Windows and macOS builds are not code-signed: Windows SmartScreen shows a warning (More info › Run anyway);
+on macOS right-click the app › Open the first time.
+
+## Testing on the tablet against a local server
+
+```sh
+bun run db:up && bun run dev:server            # API on :8787
+adb reverse tcp:8787 tcp:8787
+```
+
+Temporarily set `"server": { "url": "http://localhost:8787", "cleartext": true }` in
+`apps/android/capacitor.config.json`, `bunx cap sync android`, `./gradlew installDebug`, and revert the config
+before committing. Inspect the app at `chrome://inspect`. Reminder logs: `adb logcat -s HoursAlarm`.
+OnePlus/ColorOS delays alarms unless Settings › Apps › Hours › Battery is set to Unrestricted.

@@ -20,6 +20,30 @@ export interface GEvent {
   /** RFC 3339 time of the last change in Google. */
   updated?: string;
   extendedProperties?: { private?: Record<string, string>; shared?: Record<string, string> };
+  /** Set on every occurrence of a recurring event (including moved ones): the series' event id. */
+  recurringEventId?: string;
+  organizer?: { email?: string; self?: boolean };
+  attendees?: GAttendee[];
+}
+
+export interface GAttendee {
+  email?: string;
+  /** True for the attendee entry that is the calendar's owner (you). */
+  self?: boolean;
+  responseStatus?: string;
+}
+
+const RESPONSES = ["accepted", "declined", "tentative", "needsAction"] as const;
+
+/**
+ * Your answer to a Google invitation. Null when the event has no guests or you organised it (your own event),
+ * or when you are not among the attendees.
+ */
+export function responseStatus(ev: GEvent): CalendarEvent["response_status"] {
+  if (!ev.attendees?.length || ev.organizer?.self) return null;
+  const me = ev.attendees.find((a) => a.self);
+  const r = me?.responseStatus;
+  return (RESPONSES as readonly string[]).includes(r ?? "") ? (r as NonNullable<CalendarEvent["response_status"]>) : null;
 }
 
 /** What Hours wrote to (or last saw in) Google for a task's event. Times are local to the account zone. */
@@ -94,6 +118,8 @@ export function eventToRecord(ev: GEvent, calendarId: string, timeZone: string):
     owned_by_hours: !!ev.extendedProperties?.private?.[TASK_ID_PROPERTY],
     start_at: null as string | null,
     end_at: null as string | null,
+    recurring_event_id: ev.recurringEventId ?? null,
+    response_status: responseStatus(ev),
   };
   if (ev.start.date) {
     // Google's all-day end date is exclusive: a one-day event ends the next day.
@@ -229,6 +255,35 @@ export function taskTimeFromSnapshot(s: EventSnapshot): Pick<Task, "date" | "sta
 /** Task fields after its event was deleted in Google: back to Today, anytime. The task is not deleted. */
 export function unscheduledFields(today: DateStr): Pick<Task, "date" | "start_time" | "google_event_id"> {
   return { date: today, start_time: null, google_event_id: null };
+}
+
+export interface CalendarChoice {
+  id: string;
+  google_id: string;
+  account: string;
+  sync_mode: string;
+  deleted?: boolean;
+}
+
+const takesTasks = (c: CalendarChoice | undefined) => !!c && !c.deleted && (c.sync_mode === "two_way" || c.sync_mode === "to_google");
+
+/**
+ * The calendar new tasks should default to, or null to leave settings alone.
+ * A current choice that still exists and can take tasks is never replaced. Otherwise: an account's primary
+ * calendar (its id is the account email) when it can take tasks, else the first calendar that can.
+ */
+export function pickDefaultCalendar(
+  current: string | null | undefined,
+  calendars: CalendarChoice[],
+  accounts: { account_id: string; email: string }[],
+): string | null {
+  if (current && takesTasks(calendars.find((c) => c.id === current))) return null;
+  for (const a of accounts) {
+    const primary = calendars.find((c) => c.account === a.account_id && c.google_id.toLowerCase() === a.email.toLowerCase());
+    if (takesTasks(primary)) return primary!.id;
+  }
+  const first = calendars.filter(takesTasks).sort((a, b) => a.id.localeCompare(b.id))[0];
+  return first && first.id !== current ? first.id : null;
 }
 
 /** Physical milliseconds of an HLC string (`<13 digit ms>-...`). */

@@ -13,7 +13,7 @@ import {
   watchEvents, webhookUrl, type GCalendar,
 } from "./google-api.ts";
 import {
-  calendarRecordId, changedFields, decideTimeChange, eventBody, eventRecordId, eventSnapshot, eventToRecord, hlcMs, planTaskPush,
+  calendarRecordId, changedFields, decideTimeChange, eventBody, eventRecordId, eventSnapshot, eventToRecord, hlcMs, pickDefaultCalendar, planTaskPush,
   taskSnapshot, taskTimeFromSnapshot, todayIn, unscheduledFields, validZone, type EventSnapshot, type GEvent, type TaskEventLink,
 } from "./google-map.ts";
 
@@ -150,7 +150,25 @@ export async function saveConnection(
     INSERT INTO google_accounts (user_id, account_id, email) VALUES (${userId}, ${accountId}, ${c.email})
     ON CONFLICT (user_id, account_id) DO UPDATE SET email = EXCLUDED.email`);
   await refreshCalendarList(userId, accountId, c.accessToken);
+  await ensureDefaultCalendar(userId);
   return accountId;
+}
+
+/**
+ * Settings › New tasks › Default calendar is required once Google is connected. Fill it when it is empty or
+ * points to a calendar that is gone or cannot take tasks. A valid choice is never overwritten.
+ * Does nothing before the device has created settings (first-run setup creates them).
+ */
+export async function ensureDefaultCalendar(userId: string) {
+  const recs = await loadRecords(userId, ["calendar", "settings"]);
+  const st = recs.settings!.get("settings");
+  if (!st || st.deleted) return;
+  const accounts = await accountsOf(userId);
+  const calendars = [...recs.calendar!.values()].map((r) => ({
+    id: r.id, google_id: String(r.data.google_id ?? ""), account: String(r.data.account ?? ""), sync_mode: String(r.data.sync_mode ?? ""), deleted: r.deleted,
+  }));
+  const pick = pickDefaultCalendar(st.data.default_calendar as string | null | undefined, calendars, accounts);
+  if (pick) await serverWrite(userId, [{ entity: "settings", id: "settings", fields: { default_calendar: pick } }]);
 }
 
 /** Fields for a new or changed calendar record from Google's calendar list. */
@@ -458,6 +476,11 @@ async function runSync(userId: string) {
     } catch (e) {
       log(`Could not sign in to Google for ${acc.email}`, e);
     }
+  }
+  try {
+    await ensureDefaultCalendar(userId);
+  } catch (e) {
+    log("Could not set the default calendar", e);
   }
   const fresh = await accountsOf(userId);
   let recs = await loadRecords(userId, SYNC_ENTITIES);

@@ -4,7 +4,34 @@
 
 import { Hono, type Context } from "hono";
 import { timingSafeEqual } from "node:crypto";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { ENTITY_NAMES, type EntityName } from "@hours/shared";
 import { createUser, findUserByEmail, listUsers, removeUser, resetPassword } from "./accounts.ts";
+import { asUser } from "./db.ts";
+import { serverWrite } from "./sync.ts";
+
+/**
+ * Delete everything a user has stored but keep the account. Records are soft-deleted (not dropped)
+ * so the deletion syncs to every device and their local copies clear too. Google connection, AI key,
+ * reminders state and nightly backups go as well.
+ */
+export async function wipeUserData(userId: string): Promise<{ records: number }> {
+  const rows: { entity: EntityName; id: string }[] = await asUser(userId, (tx) => tx`
+    SELECT entity, id FROM records WHERE user_id = ${userId} AND deleted = FALSE`);
+  const changes = rows.filter((r) => ENTITY_NAMES.includes(r.entity)).map((r) => ({ entity: r.entity, id: r.id, fields: { deleted: true } }));
+  for (let i = 0; i < changes.length; i += 1000) await serverWrite(userId, changes.slice(i, i + 1000));
+  await asUser(userId, async (tx) => {
+    await tx`DELETE FROM secrets WHERE user_id = ${userId}`;
+    for (const table of ["google_task_events", "google_calendar_state", "google_accounts", "assistant_usage"]) {
+      const [exists] = await tx`SELECT to_regclass(${"public." + table}) AS t`;
+      if (exists?.t) await tx.unsafe(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
+    }
+  });
+  const backups = process.env.BACKUP_DIR?.trim();
+  if (backups) await rm(join(backups, userId), { recursive: true, force: true });
+  return { records: changes.length };
+}
 
 const failures = new Map<string, { count: number; until: number }>();
 
@@ -60,6 +87,16 @@ export function adminRoutes() {
     const password = await resetPassword(body.email);
     if (!password) return c.json({ error: `No account for ${body.email}.` }, 404);
     return c.json({ email: body.email.trim().toLowerCase(), password });
+  });
+
+  r.post("/admin/users/wipe-data", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { email?: unknown; confirm?: unknown };
+    if (!validEmail(body.email)) return c.json({ error: "Give a valid email." }, 400);
+    if (body.confirm !== body.email) return c.json({ error: "Confirm by sending the same email in `confirm`." }, 400);
+    const user = await findUserByEmail(body.email);
+    if (!user) return c.json({ error: `No account for ${body.email}.` }, 404);
+    const result = await wipeUserData(user.id);
+    return c.json({ email: user.email, ...result });
   });
 
   r.post("/admin/users/remove", async (c) => {

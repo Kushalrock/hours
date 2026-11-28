@@ -2,8 +2,8 @@
 // plus the small domain actions those screens need (create, rename, reorder, archive, link meetings).
 
 import {
-  addDays, canReceiveTasks, dayName, formatDuration, formatTime, fromDateStr, mondayOf, monthName, newCategory,
-  newId, newProject, taskCategory, toDateStr,
+  addDays, canReceiveTasks, dayName, formatDuration, formatTime, fromDateStr, linkFor, linkKind, mondayOf, monthName,
+  newCategory, newId, newProject, sameTitle, taskCategory, toDateStr,
   type Calendar, type CalendarEvent, type Category, type DateStr, type Project, type Task, type TimeEntry,
 } from "@hours/shared";
 import { settings } from "./actions.ts";
@@ -275,32 +275,83 @@ export function projectCalendar(p: Project): string | null {
   return categoryCalendar(p.category ? store.get("category", p.category) : undefined);
 }
 
-/** Short sync line: `Syncs to Work calendar` or `Not synced`. */
-export function syncLine(syncs: boolean, calendarId: string | null): string {
-  if (!syncs) return "Not synced";
-  const c = calendarId ? store.get("calendar", calendarId) : undefined;
-  return c ? `Syncs to ${c.name}` : "Syncs to your default calendar";
+/**
+ * Where a project's or category's tasks end up, in the words shown on Projects and the detail screens.
+ * Mirrors shouldSync/targetCalendar: only tasks with a time go to Google, and only when a calendar can take them.
+ * `short` is "Stays in Hours" or "→ Work"; `long` explains it in a sentence (tooltip).
+ */
+export function taskDestination(syncs: boolean, calendarId: string | null): { short: string; long: string; calendar: string | null } {
+  const c = syncs && calendarId ? store.get("calendar", calendarId) : undefined;
+  if (!c) {
+    return {
+      short: "Stays in Hours",
+      long: syncs
+        ? "Tasks here stay in Hours: no Google calendar is set to receive them yet."
+        : "Tasks here stay in Hours and are not put on any Google calendar.",
+      calendar: null,
+    };
+  }
+  return { short: `→ ${c.name}`, long: `Tasks here with a time go to the ${c.name} calendar. Tasks without a time stay in Hours.`, calendar: c.name };
 }
 
 /* ---------- Meetings ---------- */
 
 export interface LinkedMeeting {
   linkId: string;
+  kind: "single" | "series" | "title";
+  /** The meeting's title (for series and title links, the name it goes by). */
+  title: string;
+  /** Single links: the meeting. Series and title links: the next one from `day`, else the latest one. */
   event: CalendarEvent | undefined;
+  /** Every meeting this link covers that Hours knows about (one for single links). */
+  events: CalendarEvent[];
 }
 
-export function projectMeetings(projectId: string): LinkedMeeting[] {
+/** Links for a project. Series and title links appear once, with the meetings they cover. */
+export function projectMeetings(projectId: string, day: DateStr = toDateStr(new Date())): LinkedMeeting[] {
   const events = store.all("event");
-  return store
-    .all("meeting_link")
+  const links = store.all("meeting_link");
+  return links
     .filter((l) => l.project === projectId)
-    .map((l) => ({ linkId: l.id, event: events.find((e) => e.google_event_id === l.google_event_id && e.calendar === l.calendar) ?? events.find((e) => e.google_event_id === l.google_event_id) }));
+    .map((l) => {
+      const kind = linkKind(l);
+      if (kind === "single") {
+        const e = events.find((e) => e.google_event_id === l.google_event_id && e.calendar === l.calendar) ?? events.find((e) => e.google_event_id === l.google_event_id);
+        return { linkId: l.id, kind, title: e?.title ?? "", event: e, events: e ? [e] : [] };
+      }
+      // Only meetings this link actually decides: a link to one occurrence still wins over the series.
+      const covered = events.filter((e) => !e.owned_by_hours && linkFor(e, links)?.id === l.id).sort(eventSort);
+      const next = covered.find((e) => e.date >= day) ?? covered[covered.length - 1];
+      const title = kind === "title" ? (next?.title ?? l.match_title ?? "") : (next?.title ?? "");
+      return { linkId: l.id, kind, title, event: next, events: covered };
+    });
 }
 
-/** The project an event is linked to, if any. */
+/** How often a series repeats, from the gap between its meetings: "every week", "every two weeks". */
+export function cadenceLabel(events: CalendarEvent[]): string {
+  const dates = [...new Set(events.map((e) => e.date))].sort();
+  if (dates.length < 2) return "every meeting in the series";
+  const gaps = dates.slice(1).map((d, i) => Math.round((fromDateStr(d).getTime() - fromDateStr(dates[i]!).getTime()) / 86_400_000));
+  // The most common gap, so a moved week does not change the answer.
+  const counts = new Map<number, number>();
+  for (const g of gaps) counts.set(g, (counts.get(g) ?? 0) + 1);
+  const gap = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0];
+  if (gap === 1) return "every day";
+  if (gap === 7) return "every week";
+  if (gap % 7 === 0 && gap <= 28) return `every ${spell(gap / 7)} weeks`;
+  if (gap >= 28 && gap <= 31) return "every month";
+  return "repeating";
+}
+
+/** The project an event is linked to, if any (one meeting, its series, or its title). */
 export function eventProject(e: CalendarEvent): Project | undefined {
-  const link = store.all("meeting_link").find((l) => l.google_event_id === e.google_event_id);
+  const link = linkFor(e, store.all("meeting_link"));
   return link ? store.get("project", link.project) : undefined;
+}
+
+/** Whether any link (single, series or title) already covers this event. */
+export function isLinked(e: CalendarEvent): boolean {
+  return !!linkFor(e, store.all("meeting_link"));
 }
 
 /** Events from `day` for `days` days, not created by Hours, in time order. */
@@ -316,14 +367,47 @@ export function eventSort(a: CalendarEvent, b: CalendarEvent): number {
   return (a.date + (a.start_time ?? "")).localeCompare(b.date + (b.start_time ?? ""));
 }
 
-/** Link a Google event to a project. Only inside Hours: the event itself is never changed. */
-export function linkMeeting(e: CalendarEvent, projectId: string) {
+/** How widely a link reaches: this meeting, its Google series, or every meeting with its title on its calendar. */
+export type LinkScope = "one" | "series" | "title";
+
+/** Wider ways this meeting could be linked: its series, or (not a series) other meetings with the same title. */
+export function linkScopes(e: CalendarEvent): LinkScope[] {
+  if (e.recurring_event_id) return ["series", "one"];
+  const repeats = store.all("event").some((o) => o.id !== e.id && !o.owned_by_hours && o.calendar === e.calendar && sameTitle(o.title, e.title));
+  return repeats ? ["title", "one"] : ["one"];
+}
+
+/**
+ * Link a Google event to a project. Only inside Hours: the event itself is never changed.
+ * A series or title link replaces earlier links that reach the same meetings, so they all go to this project.
+ */
+export function linkMeeting(e: CalendarEvent, projectId: string, scope: LinkScope = "one") {
+  const links = store.all("meeting_link");
   store.batch(() => {
-    for (const l of store.all("meeting_link").filter((l) => l.google_event_id === e.google_event_id)) store.remove("meeting_link", l.id);
+    if (scope === "series" && e.recurring_event_id) {
+      const series = e.recurring_event_id;
+      const occurrences = new Set(store.all("event").filter((o) => o.recurring_event_id === series).map((o) => o.google_event_id));
+      for (const l of links) {
+        if (l.series_id === series || (linkKind(l) === "single" && occurrences.has(l.google_event_id))) store.remove("meeting_link", l.id);
+      }
+      store.create("meeting_link", { id: newId(), deleted: false, google_event_id: "", calendar: e.calendar, project: projectId, series_id: series, match_title: null });
+      return;
+    }
+    if (scope === "title") {
+      const named = new Set(store.all("event").filter((o) => o.calendar === e.calendar && sameTitle(o.title, e.title)).map((o) => o.google_event_id));
+      for (const l of links) {
+        if (l.calendar !== e.calendar) continue;
+        if (sameTitle(l.match_title, e.title) || (linkKind(l) === "single" && named.has(l.google_event_id))) store.remove("meeting_link", l.id);
+      }
+      store.create("meeting_link", { id: newId(), deleted: false, google_event_id: "", calendar: e.calendar, project: projectId, series_id: null, match_title: e.title.trim() });
+      return;
+    }
+    for (const l of links.filter((l) => linkKind(l) === "single" && l.google_event_id === e.google_event_id)) store.remove("meeting_link", l.id);
     store.create("meeting_link", { id: newId(), deleted: false, google_event_id: e.google_event_id, calendar: e.calendar, project: projectId });
   });
 }
 
+/** Remove a link. For a series or title link this unlinks every meeting it covered. */
 export function unlinkMeeting(linkId: string) {
   store.remove("meeting_link", linkId);
 }

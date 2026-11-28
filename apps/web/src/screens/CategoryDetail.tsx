@@ -8,14 +8,16 @@ import { AppShell } from "../components/AppShell.tsx";
 import { AddBar } from "../components/AddBar.tsx";
 import { BackLink, SectionLabel, SettingRow, Switch, TaskLine, TriToggle, focusAddBar } from "../components/OrgParts.tsx";
 import { IconClose } from "../components/icons.tsx";
+import { EditableTitle } from "../components/EditableTitle.tsx";
+import { LinkScopeChoice } from "../components/LinkScopeChoice.tsx";
 import { NewProjectForm, ProjectRow } from "./Projects.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { settings } from "../data/actions.ts";
 import { eventCategory } from "../data/day.ts";
 import {
   CATEGORY_PALETTE, WEEKDAY_SHORT, archiveCategory, calendarLabel, cap, categoryCalendar, categoryCalendars, categoryEntries,
-  categorySyncs, compareWhen, entryMinutes, entryProject, isPlanned, eventProject, eventWhen, hoursLabel, lastWeeks, linkMeeting, plural, projectSummary,
-  projectsIn, setCalendarCategory, spell, updateCategory, upcomingEvents, weekTotals, workingHoursLabel,
+  categorySyncs, compareWhen, entryMinutes, entryProject, isPlanned, eventProject, eventWhen, hoursLabel, lastWeeks, linkMeeting, linkScopes, plural, projectSummary,
+  projectsIn, setCalendarCategory, spell, taskDestination, updateCategory, upcomingEvents, weekTotals, workingHoursLabel,
 } from "../data/projects.ts";
 import { store, useAll, useRecord } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -88,6 +90,7 @@ export function CategoryDetailScreen() {
 
   const syncs = categorySyncs(category);
   const cal = categoryCalendar(category);
+  const dest = taskDestination(syncs, cal);
 
   return (
     <AppShell
@@ -112,16 +115,16 @@ export function CategoryDetailScreen() {
 
         <section style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
           <p style={{ margin: 0, fontSize: study ? 13 : phone ? 13 : 15, color: "var(--quiet)", letterSpacing: study ? "0.12em" : undefined, textTransform: study ? "uppercase" : undefined }}>
-            Category  ·  {syncs ? `syncs to ${calendarLabel(cal) ?? "your default calendar"}` : "not synced"}
+            Category  ·  <span title={dest.long}>{dest.calendar ? `timed tasks ${dest.short}` : "tasks stay in Hours"}</span>
             {category.archived ? "  ·  archived" : ""}
           </p>
-          <h1
-            className="serif"
-            style={{ margin: 0, display: "flex", alignItems: "center", gap: phone ? 14 : 22, fontSize: phone ? 44 : study ? "clamp(3.5rem, 6.4vw, 5.5rem)" : "clamp(3.5rem, 6.4vw, 5.5rem)", fontWeight: 300, lineHeight: 1, letterSpacing: study ? "-0.02em" : "-0.04em", overflowWrap: "anywhere" }}
-          >
-            <span aria-hidden="true" style={{ width: phone ? 20 : 34, height: phone ? 20 : 34, borderRadius: "50%", background: c, flex: "none" }} />
-            {category.name}
-          </h1>
+          <EditableTitle
+            value={category.name}
+            label="category"
+            onSave={(name) => updateCategory(category.id, { name })}
+            before={<span aria-hidden="true" style={{ width: phone ? 20 : 34, height: phone ? 20 : 34, borderRadius: "50%", background: c, flex: "none" }} />}
+            style={{ display: "flex", alignItems: "center", gap: phone ? 14 : 22, fontSize: phone ? 44 : study ? "clamp(3.5rem, 6.4vw, 5.5rem)" : "clamp(3.5rem, 6.4vw, 5.5rem)", fontWeight: 300, lineHeight: 1, letterSpacing: study ? "-0.02em" : "-0.04em", overflowWrap: "anywhere" }}
+          />
           <p className="serif" style={{ margin: 0, fontSize: phone ? 18 : study ? 26 : 26, fontWeight: 300, lineHeight: 1.3, letterSpacing: "-0.01em", maxWidth: "50ch", color: "var(--text)" }}>
             {hoursPart}
             {week.actual > 0 && across.length ? ` across ${across.join(" and ")}` : ""}.
@@ -219,9 +222,13 @@ function MeetingRow({ event: e, day, category, last }: { event: CalendarEvent; d
   const phone = useIsPhone();
   const { colour } = useTheme();
   const [picking, setPicking] = useState(false);
+  // A project chosen for a meeting that could be linked more widely, waiting for the scope choice.
+  const [pending, setPending] = useState<string | null>(null);
   const project = eventProject(e);
   const options = projectsIn(category.id);
+  const pendingName = pending ? options.find((p) => p.id === pending)?.name : undefined;
   return (
+    <>
     <div
       style={{
         display: "grid",
@@ -246,7 +253,9 @@ function MeetingRow({ event: e, day, category, last }: { event: CalendarEvent; d
             aria-label={`Link ${e.title} to a project`}
             defaultValue=""
             onChange={(ev) => {
-              if (ev.target.value) linkMeeting(e, ev.target.value);
+              const pid = ev.target.value;
+              if (pid && linkScopes(e).length > 1) setPending(pid);
+              else if (pid) linkMeeting(e, pid);
               setPicking(false);
             }}
             onBlur={() => setPicking(false)}
@@ -257,6 +266,8 @@ function MeetingRow({ event: e, day, category, last }: { event: CalendarEvent; d
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
+        ) : pendingName ? (
+          <span style={{ color: "var(--quiet)" }}>To {pendingName}…</span>
         ) : options.length ? (
           <button type="button" onClick={() => setPicking(true)} style={{ border: "none", background: "transparent", padding: 0, minHeight: 44, color: colour(category.colour), fontSize: 13, cursor: "pointer" }}>
             Link to a project
@@ -264,6 +275,18 @@ function MeetingRow({ event: e, day, category, last }: { event: CalendarEvent; d
         ) : null}
       </span>
     </div>
+    {pending && pendingName && !project && (
+      <LinkScopeChoice
+        event={e}
+        target={`Link to ${pendingName}`}
+        onLink={(scope) => {
+          linkMeeting(e, pending, scope);
+          setPending(null);
+        }}
+        onCancel={() => setPending(null)}
+      />
+    )}
+    </>
   );
 }
 

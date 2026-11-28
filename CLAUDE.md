@@ -45,6 +45,9 @@ design/           design package. Brief is editable on request; screen designs r
 
 ## Commands
 
+Operations (accounts, wipe data, deploy to Dokploy, app builds): see `docs/OPERATIONS.md`.
+
+
 - `bun install` — all workspaces.
 - `bun run db:up` — dev Postgres on :5432 (app role `hours`/`hours`, non-superuser so RLS applies).
 - `bun run dev:server` — API on :8787 (runs migrations on start).

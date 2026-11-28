@@ -192,6 +192,34 @@ d("google", () => {
     delete process.env.GOOGLE_CLIENT_SECRET;
   });
 
+  test("default calendar is filled when empty or invalid, never overwritten", async () => {
+    globalThis.fetch = google.handler as typeof fetch;
+    process.env.GOOGLE_CLIENT_ID = "client-id";
+    process.env.GOOGLE_CLIENT_SECRET = "client-secret";
+    try {
+      const [acc] = await accountsOf(userId);
+      const calId = calendarRecordId(acc!.account_id, "me@example.com");
+      const pull = async () => (await call("/sync/pull?cursor=0", { token: tok })).json.records as any[];
+      const current = async () => (await pull()).find((r) => r.entity === "settings" && r.id === "settings").data.default_calendar;
+
+      await serverWrite(userId, [{ entity: "settings", id: "settings", fields: { default_calendar: null } }]);
+      await syncUser(userId);
+      expect(await current()).toBe(calId);
+
+      await serverWrite(userId, [{ entity: "settings", id: "settings", fields: { default_calendar: "cal_gone" } }]);
+      await syncUser(userId);
+      expect(await current()).toBe(calId);
+
+      // Saving the connection again keeps a valid choice.
+      await saveConnection(userId, { email: "me@example.com", accessToken: "fake-access", expiresIn: 3600 });
+      expect(await current()).toBe(calId);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.GOOGLE_CLIENT_ID;
+      delete process.env.GOOGLE_CLIENT_SECRET;
+    }
+  });
+
   test("PATCH /calendars/:id", async () => {
     const calId = "cal_patch_test";
     await serverWrite(userId, [

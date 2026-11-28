@@ -1,5 +1,6 @@
 // Projects: every active project grouped by category, with progress, open tasks, hours this week and due date.
-// Create projects and categories here; "Arrange" turns rows into rename / reorder / move / archive controls.
+// Create projects and categories here. Every row and category heading can be renamed in place;
+// "Arrange" turns rows into reorder / move / archive controls.
 
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
@@ -10,8 +11,9 @@ import { IconChevronDown } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { settings } from "../data/actions.ts";
 import {
-  archiveCategory, archiveProject, calendarLabel, cap, categoryCalendar, categorySyncs, createCategory, createProject,
-  dueLabel, hoursLabel, moveProject, projectSummary, projectsIn, shortDate, sortedCategories, spell, updateProject,
+  archiveCategory, archiveProject, cap, categoryCalendar, categorySyncs, createCategory, createProject,
+  dueLabel, hoursLabel, moveProject, projectCalendar, projectSummary, projectSyncs, projectsIn, shortDate, sortedCategories, spell,
+  taskDestination, updateCategory, updateProject,
   type ProjectSummary,
 } from "../data/projects.ts";
 import { useAll } from "../data/store.ts";
@@ -157,29 +159,37 @@ function Group({ category, summaries, arrange, day, categories }: { category: Ca
   const phone = useIsPhone();
   const syncs = categorySyncs(category ?? undefined);
   const cal = categoryCalendar(category ?? undefined);
-  const calText = syncs ? `Syncs to ${calendarLabel(cal) ?? "your default calendar"}` : "Not synced";
+  const dest = taskDestination(syncs, cal);
+  const [renaming, setRenaming] = useState(false);
   const name = category?.name ?? "No category";
   return (
     <section aria-label={name} style={{ display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "4px 16px", paddingBottom: 4 }}>
-        {category ? (
-          <Link href={`/categories/${category.id}`} className="label" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, textDecoration: "none" }}>
-            <span className="dot" style={{ background: colour(category.colour) }} />
-            {name}
-          </Link>
+        {category && renaming ? (
+          <RenameInput label="category" value={category.name} onSave={(n) => updateCategory(category.id, { name: n })} onClose={() => setRenaming(false)} />
+        ) : category ? (
+          <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <Link href={`/categories/${category.id}`} className="label" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, textDecoration: "none" }}>
+              <span className="dot" style={{ background: colour(category.colour) }} />
+              {name}
+            </Link>
+            <button type="button" className="link-btn" aria-label={`Rename ${name}`} onClick={() => setRenaming(true)} style={{ minHeight: 36, fontSize: 13 }}>
+              Rename
+            </button>
+          </span>
         ) : (
           <span className="label" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36 }}>
             <span className="dot" style={{ border: "1.5px solid var(--quiet)" }} />
             {name}
           </span>
         )}
-        {!phone && <span style={{ fontSize: 13, color: "var(--quiet)" }}>{calText}</span>}
+        {!phone && <span title={dest.long} style={{ fontSize: 13, color: "var(--quiet)" }}>{dest.calendar ? `Timed tasks ${dest.short}` : dest.short}</span>}
       </div>
       {summaries.map((s, i) =>
         arrange ? (
           <ArrangeRow key={s.project.id} project={s.project} first={i === 0} last={i === summaries.length - 1} categories={categories} />
         ) : (
-          <ProjectRow key={s.project.id} summary={s} day={day} colour={category ? colour(category.colour) : "var(--quiet)"} />
+          <RenamableRow key={s.project.id} summary={s} day={day} colour={category ? colour(category.colour) : "var(--quiet)"} categoryDest={dest.short} />
         ),
       )}
       {!summaries.length && (
@@ -232,6 +242,77 @@ export function ProjectRow({ summary: s, day, colour, showOpen = true }: { summa
       <span style={{ fontSize: 14, color: showOpen ? "var(--quiet)" : "var(--text)" }}>{hours}</span>
       <span style={{ fontSize: 14, color: "var(--quiet)", textAlign: "right" }}>{dueLabel(p, day)}</span>
     </Link>
+  );
+}
+
+/** A project row with a Rename action beside it (no need for Arrange). Shows where its tasks go when that differs from its category. */
+function RenamableRow({ summary: s, day, colour, categoryDest }: { summary: ProjectSummary; day: string; colour: string; categoryDest: string }) {
+  const [renaming, setRenaming] = useState(false);
+  const p = s.project;
+  const dest = taskDestination(projectSyncs(p), projectCalendar(p));
+  if (renaming) {
+    return (
+      <div style={{ padding: "12px 0", borderTop: "1px solid var(--rule)" }}>
+        <RenameInput label="project" value={p.name} onSave={(n) => updateProject(p.id, { name: n })} onClose={() => setRenaming(false)} />
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", alignItems: "stretch", gap: 12 }}>
+        <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+          <ProjectRow summary={s} day={day} colour={colour} />
+        </div>
+        <span style={{ display: "flex", alignItems: "center", borderTop: "1px solid var(--rule)", flex: "none" }}>
+          <button type="button" className="link-btn" aria-label={`Rename ${p.name}`} onClick={() => setRenaming(true)} style={{ minHeight: 44, fontSize: 13 }}>
+            Rename
+          </button>
+        </span>
+      </div>
+      {dest.short !== categoryDest && (
+        <span title={dest.long} style={{ fontSize: 12, color: "var(--quiet)", paddingBottom: 10 }}>
+          {dest.calendar ? `Timed tasks ${dest.short}` : dest.short}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Inline rename field. Enter saves, Escape cancels, an empty name is not saved. */
+function RenameInput({ label, value, onSave, onClose }: { label: string; value: string; onSave: (name: string) => void; onClose: () => void }) {
+  const [text, setText] = useState(value);
+  const empty = !text.trim();
+  const save = () => {
+    if (empty) return;
+    if (text.trim() !== value) onSave(text.trim());
+    onClose();
+  };
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, flex: "1 1 auto" }}
+    >
+      <input
+        className="input"
+        autoFocus
+        aria-label={`Rename ${label}`}
+        value={text}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            onClose();
+          }
+        }}
+        style={{ flex: "1 1 220px", fontSize: 17 }}
+      />
+      <button type="submit" className="btn primary" disabled={empty}>Save</button>
+      <button type="button" className="btn" onClick={onClose}>Cancel</button>
+    </form>
   );
 }
 

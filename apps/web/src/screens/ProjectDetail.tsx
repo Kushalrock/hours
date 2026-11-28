@@ -3,16 +3,18 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "wouter";
-import { mondayOf, toDateStr, type Project, type Task, type TriState } from "@hours/shared";
+import { mondayOf, toDateStr, type CalendarEvent, type Project, type Task, type TriState } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
 import { AddBar } from "../components/AddBar.tsx";
 import { BackLink, SectionLabel, SettingRow, TaskLine, TriToggle, focusAddBar } from "../components/OrgParts.tsx";
 import { IconClose } from "../components/icons.tsx";
+import { EditableTitle } from "../components/EditableTitle.tsx";
+import { LinkScopeChoice } from "../components/LinkScopeChoice.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import {
-  WHEN_LABEL, archiveProject, calendarLabel, cap, categoryCalendar, categorySyncs, compareWhen, count, eventSort,
-  eventWhen, hoursLabel, lastWeeks, linkMeeting, lowerFirst, plural, projectCalendar, projectEntries, projectMeetings,
-  projectSyncs, shortDate, sortedCategories, spell, taskCalendars, totalActual, unlinkMeeting, updateProject,
+  WHEN_LABEL, archiveProject, cadenceLabel, calendarLabel, cap, categoryCalendar, categorySyncs, compareWhen, count, eventSort,
+  eventWhen, hoursLabel, isLinked, lastWeeks, linkMeeting, linkScopes, lowerFirst, plural, projectCalendar, projectEntries, projectMeetings,
+  projectSyncs, shortDate, sortedCategories, spell, taskCalendars, taskDestination, totalActual, unlinkMeeting, updateProject,
   upcomingEvents, weekTotals, whenGroup, type WhenGroup,
 } from "../data/projects.ts";
 import { useAll, useRecord } from "../data/store.ts";
@@ -79,8 +81,9 @@ export function ProjectDetailScreen() {
 
   const syncs = projectSyncs(project);
   const cal = projectCalendar(project);
+  const dest = taskDestination(syncs, cal);
   const metaParts = [
-    syncs ? `syncs to ${calendarLabel(cal) ?? "your default calendar"}` : "not synced",
+    dest.calendar ? `timed tasks ${dest.short}` : "tasks stay in Hours",
     project.due_date ? `due ${shortDate(project.due_date, day)}` : null,
     project.archived ? "archived" : null,
   ].filter(Boolean) as string[];
@@ -132,12 +135,12 @@ export function ProjectDetailScreen() {
               <span key={m}>·  {m}</span>
             ))}
           </p>
-          <h1
-            className="serif"
-            style={{ margin: 0, fontSize: phone ? 40 : study ? "clamp(3.25rem, 6vw, 5rem)" : "clamp(3rem, 5.4vw, 4.75rem)", fontWeight: 300, lineHeight: 1, letterSpacing: study ? "-0.02em" : "-0.04em", overflowWrap: "anywhere" }}
-          >
-            {project.name}
-          </h1>
+          <EditableTitle
+            value={project.name}
+            label="project"
+            onSave={(name) => updateProject(project.id, { name })}
+            style={{ fontSize: phone ? 40 : study ? "clamp(3.25rem, 6vw, 5rem)" : "clamp(3rem, 5.4vw, 4.75rem)", fontWeight: 300, lineHeight: 1, letterSpacing: study ? "-0.02em" : "-0.04em", overflowWrap: "anywhere" }}
+          />
           <p className="serif" style={{ margin: 0, fontSize: phone ? 18 : study ? 24 : 22, fontWeight: 300, lineHeight: 1.35, maxWidth: "52ch", color: "var(--text)" }}>
             {tasks.length === 0 ? (
               "No tasks yet. Add the first one below."
@@ -253,15 +256,42 @@ export function WeekBars({ weeks, colour }: { weeks: { monday: string; minutes: 
 function Meetings({ project, day }: { project: Project; day: string }) {
   const { study } = useTheme();
   const [picking, setPicking] = useState(false);
-  const linked = projectMeetings(project.id).filter((m) => m.event);
-  const upcoming = linked.filter((m) => m.event!.date >= day).sort((a, b) => eventSort(a.event!, b.event!));
-  const earlier = linked.length - upcoming.length;
-  const linkedIds = new Set(linked.map((m) => m.event!.google_event_id));
-  const candidates = upcomingEvents(day, 14).filter((e) => !linkedIds.has(e.google_event_id)).slice(0, 12);
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const all = projectMeetings(project.id, day);
+  // Series and title links appear once; single meetings appear while they are still to come.
+  const repeating = all.filter((m) => m.kind !== "single");
+  const singles = all.filter((m) => m.kind === "single" && m.event);
+  const upcoming = singles.filter((m) => m.event!.date >= day).sort((a, b) => eventSort(a.event!, b.event!));
+  const earlier = singles.length - upcoming.length;
+  // Meetings any link already covers (one, series or title) are not offered again.
+  const candidates = upcomingEvents(day, 14).filter((e) => !isLinked(e)).slice(0, 12);
   const row = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 48, borderBottom: "1px solid var(--rule)" } as const;
+  const pick = (e: CalendarEvent) => {
+    if (linkScopes(e).length > 1) setChoosing((c) => (c === e.id ? null : e.id));
+    else linkMeeting(e, project.id);
+  };
   return (
     <section aria-label="Meetings" style={{ display: "flex", flexDirection: "column" }}>
       <SectionLabel ruled>Linked meetings</SectionLabel>
+      {repeating.map((m) => {
+        const title = m.title || "A repeating meeting";
+        const reach = m.kind === "series" ? cadenceLabel(m.events) : "every meeting with this name";
+        const next = m.event && m.event.date >= day ? `next ${eventWhen(m.event, day)}` : null;
+        return (
+          <div key={m.linkId} style={row}>
+            <span style={{ display: "flex", flexDirection: "column", minWidth: 0, padding: "6px 0" }}>
+              <span className="serif" style={{ fontSize: study ? 19 : 17, overflowWrap: "anywhere" }}>
+                {title}
+                <span style={{ color: "var(--quiet)" }}>  ·  {reach}</span>
+              </span>
+              {next && <span style={{ fontSize: 13, color: "var(--quiet)" }}>{next}</span>}
+            </span>
+            <button type="button" className="icon-btn" aria-label={`Unlink every ${title}`} onClick={() => unlinkMeeting(m.linkId)} style={{ color: "var(--quiet)", flex: "none" }}>
+              <IconClose size={16} />
+            </button>
+          </div>
+        );
+      })}
       {upcoming.map((m) => (
         <div key={m.linkId} style={row}>
           <span className="serif" style={{ fontSize: study ? 19 : 17, minWidth: 0, overflowWrap: "anywhere" }}>{m.event!.title}</span>
@@ -273,10 +303,19 @@ function Meetings({ project, day }: { project: Project; day: string }) {
           </span>
         </div>
       ))}
-      {!upcoming.length && <div style={{ ...row, color: "var(--quiet)", fontSize: 14 }}>No meetings coming up.</div>}
+      {!upcoming.length && !repeating.length && <div style={{ ...row, color: "var(--quiet)", fontSize: 14 }}>No meetings coming up.</div>}
       <span style={{ fontSize: 13, color: "var(--quiet)", paddingTop: 10, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
         {earlier > 0 && <span>{earlier} earlier  ·</span>}
-        <button type="button" className="link-btn" onClick={() => setPicking((p) => !p)} aria-expanded={picking} style={{ color: "var(--text)", minHeight: 32, fontSize: 13 }}>
+        <button
+          type="button"
+          className="link-btn"
+          onClick={() => {
+            setPicking((p) => !p);
+            setChoosing(null);
+          }}
+          aria-expanded={picking}
+          style={{ color: "var(--text)", minHeight: 32, fontSize: 13 }}
+        >
           {picking ? "Done linking" : "Link a meeting"}
         </button>
       </span>
@@ -284,17 +323,30 @@ function Meetings({ project, day }: { project: Project; day: string }) {
         <div style={{ display: "flex", flexDirection: "column", paddingTop: 8 }}>
           <span style={{ fontSize: 12, color: "var(--quiet)", paddingBottom: 6 }}>Linking only changes Hours. The Google event stays as it is.</span>
           {candidates.map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              onClick={() => linkMeeting(e, project.id)}
-              style={{ ...row, border: "none", borderBottom: "1px solid var(--rule)", background: "transparent", textAlign: "left", cursor: "pointer", padding: 0 }}
-            >
-              <span style={{ fontSize: 15, minWidth: 0 }}>{e.title}</span>
-              <span style={{ fontSize: 13, color: "var(--quiet)", flex: "none" }}>{eventWhen(e, day)}</span>
-            </button>
+            <div key={e.id} style={{ display: "flex", flexDirection: "column" }}>
+              <button
+                type="button"
+                onClick={() => pick(e)}
+                aria-expanded={linkScopes(e).length > 1 ? choosing === e.id : undefined}
+                style={{ ...row, border: "none", borderBottom: "1px solid var(--rule)", background: "transparent", textAlign: "left", cursor: "pointer", padding: 0, color: "var(--text)" }}
+              >
+                <span style={{ fontSize: 15, minWidth: 0 }}>{e.title}</span>
+                <span style={{ fontSize: 13, color: "var(--quiet)", flex: "none" }}>{eventWhen(e, day)}</span>
+              </button>
+              {choosing === e.id && (
+                <LinkScopeChoice
+                  event={e}
+                  target={`Link to ${project.name}`}
+                  onLink={(scope) => {
+                    linkMeeting(e, project.id, scope);
+                    setChoosing(null);
+                  }}
+                  onCancel={() => setChoosing(null)}
+                />
+              )}
+            </div>
           ))}
-          {!candidates.length && <span style={{ fontSize: 14, color: "var(--quiet)", padding: "10px 0" }}>No meetings in the next two weeks.</span>}
+          {!candidates.length && <span style={{ fontSize: 14, color: "var(--quiet)", padding: "10px 0" }}>No unlinked meetings in the next two weeks.</span>}
         </div>
       )}
     </section>
