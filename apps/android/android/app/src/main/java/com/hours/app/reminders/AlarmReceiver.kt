@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -16,14 +17,16 @@ import org.json.JSONObject
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Reminders.ACTION_FIRE) return
-        val raw = intent.getStringExtra(Reminders.EXTRA_REMINDER) ?: return
-        val reminder = try { JSONObject(raw) } catch (e: Exception) { return }
+        val raw = intent.getStringExtra(Reminders.EXTRA_REMINDER) ?: return Unit.also { Log.w(TAG, "fire without reminder extra") }
+        val reminder = try { JSONObject(raw) } catch (e: Exception) { Log.w(TAG, "bad reminder json"); return }
+        Reminders.markFired(context, reminder.optString("id"))
         // Notifications paused on this device (another device does the reminding).
-        if (BackgroundReminders.isPaused(context)) return
+        if (BackgroundReminders.isPaused(context)) { Log.i(TAG, "paused on this device; skipping ${reminder.optString("id")}"); return }
         post(context, reminder)
     }
 
     companion object {
+        private const val TAG = "HoursAlarm"
         private val LABELS = mapOf(
             "plus_one" to "+1",
             "took_it" to "Took it",
@@ -34,7 +37,7 @@ class AlarmReceiver : BroadcastReceiver() {
         fun post(context: Context, reminder: JSONObject) {
             Reminders.ensureChannel(context)
             val nm = NotificationManagerCompat.from(context)
-            if (!nm.areNotificationsEnabled()) return
+            if (!nm.areNotificationsEnabled()) { Log.w(TAG, "notifications are turned off for Hours"); return }
             val id = reminder.optString("id")
 
             val open = PendingIntent.getActivity(
@@ -75,8 +78,10 @@ class AlarmReceiver : BroadcastReceiver() {
             }
             try {
                 nm.notify(Reminders.notificationId(id), builder.build())
-            } catch (e: SecurityException) {
-                // POST_NOTIFICATIONS was revoked between the check and the post.
+                Log.i(TAG, "posted $id")
+            } catch (e: Exception) {
+                // POST_NOTIFICATIONS revoked between the check and the post, or a bad resource.
+                Log.e(TAG, "could not post $id", e)
             }
         }
     }

@@ -46,18 +46,25 @@ object Reminders {
     @Synchronized
     fun replaceAll(context: Context, reminders: JSONArray, keepSnoozed: Boolean = false): Int {
         val now = System.currentTimeMillis()
-        val snoozed = if (keepSnoozed) {
-            val old = load(context)
-            (0 until old.length()).mapNotNull { old.optJSONObject(it) }
-                .filter { it.optBoolean("snoozed") && it.optLong("at") > now }
-        } else emptyList()
-        cancelStored(context)
+        val old = load(context)
+        val oldList = (0 until old.length()).mapNotNull { old.optJSONObject(it) }
+        val snoozed = if (keepSnoozed) oldList.filter { it.optBoolean("snoozed") && it.optLong("at") > now } else emptyList()
+        val fired = firedIds(context)
+        // Alarms due right about now stay armed: whoever is replacing the list (the app re-planning at
+        // the due moment, or the background job) may already have dropped them as "past".
+        val imminent = oldList.filter {
+            val at = it.optLong("at")
+            at in (now - IMMINENT_BEFORE_MS)..(now + IMMINENT_AFTER_MS) && it.optString("id") !in fired
+        }
+        val keepIds = imminent.map { it.optString("id") }.toSet()
+        cancelStored(context, except = keepIds)
         val kept = JSONArray()
-        val ids = HashSet<String>()
+        val ids = HashSet<String>(keepIds)
+        for (r in imminent) kept.put(r)
         for (i in 0 until reminders.length()) {
             val r = reminders.optJSONObject(i) ?: continue
             val id = r.optString("id")
-            if (id.isEmpty() || r.optLong("at") <= now || !ids.add(id)) continue
+            if (id.isEmpty() || id in fired || r.optLong("at") <= now || !ids.add(id)) continue
             kept.put(r)
             setAlarm(context, r)
         }
@@ -137,11 +144,12 @@ object Reminders {
         }
     }
 
-    private fun cancelStored(context: Context) {
+    private fun cancelStored(context: Context, except: Set<String> = emptySet()) {
         val am = alarmManager(context)
         val list = load(context)
         for (i in 0 until list.length()) {
             val id = list.optJSONObject(i)?.optString("id") ?: continue
+            if (id in except) continue
             val pi = PendingIntent.getBroadcast(
                 context, 0, fireIntent(context, id),
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
@@ -162,6 +170,24 @@ object Reminders {
 
     private fun store(context: Context, list: JSONArray) {
         prefs(context).edit().putString(KEY, list.toString()).apply()
+    }
+
+    private const val FIRED_KEY = "fired"
+    private const val FIRED_MAX = 300
+    private const val IMMINENT_BEFORE_MS = 2 * 60_000L
+    private const val IMMINENT_AFTER_MS = 90_000L
+
+    /** Ids of reminders that already went off, so a later replace never arms them again. */
+    fun firedIds(context: Context): Set<String> {
+        val arr = try { JSONArray(prefs(context).getString(FIRED_KEY, "[]")) } catch (e: Exception) { JSONArray() }
+        return (0 until arr.length()).map { arr.optString(it) }.toSet()
+    }
+
+    @Synchronized
+    fun markFired(context: Context, id: String) {
+        val arr = try { JSONArray(prefs(context).getString(FIRED_KEY, "[]")) } catch (e: Exception) { JSONArray() }
+        val list = (0 until arr.length()).map { arr.optString(it) }.filter { it != id }.takeLast(FIRED_MAX - 1) + id
+        prefs(context).edit().putString(FIRED_KEY, JSONArray(list).toString()).apply()
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

@@ -14,6 +14,7 @@ import {
 import { logHabit, settings, toggleDone } from "./actions.ts";
 import { store } from "./store.ts";
 import { notificationsPaused } from "./devicePrefs.ts";
+import { requestNotificationPermission as nativeRequestPermission, shell } from "../native/bridge.ts";
 
 const MIN = 60_000;
 /** How far ahead each plan looks. Re-planned well before it runs out. */
@@ -170,7 +171,20 @@ export const ACTION_LABELS: Record<ReminderAction, string> = {
 
 export type NotifyPermission = NotificationPermission | "unsupported";
 
+const NATIVE_KEY = "hours.notify.native";
+
+/** In the Android app the permission is Android's, not the WebView's; remember what it said. */
+function nativePermission(): NotifyPermission {
+  try {
+    const v = localStorage.getItem(NATIVE_KEY);
+    return v === "granted" || v === "denied" ? v : "default";
+  } catch {
+    return "default";
+  }
+}
+
 export function notificationPermission(): NotifyPermission {
+  if (shell() === "android") return nativePermission();
   return typeof Notification === "undefined" ? "unsupported" : Notification.permission;
 }
 
@@ -197,6 +211,17 @@ export function markPermissionAsked() {
 /** Ask for notification permission. Call only from a user gesture (a button in a quiet prompt). */
 export async function requestNotificationPermission(): Promise<NotifyPermission> {
   markPermissionAsked();
+  if (shell() === "android") {
+    // Android 13+ asks once for the app; alarms then show every reminder natively.
+    const granted = await nativeRequestPermission().catch(() => false);
+    try {
+      localStorage.setItem(NATIVE_KEY, granted ? "granted" : "denied");
+    } catch {
+      /* storage unavailable */
+    }
+    emit();
+    return granted ? "granted" : "denied";
+  }
   if (typeof Notification === "undefined") return "unsupported";
   const result = await Notification.requestPermission();
   emit();
@@ -204,6 +229,8 @@ export async function requestNotificationPermission(): Promise<NotifyPermission>
 }
 
 async function notify(f: PlannedReminder) {
+  // The Android app shows reminders through native alarms (they work with the app closed too).
+  if (shell() === "android") return;
   if (notificationPermission() !== "granted") return;
   const options = { body: f.body, tag: f.key, data: { key: f.key }, silent: false };
   try {
