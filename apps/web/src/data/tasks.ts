@@ -279,6 +279,8 @@ export interface CalendarStatus {
   on: boolean;
   /** Quiet line under "Show on calendar". */
   line: string;
+  /** The calendar the task gets when it follows the default (project, then category, then Settings). */
+  defaultCalendar?: { id: string; name: string; from: string } | null;
   /** Calendars this task could go to. */
   calendars: { id: string; name: string }[];
 }
@@ -289,6 +291,16 @@ export function calendarStatus(t: Task): CalendarStatus {
     .filter((c) => c.sync_mode === "two_way" || c.sync_mode === "to_google")
     .map((c) => ({ id: c.id, name: c.name }));
   const source = syncSource(t, ctx);
+  // What "the default" means for this task right now; recalculated whenever project or category change.
+  const defId = targetCalendar({ ...t, calendar: null, date: t.date ?? today(), start_time: t.start_time ?? "09:00" }, ctx);
+  const proj = t.project ? ctx.projects.get(t.project) : undefined;
+  const catId = t.category ?? proj?.category ?? null;
+  const cat = catId ? ctx.categories.get(catId) : undefined;
+  const from =
+    defId && proj?.calendar_override === defId ? `from the ${proj.name} project`
+    : defId && cat?.default_calendar === defId ? `from the ${cat.name} category`
+    : "your default in Settings";
+  const defaultCalendar = defId ? { id: defId, name: ctx.calendars.get(defId)?.name ?? "Calendar", from } : null;
   if (!t.date || !t.start_time) {
     // Resolve as if it were timed, so the line can say what would happen.
     const wouldSync = shouldSync({ ...t, date: t.date ?? today(), start_time: "09:00" }, ctx);
@@ -296,12 +308,19 @@ export function calendarStatus(t: Task): CalendarStatus {
       on: false,
       line: wouldSync ? "Not on your calendar yet · it goes there once it has a start time" : `Not on your calendar · ${source}`,
       calendars,
+      defaultCalendar,
     };
   }
-  if (!shouldSync(t, ctx)) return { on: false, line: `Not on your calendar · ${source}`, calendars };
+  if (!shouldSync(t, ctx)) return { on: false, line: `Not on your calendar · ${source}`, calendars, defaultCalendar };
   const cal = targetCalendar(t, ctx);
-  if (!cal) return { on: true, line: "No calendar can take tasks yet · connect one in Settings", calendars };
-  return { on: true, line: `${ctx.calendars.get(cal)?.name ?? "Calendar"} · ${source}`, calendars };
+  if (!cal) return { on: true, line: "No calendar can take tasks yet · connect one in Settings", calendars, defaultCalendar };
+  const chosen = t.calendar && t.calendar === cal;
+  return {
+    on: true,
+    line: `${ctx.calendars.get(cal)?.name ?? "Calendar"} · ${chosen ? "chosen for this task" : defaultCalendar?.from ?? source}`,
+    calendars,
+    defaultCalendar,
+  };
 }
 
 export function setCalendarSync(t: Task, v: TriState) {

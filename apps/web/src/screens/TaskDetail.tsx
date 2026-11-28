@@ -587,9 +587,20 @@ function CalendarRow({ t }: { t: Task }) {
       {status.on && status.calendars.length > 1 && (
         <label className="field" style={{ paddingTop: 10 }}>
           <span>Calendar</span>
-          <select className="input" value={t.calendar ?? ""} onChange={(e) => updateTask(t.id, { calendar: e.target.value || null })}>
-            <option value="">The default calendar</option>
-            {status.calendars.map((c) => (
+          <select
+            className="input"
+            value={t.calendar && t.calendar !== status.defaultCalendar?.id ? t.calendar : ""}
+            onChange={(e) => {
+              // Choosing the default (or the calendar the default already points to) keeps the task
+              // following its project and category, so moving it later moves its calendar too.
+              const v = e.target.value;
+              updateTask(t.id, { calendar: v && v !== status.defaultCalendar?.id ? v : null });
+            }}
+          >
+            <option value="">
+              {status.defaultCalendar ? `Default · ${status.defaultCalendar.name} (${status.defaultCalendar.from})` : "The default calendar"}
+            </option>
+            {status.calendars.filter((c) => c.id !== status.defaultCalendar?.id).map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
