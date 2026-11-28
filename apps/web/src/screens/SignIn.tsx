@@ -50,10 +50,13 @@ const SHOW_SERVER_KEY = "hours.signin.showServer";
 /** The server used at the last successful sign-in on this device ("" means this page's own server). */
 function lastServer(): string {
   try {
-    return localStorage.getItem(LAST_SERVER_KEY) ?? "";
+    const saved = localStorage.getItem(LAST_SERVER_KEY);
+    if (saved !== null) return saved;
   } catch {
-    return "";
+    /* storage unavailable */
   }
+  // App builds can ship with a server filled in (VITE_DEFAULT_SERVER); the web build uses its own.
+  return isNativeShell() ? (import.meta.env.VITE_DEFAULT_SERVER ?? "") : "";
 }
 
 function rememberServer(server: string) {
