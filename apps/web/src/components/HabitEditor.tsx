@@ -3,7 +3,7 @@
 // Also the small on/off switch used by habit reminder settings.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { addDays, today, type Habit, type HabitSchedule } from "@hours/shared";
+import { habitStartDate, addDays, today, type Habit, type HabitSchedule } from "@hours/shared";
 import { DEFAULT_DAILY_TIME, cleanDraft, createHabit, habitRule, setArchived, setDailyReminder, updateHabit, type HabitDraft } from "../data/habits.ts";
 import { useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -22,7 +22,7 @@ const WEEKDAYS: { d: number; short: string; name: string }[] = [
 
 function draftOf(h?: Habit): HabitDraft {
   return h
-    ? { name: h.name, category: h.category, kind: h.kind, target: h.target, slots: [...h.slots], schedule: h.schedule, start_date: h.start_date ?? null }
+    ? { name: h.name, category: h.category, kind: h.kind, target: h.target, slots: [...h.slots], schedule: h.schedule, start_date: h.start_date ?? habitStartDate(h) }
     : // After 6 pm a new habit starts tomorrow, so tonight's review doesn't count it as missed.
       { name: "", category: null, kind: "counter", target: 1, slots: ["09:00"], schedule: { type: "daily" }, start_date: new Date().getHours() >= 18 ? addDays(today(), 1) : today() };
 }
@@ -153,7 +153,8 @@ export function HabitEditor({ habit, onClose, onSaved }: { habit?: Habit; onClos
             </div>
           )}
 
-          {!habit && (
+          {/* New habits pick a start; existing ones can move theirs (earlier days then count, later days are hidden). */}
+          {(
             <Row label="Starts">
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                 {[
@@ -169,8 +170,8 @@ export function HabitEditor({ habit, onClose, onSaved }: { habit?: Habit; onClos
                   className="input"
                   aria-label="Start on a date"
                   style={{ width: 170, height: 38 }}
-                  min={today()}
-                  value={d.start_date ?? today()}
+                  min={habit ? undefined : today()}
+                  value={d.start_date ?? (habit ? habitStartDate(habit) ?? today() : today())}
                   onChange={(e) => e.target.value && set({ start_date: e.target.value })}
                 />
               </div>
