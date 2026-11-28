@@ -73,17 +73,47 @@ export class Store {
     for (const l of this.listeners) l();
   }
 
+  private transforms = new Map<EntityName, (r: AnyRec) => AnyRec>();
+  private transformed = new Map<string, { src: AnyRec; out: AnyRec }>();
+
+  /**
+   * Derive how records of one entity are read, without changing what is stored or synced
+   * (used to show meetings in this device's current time zone).
+   */
+  setTransform(entity: EntityName, fn: ((r: AnyRec) => AnyRec) | null) {
+    if (fn) this.transforms.set(entity, fn);
+    else this.transforms.delete(entity);
+    this.invalidate(entity);
+  }
+
+  /** Re-derive an entity's records (e.g. after the device's time zone changed). */
+  invalidate(entity: EntityName) {
+    for (const k of [...this.transformed.keys()]) if (k.startsWith(`${entity}:`)) this.transformed.delete(k);
+    this.emit([entity]);
+  }
+
+  private view(entity: EntityName, r: AnyRec): AnyRec {
+    const fn = this.transforms.get(entity);
+    if (!fn) return r;
+    const key = `${entity}:${r.id}`;
+    const hit = this.transformed.get(key);
+    if (hit && hit.src === r) return hit.out;
+    const out = fn(r);
+    this.transformed.set(key, { src: r, out });
+    return out;
+  }
+
   get<E extends EntityName>(entity: E, id: string | null | undefined): EntityMap[E] | undefined {
     if (!id) return undefined;
     const r = this.data.get(entity)?.get(id);
-    return r && !r.deleted ? (r as unknown as EntityMap[E]) : undefined;
+    return r && !r.deleted ? (this.view(entity, r) as unknown as EntityMap[E]) : undefined;
   }
 
   /** Live (non-deleted) records. Stable array reference until the entity changes. */
   all<E extends EntityName>(entity: E): EntityMap[E][] {
     let c = this.cache.get(entity);
     if (!c) {
-      c = [...this.data.get(entity)!.values()].filter((r) => !r.deleted);
+      c = [...this.data.get(entity)!.values()].filter((r) => !r.deleted).map((r) => this.view(entity, r));
       this.cache.set(entity, c);
     }
     return c as unknown as EntityMap[E][];

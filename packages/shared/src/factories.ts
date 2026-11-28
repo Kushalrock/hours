@@ -118,6 +118,7 @@ export function defaultSettings(): Omit<Settings, "updated_at"> {
     ai_privacy: "totals",
     ai_models: { quick: "", planning: "", fallbacks: [] },
     close_day_prompt: "every_evening",
+    time_zone: null,
     summaries: { morning: false, evening: false, sunday_review: false },
   };
 }

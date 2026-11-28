@@ -134,6 +134,9 @@ export interface CalendarEvent extends SyncBase {
   end_time: TimeStr | null;
   all_day: boolean;
   owned_by_hours: boolean;
+  /** Exact start and end instants (ISO, UTC) of timed events. Each device shows them in its own time zone. */
+  start_at?: string | null;
+  end_at?: string | null;
 }
 
 export type HabitSchedule =
@@ -205,6 +208,11 @@ export interface Settings extends SyncBase {
   ai_privacy: "totals" | "titles" | "titles_notes";
   ai_models: { quick: string; planning: string; fallbacks: string[] };
   close_day_prompt: "every_evening" | "when_off" | "never";
+  /**
+   * Time zone of the device you last actively used (IANA name). Tasks keep wall-clock times; this is
+   * the zone they are written to Google in, so they follow you when you travel. Null until first set.
+   */
+  time_zone?: string | null;
   summaries: { morning: boolean; evening: boolean; sunday_review: boolean };
 }
 

@@ -2,7 +2,7 @@
 // The server runs the model and its tools; this file only sends requests and, after the person
 // confirms a card, writes the change to the local store like any other edit.
 
-import {
+import { deviceTimeZone,
   SETTINGS_ID, dayName, formatTime, fromDateStr, minutesOf, newTask, nowMinutes, timeFromMinutes, toDateStr,
   type DateStr, type Task,
 } from "@hours/shared";
@@ -65,7 +65,7 @@ export function useAiEnabled(): boolean {
 
 /** Today's date and local time, so the server plans in the person's own day. */
 export function clientContext(now = new Date()) {
-  return { today: toDateStr(now), now: timeFromMinutes(nowMinutes(now)) };
+  return { today: toDateStr(now), now: timeFromMinutes(nowMinutes(now)), tz: deviceTimeZone() };
 }
 
 // ---------- requests ----------

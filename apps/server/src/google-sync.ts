@@ -14,7 +14,7 @@ import {
 } from "./google-api.ts";
 import {
   calendarRecordId, changedFields, decideTimeChange, eventBody, eventRecordId, eventSnapshot, eventToRecord, hlcMs, planTaskPush,
-  taskSnapshot, taskTimeFromSnapshot, todayIn, unscheduledFields, type EventSnapshot, type GEvent, type TaskEventLink,
+  taskSnapshot, taskTimeFromSnapshot, todayIn, unscheduledFields, validZone, type EventSnapshot, type GEvent, type TaskEventLink,
 } from "./google-map.ts";
 
 export const REFRESH_KIND = "google_refresh";
@@ -236,16 +236,18 @@ async function pullCalendar(
   userId: string, cal: Rec, st: CalState, token: string, tz: string, recs: Records, linkRows: LinkRow[], settings: Settings,
 ) {
   const { items, full, next } = await fetchEvents(token, st, tz);
+  // Dates of meetings are stored in the zone you are in now; devices re-localise from exact instants.
+  const userTz = validZone(settings.time_zone) ?? tz;
   const twoWay = cal.data.sync_mode === "two_way";
   const byEvent = new Map(linkRows.filter((l) => l.calendar_id === cal.id).map((l) => [l.google_event_id, l]));
   const changes: Omit<Change, "hlc">[] = [];
   const seen = new Set<string>();
-  const today = todayIn(tz);
+  const today = todayIn(userTz);
 
   for (const ev of items) {
     const rid = eventRecordId(cal.id, ev.id);
     const stored = recs.event!.get(rid);
-    const rec = eventToRecord(ev, cal.id, tz);
+    const rec = eventToRecord(ev, cal.id, userTz);
     const link = byEvent.get(ev.id);
     if (!rec) {
       if (stored && !stored.deleted) changes.push({ entity: "event", id: rid, fields: { deleted: true } });
@@ -262,7 +264,10 @@ async function pullCalendar(
     if (Object.keys(diff).length) changes.push({ entity: "event", id: rid, fields: diff });
 
     if (!link || !twoWay) continue;
-    const google = eventSnapshot(ev, tz);
+    // Read Hours' own event in the zone it was written in, so a zone change alone is not a "move".
+    const linkTz = link.snapshot.tz ?? tz;
+    const read = eventSnapshot(ev, linkTz);
+    const google = read ? { ...read, tz: linkTz } : null;
     const taskRec = recs.task!.get(link.task_id);
     if (!google || !taskRec || taskRec.deleted) continue;
     const task = asEntity<Task>(taskRec);
@@ -364,6 +369,13 @@ async function pushTasks(userId: string, recs: Records, accounts: AccountRow[], 
   const linkRows = await links(userId);
   const byTask = new Map(linkRows.map((l) => [l.task_id, l]));
   const tzOf = new Map(accounts.map((a) => [a.account_id, a.time_zone]));
+  // Older links have no zone: they were written in their account's zone.
+  for (const l of linkRows) {
+    if (l.snapshot.tz) continue;
+    const c = ctx.calendars.get(l.calendar_id);
+    const accTz = c ? tzOf.get(c.account) : undefined;
+    if (accTz) l.snapshot = { ...l.snapshot, tz: accTz };
+  }
   const taskChanges: Omit<Change, "hlc">[] = [];
 
   const calInfo = (calId: string) => {
@@ -375,8 +387,9 @@ async function pushTasks(userId: string, recs: Records, accounts: AccountRow[], 
   const create = async (task: Task, calId: string, snapshot: EventSnapshot) => {
     const info = calInfo(calId);
     if (!info) return;
-    const ev = await insertEvent(info.token, info.google, eventBody(snapshot, task.id, info.tz));
-    await saveLink(userId, { task_id: task.id, calendar_id: calId, google_event_id: ev.id, snapshot });
+    const saved = { ...snapshot, tz: snapshot.tz ?? info.tz };
+    const ev = await insertEvent(info.token, info.google, eventBody(saved, task.id, info.tz));
+    await saveLink(userId, { task_id: task.id, calendar_id: calId, google_event_id: ev.id, snapshot: saved });
     taskChanges.push({ entity: "task", id: task.id, fields: { google_event_id: ev.id } });
   };
   const remove = async (task: Task | undefined, taskId: string, calId: string, eventId: string) => {
@@ -410,8 +423,9 @@ async function pushTasks(userId: string, recs: Records, accounts: AccountRow[], 
         const info = calInfo(plan.calendar);
         if (!info) continue;
         try {
-          await patchEvent(info.token, info.google, plan.eventId, eventBody(plan.snapshot, id, info.tz));
-          await saveLink(userId, { ...link!, snapshot: plan.snapshot });
+          const saved = { ...plan.snapshot, tz: plan.snapshot.tz ?? info.tz };
+          await patchEvent(info.token, info.google, plan.eventId, eventBody(saved, id, info.tz));
+          await saveLink(userId, { ...link!, snapshot: saved });
         } catch (e) {
           // Gone from Google without us seeing it (e.g. a To Google calendar): create it again.
           if (e instanceof GoogleError && (e.status === 404 || e.status === 410)) await create(task, plan.calendar, plan.snapshot);

@@ -1,7 +1,8 @@
 // Settings › Notifications: quiet hours, optional summaries and the Close the day prompt.
 
-import { formatTime, toTimeStr } from "@hours/shared";
+import { formatTime, toTimeStr, zoneCity } from "@hours/shared";
 import { FOREVER, pauseNotifications, resumeNotifications, tomorrowAt, usePausedUntil } from "../../data/devicePrefs.ts";
+import { homeZone, setHomeZone, useZone } from "../../data/timezone.ts";
 import { Group, RadioPills, Row, SectionHead, Toggle, saveSettings, useSettings } from "./parts.tsx";
 
 /** "Paused until 4:30 pm", "Paused until tomorrow, 8 am", "Paused until you turn them back on". */
@@ -46,6 +47,7 @@ export function NotificationsSection() {
       <SectionHead title="Notifications" intro="Reminders are scheduled on each device. Quiet hours silence everything, everywhere." />
 
       <ThisDevice />
+      <TimeZone />
 
       <Group label="Quiet hours">
         <Row
@@ -100,3 +102,28 @@ export function NotificationsSection() {
     </>
   );
 }
+
+/** How Hours handles travel, and this device's home zone. */
+function TimeZone() {
+  const { zone, away } = useZone();
+  return (
+    <Group label="Time zone">
+      <Row
+        title={away ? `You’re in ${zoneCity(zone)} time` : `${zoneCity(zone)} time`}
+        hint={
+          away
+            ? `This device’s home is ${zoneCity(homeZone())}. Meetings show in local time; tasks, habits and reminders keep their clock times (gym at 6 is 6 pm here). Tasks on your calendar move with you.`
+            : "When you travel, meetings show in local time and tasks, habits and reminders keep their clock times, so meds at 9 means 9 am wherever you are."
+        }
+        last
+      >
+        {away && (
+          <button type="button" className="pill" onClick={() => setHomeZone(zone)}>
+            Make {zoneCity(zone)} home
+          </button>
+        )}
+      </Row>
+    </Group>
+  );
+}
+

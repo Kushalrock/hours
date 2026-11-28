@@ -14,6 +14,7 @@ import { logHabit, toggleDone } from "../data/actions.ts";
 import { buildDay, withPastEventsDone } from "../data/day.ts";
 import { useUpcomingReminders } from "../data/reminders.ts";
 import { usePausedUntil } from "../data/devicePrefs.ts";
+import { useZoneWatch } from "../data/timezone.ts";
 import { store, useStoreVersion } from "../data/store.ts";
 import { openQuickAdd } from "../components/QuickAddSheet.tsx";
 import { useTheme } from "../theme/theme.tsx";
@@ -85,6 +86,7 @@ export function NativeHost() {
   const upcoming = useUpcomingReminders();
   const native = shell() !== "web";
   const paused = usePausedUntil();
+  useZoneWatch();
 
   // Desktop: the OS-wide Ctrl/Cmd+K shortcut.
   useEffect(() => onOpenCommandBar(() => setCommandOpen(true)), [setCommandOpen]);

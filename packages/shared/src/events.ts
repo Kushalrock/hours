@@ -58,3 +58,70 @@ export function eventDayPosition(e: EventDays, day: DateStr): { index: number; t
   const index = Math.round((toMs(day) - toMs(e.date)) / 86_400_000) + 1;
   return { index, total };
 }
+
+/** Local date and time of an instant in a time zone (the device's own zone when `timeZone` is omitted). */
+export function zonedParts(instant: Date, timeZone?: string): { date: DateStr; time: string } {
+  const f = new Intl.DateTimeFormat("en-CA", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  const p = Object.fromEntries(f.formatToParts(instant).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/** The current zone of this device, e.g. "Asia/Tokyo". */
+export function deviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+/** The runtime's canonical name for a zone, so aliases compare equal (Asia/Calcutta = Asia/Kolkata). */
+export function canonicalZone(tz: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions().timeZone;
+  } catch {
+    return tz;
+  }
+}
+
+/** Minutes east of UTC for a zone at an instant. */
+function offsetAt(tz: string, at: Date): number {
+  const p = zonedParts(at, tz);
+  const local = Date.UTC(+p.date.slice(0, 4), +p.date.slice(5, 7) - 1, +p.date.slice(8, 10), +p.time.slice(0, 2), +p.time.slice(3, 5));
+  return Math.round((local - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000);
+}
+
+/**
+ * True when two zone names are the same zone for display: equal names, aliases the runtime
+ * canonicalises (Asia/Calcutta = Asia/Kolkata), or the same UTC offset now and across the year.
+ */
+export function sameZone(a: string, b: string): boolean {
+  if (a === b || canonicalZone(a) === canonicalZone(b)) return true;
+  try {
+    const y = new Date().getUTCFullYear();
+    return [new Date(), new Date(Date.UTC(y, 0, 15)), new Date(Date.UTC(y, 6, 15))].every((d) => offsetAt(a, d) === offsetAt(b, d));
+  } catch {
+    return false;
+  }
+}
+
+const RENAMED: Record<string, string> = { Calcutta: "Kolkata", Saigon: "Ho Chi Minh", Kiev: "Kyiv", Rangoon: "Yangon", Katmandu: "Kathmandu" };
+
+/** "Asia/Tokyo" → "Tokyo", "America/New_York" → "New York". */
+export function zoneCity(timeZone: string): string {
+  const city = (timeZone.split("/").pop() ?? timeZone).replace(/_/g, " ");
+  return RENAMED[city] ?? city;
+}
+
+/**
+ * A timed event's date and times in `timeZone` (device zone by default), from its exact instants.
+ * Events without instants (older records, all-day events) are returned unchanged.
+ */
+export function localizeEvent<T extends Pick<CalendarEvent, "date" | "end_date" | "start_time" | "end_time" | "all_day" | "start_at" | "end_at">>(e: T, timeZone?: string): T {
+  if (e.all_day || !e.start_at) return e;
+  const s = zonedParts(new Date(e.start_at), timeZone);
+  const end = e.end_at ? zonedParts(new Date(e.end_at), timeZone) : s;
+  return { ...e, date: s.date, start_time: s.time, end_date: end.date > s.date ? end.date : null, end_time: end.time };
+}

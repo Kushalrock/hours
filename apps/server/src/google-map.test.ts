@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { newTask, type Task } from "@hours/shared";
 import {
   decideTimeChange, eventBody, eventRecordId, eventSnapshot, eventToRecord, localParts, planTaskPush, taskSnapshot,
-  taskTimeFromSnapshot, unscheduledFields, type TaskEventLink,
+  taskTimeFromSnapshot, unscheduledFields, validZone, type EventSnapshot, type TaskEventLink,
 } from "./google-map.ts";
 
 const settings = { completed_event: "mark_done" as const, default_duration: 30 };
@@ -103,5 +103,30 @@ describe("two-way decisions", () => {
   test("event snapshot", () => {
     expect(eventSnapshot({ id: "e", summary: "A", start: { dateTime: "2026-11-27T16:00:00+00:00" }, end: { dateTime: "2026-11-27T17:00:00+00:00" } }, "UTC"))
       .toEqual({ summary: "A", description: "", start: "2026-11-27T16:00", end: "2026-11-27T17:00" });
+  });
+});
+
+describe("travel", () => {
+  const base = { completed_event: "mark_done" as const, default_duration: 30 };
+  const task = { ...newTask({ title: "Gym", date: "2026-12-02", start_time: "18:00", duration: 60 }), updated_at: "" } as Task;
+
+  test("moving to another zone re-writes synced tasks at the same wall-clock time there", () => {
+    const home = taskSnapshot(task, { ...base, time_zone: "Asia/Kolkata" })!;
+    const link = { calendar_id: "c", google_event_id: "g", snapshot: home };
+    expect(planTaskPush(task, true, "c", link, { ...base, time_zone: "Asia/Kolkata" })).toEqual({ kind: "none" });
+    const plan = planTaskPush(task, true, "c", link, { ...base, time_zone: "Asia/Tokyo" });
+    expect(plan.kind).toBe("update");
+    const body = eventBody((plan as { snapshot: EventSnapshot }).snapshot, task.id, "Asia/Kolkata");
+    expect(body.start).toEqual({ dateTime: "2026-12-02T18:00:00", timeZone: "Asia/Tokyo" });
+  });
+
+  test("meetings carry exact instants so devices can show local times", () => {
+    const r = eventToRecord({ id: "m", start: { dateTime: "2026-11-27T09:30:00Z" }, end: { dateTime: "2026-11-27T10:00:00Z" } }, "c", "Asia/Kolkata");
+    expect(r).toMatchObject({ start_at: "2026-11-27T09:30:00.000Z", end_at: "2026-11-27T10:00:00.000Z" });
+  });
+
+  test("bad zone names in settings are ignored", () => {
+    expect(validZone("Mars/Olympus")).toBeNull();
+    expect(taskSnapshot(task, { ...base, time_zone: "Mars/Olympus" })!.tz).toBeUndefined();
   });
 });

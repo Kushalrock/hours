@@ -27,6 +27,8 @@ Screens: `design/designs/*.html` (open in browser; inline styles are the spec). 
 - Category detail is not in main nav. Opens from: Projects category heading, any category chip/dot, Review "Where the hours went", filter pills (right-click / long-press), command bar ("go to Work"), Settings › Categories rows.
 - Android tablets are first-class: layout switches on width, not device type. ≤ 720 px = compact phone layout; wider (tablets, foldables, large phones in landscape) = desktop layouts.
 - Ambient display (desktop + tablet): fullscreen, keep-awake, touch actions, burn-in drift (few px every few minutes), night dimming + theme by time of day (overrides the device theme only while ambient is open), quiet reminder line + soft chime, optional start on charge (DreamService) / start on launch. Settings › Ambient display holds these (per device).
+- Time zones / travel: tasks, habits and reminders are wall-clock (floating) — "gym at 6" is 6 pm wherever you are. Google meetings are fixed instants (`event.start_at/end_at`) shown in each device's current zone (store transform in `apps/web/src/data/timezone.ts`). The actively used device writes its zone to `settings.time_zone`; the server writes tasks to Google in that zone. Compare zones with `sameZone()` (aliases like Asia/Calcutta).
+- Notifications can be paused per device (`apps/web/src/data/devicePrefs.ts`), so only one device reminds you.
 - TickTick import is optional (milestone 9, after the assistant). Never an onboarding step; at most an "Import" link in Settings › Data.
 
 ## Layout

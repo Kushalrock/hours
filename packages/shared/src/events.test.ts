@@ -35,3 +35,29 @@ describe("events across midnight and several days", () => {
     expect(eventCoversDay(allDay("2026-11-27", null), "2026-11-27")).toBe(true);
   });
 });
+
+import { localizeEvent, zoneCity } from "./events.ts";
+describe("time zones", () => {
+  test("a meeting shows at the local time of wherever the device is", () => {
+    const e = { date: "2026-11-27", end_date: null, start_time: "15:00", end_time: "15:30", all_day: false, start_at: "2026-11-27T09:30:00Z", end_at: "2026-11-27T10:00:00Z" };
+    expect(localizeEvent(e, "Asia/Kolkata")).toMatchObject({ date: "2026-11-27", start_time: "15:00", end_time: "15:30", end_date: null });
+    expect(localizeEvent(e, "Asia/Tokyo")).toMatchObject({ date: "2026-11-27", start_time: "18:30", end_time: "19:00" });
+    // In New York the same meeting is early morning, still the same date.
+    expect(localizeEvent(e, "America/New_York")).toMatchObject({ date: "2026-11-27", start_time: "04:30" });
+    // Late meeting crosses midnight in Tokyo.
+    const late = { ...e, start_at: "2026-11-27T14:30:00Z", end_at: "2026-11-27T16:00:00Z" };
+    expect(localizeEvent(late, "Asia/Tokyo")).toMatchObject({ date: "2026-11-27", start_time: "23:30", end_date: "2026-11-28", end_time: "01:00" });
+  });
+  test("older records without instants are unchanged; city names", () => {
+    const e = { date: "2026-11-27", end_date: null, start_time: "15:00", end_time: "15:30", all_day: false };
+    expect(localizeEvent(e, "Asia/Tokyo")).toBe(e);
+    expect(zoneCity("America/New_York")).toBe("New York");
+  });
+});
+
+import { sameZone } from "./events.ts";
+test("zone aliases are the same zone, and old names read as current ones", () => {
+  expect(sameZone("Asia/Calcutta", "Asia/Kolkata")).toBe(true);
+  expect(sameZone("Asia/Tokyo", "Asia/Kolkata")).toBe(false);
+  expect(zoneCity("Asia/Calcutta")).toBe("Kolkata");
+});

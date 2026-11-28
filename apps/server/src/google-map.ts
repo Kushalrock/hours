@@ -29,6 +29,19 @@ export interface EventSnapshot {
   /** `YYYY-MM-DDTHH:MM` */
   start: string;
   end: string;
+  /** Zone `start`/`end` are written in. Missing on older links (the account's zone was used). */
+  tz?: string;
+}
+
+/** The zone name if the runtime knows it, else null (guards against bad values in synced settings). */
+export function validZone(tz: string | null | undefined): string | null {
+  if (!tz) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return null;
+  }
 }
 
 export interface TaskEventLink {
@@ -79,6 +92,8 @@ export function eventToRecord(ev: GEvent, calendarId: string, timeZone: string):
     google_event_id: ev.id,
     title: ev.summary?.trim() || "Untitled event",
     owned_by_hours: !!ev.extendedProperties?.private?.[TASK_ID_PROPERTY],
+    start_at: null as string | null,
+    end_at: null as string | null,
   };
   if (ev.start.date) {
     // Google's all-day end date is exclusive: a one-day event ends the next day.
@@ -91,7 +106,10 @@ export function eventToRecord(ev: GEvent, calendarId: string, timeZone: string):
   const [sd, st] = s.split("T") as [string, string];
   const [ed, et] = e.split("T") as [string, string];
   // Events running past midnight keep their real end; views show them on every day they cover.
-  return { ...base, date: sd, end_date: ed > sd ? ed : null, start_time: st, end_time: et, all_day: false };
+  // Exact instants let every device show the meeting in its own time zone (travel).
+  const startAt = new Date(ev.start.dateTime!).toISOString();
+  const endAt = ev.end?.dateTime ? new Date(ev.end.dateTime).toISOString() : startAt;
+  return { ...base, date: sd, end_date: ed > sd ? ed : null, start_time: st, end_time: et, all_day: false, start_at: startAt, end_at: endAt };
 }
 
 /** Fields of an `event` record that differ from what is stored (empty when nothing changed). */
@@ -116,7 +134,7 @@ function stampMinutes(a: string, b: string): number {
 }
 
 /** The event Hours wants in Google for a scheduled task. */
-export function taskSnapshot(t: Task, settings: Pick<Settings, "completed_event" | "default_duration">): EventSnapshot | null {
+export function taskSnapshot(t: Task, settings: Pick<Settings, "completed_event" | "default_duration" | "time_zone">): EventSnapshot | null {
   if (!t.date || !t.start_time) return null;
   const duration = t.duration && t.duration > 0 ? t.duration : settings.default_duration > 0 ? settings.default_duration : 30;
   const done = !!t.completed_at && settings.completed_event === "mark_done";
@@ -125,6 +143,8 @@ export function taskSnapshot(t: Task, settings: Pick<Settings, "completed_event"
     description: t.notes ?? "",
     start: `${t.date}T${t.start_time}`,
     end: addMinutesStamp(t.date, t.start_time, duration),
+    // Tasks keep wall-clock times and are written in the zone you are in now.
+    ...(validZone(settings.time_zone) ? { tz: settings.time_zone! } : {}),
   };
 }
 
@@ -137,7 +157,8 @@ export function eventSnapshot(ev: GEvent, timeZone: string): EventSnapshot | nul
 }
 
 export function sameSnapshot(a: EventSnapshot, b: EventSnapshot): boolean {
-  return a.summary === b.summary && a.description === b.description && a.start === b.start && a.end === b.end;
+  const sameZone = !a.tz || !b.tz || a.tz === b.tz;
+  return a.summary === b.summary && a.description === b.description && a.start === b.start && a.end === b.end && sameZone;
 }
 
 /** Request body for creating or updating a task's event. */
@@ -145,8 +166,8 @@ export function eventBody(s: EventSnapshot, taskId: string, timeZone: string) {
   return {
     summary: s.summary,
     description: s.description,
-    start: { dateTime: `${s.start}:00`, timeZone },
-    end: { dateTime: `${s.end}:00`, timeZone },
+    start: { dateTime: `${s.start}:00`, timeZone: s.tz ?? timeZone },
+    end: { dateTime: `${s.end}:00`, timeZone: s.tz ?? timeZone },
     extendedProperties: { private: { [TASK_ID_PROPERTY]: taskId } },
   };
 }
@@ -167,7 +188,7 @@ export function planTaskPush(
   wanted: boolean,
   target: string | null,
   link: TaskEventLink | undefined,
-  settings: Pick<Settings, "completed_event" | "default_duration">,
+  settings: Pick<Settings, "completed_event" | "default_duration" | "time_zone">,
 ): PushPlan {
   const snapshot = taskSnapshot(t, settings);
   const removeOnDone = !!t.completed_at && settings.completed_event === "delete";

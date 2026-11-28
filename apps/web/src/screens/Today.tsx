@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   addDays, dayName, daySentence, formatDuration, formatLongDate, formatLongDateStudy, formatTime,
-  fromDateStr, minutesOf, nowMinutes, progressLine, setProperNouns, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr,
+  fromDateStr, minutesOf, nowMinutes, progressLine, setProperNouns, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr, zoneCity,
   type DayItem,
 } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
@@ -12,6 +12,7 @@ import { AddBar } from "../components/AddBar.tsx";
 import { DayLine, type DayBlock, type DaySlot } from "../components/DayLine.tsx";
 import { HabitStrip } from "../components/HabitStrip.tsx";
 import { AllDayLine } from "../components/AllDayLine.tsx";
+import { useZone } from "../data/timezone.ts";
 import { SoftCircle } from "../components/SoftCircle.tsx";
 import { IconArrowRight } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
@@ -68,9 +69,12 @@ export function TodayScreen() {
       return h.slots.map((s) => ({ id: `${h.id}-${s}`, at: minutesOf(s), done: done.has(s), label: h.name.toLowerCase() }));
     });
 
-  const dateLine = phone
+  const { zone, away } = useZone();
+  const awayNote = away ? `  ·  ${zoneCity(zone)} time` : "";
+  const dateLine0 = phone
     ? `${dayName(day, true)} ${fromDateStr(day).getDate()} ${fromDateStr(day).toLocaleDateString("en-GB", { month: "short" })}  ·  ${formatTime(timeFromMinutes(nowMin), true)}`
     : `${study ? formatLongDateStudy(day) : formatLongDate(day)}  ·  ${formatTime(timeFromMinutes(nowMin), true)}`;
+  const dateLine = dateLine0 + awayNote;
 
   const onAsk = (q: string) => navigate(`/chat?q=${encodeURIComponent(q)}`);
 

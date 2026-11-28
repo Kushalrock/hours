@@ -3,7 +3,8 @@
 // person's own records and never write. Proposed changes go back to the client as cards.
 
 import { Hono, type Context } from "hono";
-import { addDays, defaultSettings, type DateStr, type Settings } from "@hours/shared";
+import { addDays, defaultSettings, localizeEvent, type CalendarEvent, type DateStr, type Settings } from "@hours/shared";
+import { validZone } from "./google-map.ts";
 import type { Env } from "./app.ts";
 import { asUser } from "./db.ts";
 import { allRecords } from "./sync.ts";
@@ -79,17 +80,25 @@ export function settingsFrom(data: Records): Settings {
 interface ClientContext {
   today: DateStr;
   nowMinute: number;
+  /** The device's time zone; meetings are shown to the model in it. */
+  tz: string | null;
+}
+
+/** Meetings in the asking device's zone (tasks keep their wall-clock times). */
+function localized(data: Records, tz: string | null): Records {
+  if (!tz) return data;
+  return { ...data, event: (data.event ?? []).map((e) => localizeEvent(e as unknown as CalendarEvent, tz) as unknown as (typeof data.event)[number]) };
 }
 
 function clientContext(raw: unknown): ClientContext {
-  const c = (raw ?? {}) as { today?: unknown; now?: unknown };
+  const c = (raw ?? {}) as { today?: unknown; now?: unknown; tz?: unknown };
   const today = typeof c.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.today) ? c.today : utcDay();
   let nowMinute = new Date().getUTCHours() * 60 + new Date().getUTCMinutes();
   if (typeof c.now === "string" && /^\d{2}:\d{2}$/.test(c.now)) {
     const [h, m] = c.now.split(":").map(Number);
     nowMinute = h! * 60 + m!;
   }
-  return { today, nowMinute };
+  return { today, nowMinute, tz: validZone(typeof c.tz === "string" ? c.tz : null) };
 }
 
 function systemPrompt(data: Records, settings: Settings, ctx: ClientContext): string {
@@ -326,7 +335,8 @@ export function assistantRoutes() {
     if (!messages.length || messages.at(-1)!.role !== "user") return c.json({ error: "Send at least one message." }, 400);
     try {
       const ai = await loadAiConfig(id);
-      const result = await converse({ userId: id, data: s.data, settings: s.settings, ai, job: "planning", messages, ctx: clientContext(body.context) });
+      const ctx = clientContext(body.context);
+      const result = await converse({ userId: id, data: localized(s.data, ctx.tz), settings: s.settings, ai, job: "planning", messages, ctx });
       return c.json({ ...result, usage: await usageToday(id) });
     } catch (e) {
       return fail(c, e);
@@ -345,7 +355,7 @@ export function assistantRoutes() {
     try {
       const ai = await loadAiConfig(id);
       const result = await converse({
-        userId: id, data: s.data, settings: s.settings, ai, job: p.job, ctx,
+        userId: id, data: localized(s.data, ctx.tz), settings: s.settings, ai, job: p.job, ctx,
         messages: [{ role: "user", content: p.text }], allowProposals: p.allowProposals, tools: p.tools,
       });
       const notes = kind === "noticed" ? result.reply.split("\n").map((l) => l.replace(/^[-*\d.\s]+/, "").trim()).filter(Boolean).slice(0, 3) : undefined;
