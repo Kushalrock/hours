@@ -9,6 +9,8 @@ import {
 import { sql } from "./db.ts";
 import { SyncError, pull, push, validateChanges } from "./sync.ts";
 import { exportRoutes } from "./export.ts";
+import { adminRoutes } from "./admin.ts";
+import { legalRoutes } from "./legal.ts";
 import { googlePublicRoutes, googleRoutes } from "./google.ts";
 import { assistantRoutes } from "./assistant.ts";
 import { remindersRoutes } from "./reminders.ts";
@@ -159,8 +161,11 @@ export function createApp(opts: { webDist?: string; corsOrigins?: string[] } = {
   authed.route("/", assistantRoutes());
   authed.route("/", remindersRoutes());
 
+  api.route("/", adminRoutes());
   api.route("/", authed);
   app.route("/api", api);
+  // Public About / Privacy / Terms pages (Google OAuth branding needs them without sign-in).
+  app.route("/", legalRoutes());
 
   if (opts.webDist) {
     // Hono's static handler resolves paths against the working directory.
