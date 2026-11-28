@@ -148,6 +148,37 @@ export async function cancelNativeReminders(): Promise<void> {
   if (shell() === "android") await android("cancelAll");
 }
 
+/**
+ * Android: hands the session to the native background worker, which fetches upcoming reminders
+ * from the server while the app is closed (so a reminder added on another device still rings).
+ * Pass the current session on every change; null, or a session that must still change its
+ * starting password, stops the worker. The token is stored with the Android Keystore.
+ * No-op elsewhere; never throws.
+ */
+export async function setBackgroundSession(session: { server: string; token: string; mustChangePassword?: boolean } | null): Promise<void> {
+  if (shell() !== "android") return;
+  const usable = session && session.server && session.token && !session.mustChangePassword;
+  try {
+    await android("setBackgroundSession", usable ? { server: session.server, token: session.token } : {});
+  } catch (e) {
+    console.error("Could not hand the session to background reminders", e);
+  }
+}
+
+/**
+ * Android: mirrors this device's notification pause (devicePrefs.ts) to the native side, so the
+ * background worker and the alarms respect it while the app is closed. Pass "forever", the ISO
+ * time the pause ends, or null when not paused. No-op elsewhere; never throws.
+ */
+export async function setNotificationsPaused(until: string | null): Promise<void> {
+  if (shell() !== "android") return;
+  try {
+    await android("setNotificationsPaused", until ? { until } : {});
+  } catch (e) {
+    console.error("Could not mirror the notification pause", e);
+  }
+}
+
 /** Android 12+: false when exact alarms are not allowed, so reminders may come a few minutes late. */
 export async function exactAlarmsAllowed(): Promise<boolean> {
   if (shell() !== "android") return true;

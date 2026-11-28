@@ -5,6 +5,7 @@ import { api, deviceName, loadSession, platform, saveSession, type SessionInfo }
 import { store } from "../data/store.ts";
 import { sync } from "../data/sync.ts";
 import { ensureSetup } from "../data/actions.ts";
+import { setBackgroundSession } from "../native/bridge.ts";
 
 type Status = "loading" | "signed_out" | "must_change" | "ready";
 
@@ -27,6 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return !s ? "signed_out" : s.mustChangePassword ? "must_change" : "loading";
   });
   const [firstSyncDone, setFirstSyncDone] = useState(false);
+
+  // Android: let the background reminder job use this session (stops it when signed out).
+  useEffect(() => void setBackgroundSession(session), [session]);
 
   const signOutLocal = useCallback(async (wipe: boolean) => {
     sync.stop();

@@ -3,7 +3,7 @@
 
 import { createUser, findUserByEmail, listUsers, removeUser, resetPassword } from "./accounts.ts";
 import { migrate } from "./migrate.ts";
-import { sql } from "./db.ts";
+import { prepareRls, sql } from "./db.ts";
 
 const USAGE = `Usage:
   hours user add <email>             Create an account with a starting password
@@ -28,6 +28,7 @@ async function main(argv: string[]): Promise<number> {
     return group ? 1 : 0;
   }
   await migrate();
+  await prepareRls();
   switch (cmd) {
     case "add": {
       if (!email || !/^[^@\s]+@[^@\s]+$/.test(email)) { console.error("Give a valid email."); return 1; }

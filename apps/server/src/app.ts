@@ -11,6 +11,7 @@ import { SyncError, pull, push, validateChanges } from "./sync.ts";
 import { exportRoutes } from "./export.ts";
 import { googlePublicRoutes, googleRoutes } from "./google.ts";
 import { assistantRoutes } from "./assistant.ts";
+import { remindersRoutes } from "./reminders.ts";
 
 export type Env = { Variables: { user: User; session: SessionRow } };
 
@@ -156,6 +157,7 @@ export function createApp(opts: { webDist?: string; corsOrigins?: string[] } = {
   authed.route("/", googleRoutes());
   api.route("/", googlePublicRoutes());
   authed.route("/", assistantRoutes());
+  authed.route("/", remindersRoutes());
 
   api.route("/", authed);
   app.route("/api", api);

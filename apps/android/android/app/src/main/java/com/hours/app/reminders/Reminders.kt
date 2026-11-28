@@ -34,15 +34,35 @@ object Reminders {
         return alarmManager(context).canScheduleExactAlarms()
     }
 
-    /** Replaces every scheduled reminder with this list. Returns how many were scheduled. */
+    /**
+     * Replaces every scheduled reminder with this list. Returns how many were scheduled. Both the
+     * open app and the background worker call this; reminder ids are stable per fire, so the same
+     * fire planned by both is one alarm, never two.
+     *
+     * With keepSnoozed, reminders snoozed from a notification that are still ahead and not in the
+     * new list are kept. The background worker uses it: a snooze is native only, so the server's
+     * list never contains it.
+     */
     @Synchronized
-    fun replaceAll(context: Context, reminders: JSONArray): Int {
-        cancelStored(context)
+    fun replaceAll(context: Context, reminders: JSONArray, keepSnoozed: Boolean = false): Int {
         val now = System.currentTimeMillis()
+        val snoozed = if (keepSnoozed) {
+            val old = load(context)
+            (0 until old.length()).mapNotNull { old.optJSONObject(it) }
+                .filter { it.optBoolean("snoozed") && it.optLong("at") > now }
+        } else emptyList()
+        cancelStored(context)
         val kept = JSONArray()
+        val ids = HashSet<String>()
         for (i in 0 until reminders.length()) {
             val r = reminders.optJSONObject(i) ?: continue
-            if (r.optString("id").isEmpty() || r.optLong("at") <= now) continue
+            val id = r.optString("id")
+            if (id.isEmpty() || r.optLong("at") <= now || !ids.add(id)) continue
+            kept.put(r)
+            setAlarm(context, r)
+        }
+        for (r in snoozed) {
+            if (!ids.add(r.optString("id"))) continue
             kept.put(r)
             setAlarm(context, r)
         }

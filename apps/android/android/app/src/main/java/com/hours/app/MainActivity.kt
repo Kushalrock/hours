@@ -9,6 +9,7 @@ import android.webkit.WebView
 import androidx.core.content.ContextCompat
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.WebViewListener
+import com.hours.app.reminders.BackgroundReminders
 import org.json.JSONObject
 
 /**
@@ -48,6 +49,21 @@ class MainActivity : BridgeActivity() {
         ContextCompat.registerReceiver(
             this, powerReceiver, IntentFilter(Intent.ACTION_POWER_CONNECTED), ContextCompat.RECEIVER_NOT_EXPORTED
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        BackgroundReminders.appVisible = true
+    }
+
+    /**
+     * Leaving the screen: from now on the background worker keeps reminders up to date. The short
+     * delay lets the web layer push its last changes first, so the server plans from them.
+     */
+    override fun onStop() {
+        BackgroundReminders.appVisible = false
+        BackgroundReminders.runSoon(applicationContext, delaySeconds = 30)
+        super.onStop()
     }
 
     override fun onDestroy() {

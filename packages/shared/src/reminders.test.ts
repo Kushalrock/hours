@@ -174,6 +174,74 @@ describe("helpers", () => {
   });
 });
 
+describe("planning for a given time zone", () => {
+  // Zones that differ from the runtime's, so these pass on a UTC server and on a laptop alike.
+  const utc = (y: number, mo: number, d: number, h: number, mi = 0) => Date.UTC(y, mo - 1, d, h, mi);
+  const tokyoDay = { from: utc(2026, 11, 26, 15), to: utc(2026, 11, 27, 15) }; // 27 Nov in Tokyo (UTC+9)
+
+  test("localMs reads the date and time in the zone", () => {
+    expect(localMs(DAY, 15 * 60 + 30, "Asia/Tokyo")).toBe(utc(2026, 11, 27, 6, 30));
+    expect(localMs(DAY, 25 * 60, "Asia/Tokyo")).toBe(utc(2026, 11, 27, 16)); // 01:00 the next day
+    expect(localMs(DAY, 9 * 60, "UTC")).toBe(utc(2026, 11, 27, 9));
+  });
+
+  test("task reminders use the zone's wall clock", () => {
+    const t = task({ title: "Design sync", date: DAY, start_time: "15:30" });
+    const r = rule({ target_type: "task", target: "t1", kind: "relative", offset: 15 });
+    const plan = planReminders({ ...input({ tasks: [t], reminders: [r] }), ...tokyoDay, timeZone: "Asia/Tokyo" });
+    expect(plan.map((p) => p.at)).toEqual([utc(2026, 11, 27, 6, 15)]);
+  });
+
+  test("an absolute time without an offset is read in the zone; one with Z is exact", () => {
+    const t = task({ title: "Call", date: DAY });
+    const floating = rule({ id: "r1", target_type: "task", target: "t1", kind: "absolute", time: "2026-11-27T09:00:00" });
+    const exact = rule({ id: "r2", target_type: "task", target: "t1", kind: "absolute", time: "2026-11-27T02:00:00.000Z" });
+    const plan = planReminders({ ...input({ tasks: [t], reminders: [floating, exact] }), ...tokyoDay, timeZone: "Asia/Tokyo" });
+    expect(plan.map((p) => [p.reminder, p.at])).toEqual([["r1", utc(2026, 11, 27, 0)], ["r2", utc(2026, 11, 27, 2)]]);
+  });
+
+  test("habit windows, slots and quiet hours follow the zone", () => {
+    const water = habit({ name: "Water", kind: "counter", target: 8 });
+    const r = rule({ target_type: "habit", target: "h1", kind: "interval", offset: 180, window_start: "09:00", window_end: "21:00" });
+    const plan = planReminders({
+      ...input({ habits: [water], reminders: [r], quietHours: { start: "18:00", end: "08:00" } }), ...tokyoDay, timeZone: "Asia/Tokyo",
+    });
+    // 09:00, 12:00 and 15:00 in Tokyo; 18:00 and 21:00 fall in quiet hours.
+    expect(plan.map((p) => p.at)).toEqual([utc(2026, 11, 27, 0), utc(2026, 11, 27, 3), utc(2026, 11, 27, 6)]);
+    expect(inQuietHours(utc(2026, 11, 27, 14), { start: "22:00", end: "07:00" }, "Asia/Tokyo")).toBe(true); // 23:00 Tokyo
+    expect(inQuietHours(utc(2026, 11, 27, 3), { start: "22:00", end: "07:00" }, "Asia/Tokyo")).toBe(false); // 12:00 Tokyo
+  });
+
+  test("a slot keeps its wall-clock time across a daylight saving change", () => {
+    const meds = habit({ name: "Meds", kind: "slots", slots: ["09:00"] });
+    const r = rule({ target_type: "habit", target: "h1", kind: "slot_follow_up", offset: null });
+    // New York leaves daylight saving time on 1 November 2026.
+    const plan = planReminders({
+      ...input({ habits: [meds], reminders: [r] }), from: utc(2026, 10, 31, 4), to: utc(2026, 11, 2, 5), timeZone: "America/New_York",
+    });
+    expect(plan.map((p) => p.at)).toEqual([utc(2026, 10, 31, 13), utc(2026, 11, 1, 14)]);
+  });
+
+  test("stillDue reads the fire's day in the zone", () => {
+    const meds = habit({ name: "Meds", kind: "slots", slots: ["08:00"] });
+    // 08:00 on 27 Nov in Tokyo is 23:00 on 26 Nov in UTC.
+    const f = { key: "k", reminder: "r1", target_type: "habit" as const, target: "h1", at: utc(2026, 11, 26, 23), slot: "08:00", title: "Meds", body: "", actions: [] };
+    const logged: HabitLog = {
+      id: "l", updated_at: "", deleted: false, habit: "h1", logged_at: new Date(utc(2026, 11, 26, 23, 5)).toISOString(), date: DAY, count: 1, slot: "08:00",
+    };
+    expect(stillDue(f, [], [meds], [logged], "Asia/Tokyo")).toBe(false);
+  });
+
+  test("without a zone the runtime's zone is used, as before", () => {
+    const meds = habit({ name: "Meds", kind: "slots", slots: ["09:00", "14:00"] });
+    const r = rule({ target_type: "habit", target: "h1", kind: "slot_follow_up", offset: 30 });
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const a = planReminders(input({ habits: [meds], reminders: [r] }));
+    const b = planReminders({ ...input({ habits: [meds], reminders: [r] }), timeZone: zone });
+    expect(b).toEqual(a);
+  });
+});
+
 describe("habit view", () => {
   test("schedule and target in words", () => {
     expect(describeSchedule({ schedule: { type: "daily" } })).toBe("Every day");

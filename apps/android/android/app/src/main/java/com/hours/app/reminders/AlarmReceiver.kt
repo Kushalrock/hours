@@ -18,6 +18,8 @@ class AlarmReceiver : BroadcastReceiver() {
         if (intent.action != Reminders.ACTION_FIRE) return
         val raw = intent.getStringExtra(Reminders.EXTRA_REMINDER) ?: return
         val reminder = try { JSONObject(raw) } catch (e: Exception) { return }
+        // Notifications paused on this device (another device does the reminding).
+        if (BackgroundReminders.isPaused(context)) return
         post(context, reminder)
     }
 

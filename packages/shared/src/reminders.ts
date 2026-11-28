@@ -12,11 +12,14 @@
 // - Habit, slot (`slot_follow_up`): at each slot not yet logged, plus an optional follow-up
 //   `offset` minutes (15 or 30) later if still not logged.
 // - Quiet hours silence everything. A snooze moves the next fire of that reminder.
+//
+// Wall-clock maths ("09:00 on 27 November") uses the runtime's local zone by default. Pass
+// `timeZone` (an IANA name) to plan for another zone, for example on the server, which runs in UTC.
 
 import type { CalendarEvent, DateStr, Habit, HabitLog, Reminder, Settings, Task, TimeStr } from "./types.ts";
 import { addDays, formatTime, fromDateStr, minutesOf, mondayOf, toDateStr } from "./time.ts";
 import { countOn, dayMet, isScheduledOn, slotsLogged } from "./habits.ts";
-import { eventSpanOn } from "./events.ts";
+import { eventSpanOn, instantOf } from "./events.ts";
 
 /**
  * Optional reminder fields beyond the base entity. Records store any field, so these sync like
@@ -64,6 +67,11 @@ export interface PlanInput {
   /** Calendar events, used for "quiet during meetings". */
   events?: CalendarEvent[];
   quietHours?: Settings["quiet_hours"];
+  /**
+   * IANA zone that "local" means for wall-clock times (task dates and times, habit windows and
+   * slots, quiet hours, ISO times without an offset). Default: the runtime's own zone.
+   */
+  timeZone?: string;
 }
 
 export const DEFAULT_INTERVAL = 90;
@@ -75,30 +83,71 @@ const MAX_FIRES = 200;
 
 const MIN = 60_000;
 
-/** Epoch ms for a local date and minutes since midnight (minutes may exceed a day). */
-export function localMs(day: DateStr, minutes: number): number {
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Wall-clock date and minutes since midnight of an instant in a zone (one cached formatter per zone). */
+function zonedWall(ms: number, timeZone: string): { date: DateStr; minutes: number } {
+  let f = formatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-CA", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    formatters.set(timeZone, f);
+  }
+  const p: Record<string, string> = {};
+  for (const x of f.formatToParts(new Date(ms))) p[x.type] = x.value;
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+/**
+ * Epoch ms for a local date and minutes since midnight (minutes may exceed a day). Local means the
+ * runtime's zone, or `timeZone` when given.
+ */
+export function localMs(day: DateStr, minutes: number, timeZone?: string): number {
+  if (timeZone) {
+    const whole = Math.floor(minutes / 1440);
+    const rest = minutes - whole * 1440;
+    const time = `${String(Math.floor(rest / 60)).padStart(2, "0")}:${String(rest % 60).padStart(2, "0")}`;
+    return instantOf(whole ? addDays(day, whole) : day, time, timeZone).getTime();
+  }
   const d = fromDateStr(day);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, minutes).getTime();
 }
 
-function minutesOfDay(ms: number): number {
+function minutesOfDay(ms: number, timeZone?: string): number {
+  if (timeZone) return zonedWall(ms, timeZone).minutes;
   const d = new Date(ms);
   return d.getHours() * 60 + d.getMinutes();
 }
 
+/** Local date of an instant (the runtime's zone, or `timeZone` when given). */
+function dateOf(ms: number, timeZone?: string): DateStr {
+  return timeZone ? zonedWall(ms, timeZone).date : toDateStr(new Date(ms));
+}
+
+/**
+ * Parses an ISO datetime. One without "Z" or an offset is a wall-clock time: it is read in
+ * `timeZone` when given, otherwise in the runtime's zone (as Date.parse does).
+ */
+function parseIso(s: string, timeZone?: string): number {
+  const m = timeZone ? /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(s) : null;
+  if (m) return localMs(m[1]!, Number(m[2]) * 60 + Number(m[3]), timeZone);
+  return Date.parse(s);
+}
+
 /** True when a moment falls inside quiet hours. Handles ranges that cross midnight. */
-export function inQuietHours(ms: number, quiet: Settings["quiet_hours"] | undefined): boolean {
+export function inQuietHours(ms: number, quiet: Settings["quiet_hours"] | undefined, timeZone?: string): boolean {
   if (!quiet) return false;
-  const m = minutesOfDay(ms);
+  const m = minutesOfDay(ms, timeZone);
   const s = minutesOf(quiet.start);
   const e = minutesOf(quiet.end);
   if (s === e) return false;
   return s < e ? m >= s && m < e : m >= s || m < e;
 }
 
-function inMeeting(ms: number, events: CalendarEvent[]): boolean {
-  const day = toDateStr(new Date(ms));
-  const m = minutesOfDay(ms);
+function inMeeting(ms: number, events: CalendarEvent[], timeZone?: string): boolean {
+  const day = dateOf(ms, timeZone);
+  const m = minutesOfDay(ms, timeZone);
   return events.some((e) => {
     if (e.deleted) return false;
     const span = eventSpanOn(e, day);
@@ -136,10 +185,10 @@ function weekTargetMet(h: Habit, logs: HabitLog[], day: DateStr): boolean {
   return n >= h.schedule.times;
 }
 
-function daysInRange(from: number, to: number): DateStr[] {
+function daysInRange(from: number, to: number, timeZone?: string): DateStr[] {
   const out: DateStr[] = [];
-  let d = toDateStr(new Date(from));
-  const last = toDateStr(new Date(to));
+  let d = dateOf(from, timeZone);
+  const last = dateOf(to, timeZone);
   for (let i = 0; i < 400 && d <= last; i++) {
     out.push(d);
     d = addDays(d, 1);
@@ -147,21 +196,21 @@ function daysInRange(from: number, to: number): DateStr[] {
   return out;
 }
 
-function taskAnchor(t: Task): number | null {
+function taskAnchor(t: Task, timeZone?: string): number | null {
   if (!t.date) return null;
   const time = t.start_time ?? t.due_time;
   if (!time) return null;
-  return localMs(t.date, minutesOf(time));
+  return localMs(t.date, minutesOf(time), timeZone);
 }
 
 function planTask(r: ReminderRule, t: Task, input: PlanInput): PlannedReminder[] {
   if (t.completed_at) return [];
   let first: number | null = null;
   if (r.kind === "relative") {
-    const anchor = taskAnchor(t);
+    const anchor = taskAnchor(t, input.timeZone);
     if (anchor != null) first = anchor - (r.offset ?? 0) * MIN;
   } else if (r.kind === "absolute" && r.time) {
-    const ms = Date.parse(r.time);
+    const ms = parseIso(r.time, input.timeZone);
     if (!Number.isNaN(ms)) first = ms;
   }
   if (first == null) return [];
@@ -206,11 +255,11 @@ function planInterval(r: ReminderRule, h: Habit, input: PlanInput): PlannedRemin
   const stopWhenMet = r.stop_when_met ?? true;
   const out: PlannedReminder[] = [];
   // Start a day early so a window that crosses midnight is covered.
-  for (const day of daysInRange(input.from - 1440 * MIN, input.to)) {
+  for (const day of daysInRange(input.from - 1440 * MIN, input.to, input.timeZone)) {
     if (!isScheduledOn(h, day)) continue;
     if (stopWhenMet && (dayMet(h, input.logs, day) || weekTargetMet(h, input.logs, day))) continue;
-    const start = localMs(day, ws);
-    const end = localMs(day, we);
+    const start = localMs(day, ws, input.timeZone);
+    const end = localMs(day, we, input.timeZone);
     const last = skipAfterLog ? lastLogMs(input.logs, h.id, day) : null;
     // With "skip after log" the rhythm restarts at the last log; otherwise it is a fixed grid.
     let at = last != null && last >= start ? last + every * MIN : start;
@@ -236,13 +285,13 @@ function planSlots(r: ReminderRule, h: Habit, input: PlanInput): PlannedReminder
   if (h.kind !== "slots") return [];
   const follow = r.offset && r.offset > 0 ? r.offset : 0;
   const out: PlannedReminder[] = [];
-  for (const day of daysInRange(input.from - 1440 * MIN, input.to)) {
+  for (const day of daysInRange(input.from - 1440 * MIN, input.to, input.timeZone)) {
     if (!isScheduledOn(h, day)) continue;
     if (weekTargetMet(h, input.logs, day)) continue;
     const done = slotsLogged(input.logs, h.id, day);
     for (const slot of h.slots) {
       if (done.has(slot)) continue;
-      const base = localMs(day, minutesOf(slot));
+      const base = localMs(day, minutesOf(slot), input.timeZone);
       const times = follow ? [base, base + follow * MIN] : [base];
       times.forEach((at, i) => {
         if (at <= input.from || at > input.to) return;
@@ -284,10 +333,10 @@ export function planReminders(input: PlanInput): PlannedReminder[] {
       if (h && r.kind === "interval") fires = planInterval(r, h, input);
       else if (h && r.kind === "slot_follow_up") fires = planSlots(r, h, input);
     }
-    if (r.kind === "interval" && r.quiet_in_meetings) fires = fires.filter((f) => !inMeeting(f.at, events));
+    if (r.kind === "interval" && r.quiet_in_meetings) fires = fires.filter((f) => !inMeeting(f.at, events, input.timeZone));
 
     // A snooze drops fires before it ends and fires once when it ends.
-    const until = r.snoozed_until ? Date.parse(r.snoozed_until) : NaN;
+    const until = r.snoozed_until ? parseIso(r.snoozed_until, input.timeZone) : NaN;
     if (!Number.isNaN(until) && until > input.from) {
       fires = fires.filter((f) => f.at > until);
       if (until <= input.to) {
@@ -295,7 +344,7 @@ export function planReminders(input: PlanInput): PlannedReminder[] {
         if (sample) fires.unshift(sample);
       }
     }
-    out.push(...fires.filter((f) => f.at > input.from && f.at <= input.to && !inQuietHours(f.at, input.quietHours)));
+    out.push(...fires.filter((f) => f.at > input.from && f.at <= input.to && !inQuietHours(f.at, input.quietHours, input.timeZone)));
   }
   return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
 }
@@ -310,10 +359,10 @@ function sampleFor(r: ReminderRule, input: PlanInput, tasks: Map<string, Task>, 
   }
   const h = habits.get(r.target);
   if (!h) return undefined;
-  const day = toDateStr(new Date(until));
+  const day = dateOf(until, input.timeZone);
   if (h.kind === "slots") {
     const done = slotsLogged(input.logs, h.id, day);
-    const slot = h.slots.find((s) => !done.has(s) && localMs(day, minutesOf(s)) <= until) ?? null;
+    const slot = h.slots.find((s) => !done.has(s) && localMs(day, minutesOf(s), input.timeZone) <= until) ?? null;
     if (!slot) return undefined;
     return { key, reminder: r.id, target_type: "habit", target: h.id, at: until, slot, title: h.name, body: `${h.name} is not logged yet`, actions: ["took_it", "snooze"] };
   }
@@ -325,14 +374,14 @@ function sampleFor(r: ReminderRule, input: PlanInput, tasks: Map<string, Task>, 
  * Whether a fired reminder still asks for something: the task is open, the slot is not logged,
  * or the counter habit has had no log since the fire (and is not yet met).
  */
-export function stillDue(f: PlannedReminder, tasks: Task[], habits: Habit[], logs: HabitLog[]): boolean {
+export function stillDue(f: PlannedReminder, tasks: Task[], habits: Habit[], logs: HabitLog[], timeZone?: string): boolean {
   if (f.target_type === "task") {
     const t = tasks.find((x) => x.id === f.target);
     return !!t && !t.deleted && !t.completed_at;
   }
   const h = habits.find((x) => x.id === f.target);
   if (!h || h.deleted || h.archived) return false;
-  const day = toDateStr(new Date(f.at));
+  const day = dateOf(f.at, timeZone);
   if (f.slot) return !slotsLogged(logs, h.id, day).has(f.slot);
   if (dayMet(h, logs, day)) return false;
   const last = lastLogMs(logs, h.id, day);

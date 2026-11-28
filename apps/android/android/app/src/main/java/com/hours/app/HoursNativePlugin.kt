@@ -15,6 +15,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.hours.app.reminders.BackgroundReminders
 import com.hours.app.reminders.Reminders
 import com.hours.app.widget.WidgetStore
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,10 @@ class HoursNativePlugin : Plugin() {
     override fun load() {
         instance = this
         Reminders.ensureChannel(context)
+        // Make sure the background worker is scheduled for a session stored earlier (for example
+        // after an app update). Keystore access is kept off the main thread.
+        val appContext = context.applicationContext
+        scope.launch { BackgroundReminders.schedulePeriodic(appContext) }
     }
 
     override fun handleOnDestroy() {
@@ -62,6 +67,33 @@ class HoursNativePlugin : Plugin() {
     @PluginMethod
     fun cancelAll(call: PluginCall) {
         Reminders.cancelAll(context)
+        call.resolve()
+    }
+
+    /**
+     * Mirrors the web session so the background worker can fetch upcoming reminders while the app
+     * is closed. { server, token } stores it (encrypted) and starts the periodic worker; no server
+     * or token clears it and stops the worker.
+     */
+    @PluginMethod
+    fun setBackgroundSession(call: PluginCall) {
+        val server = call.getString("server")?.trim()?.trimEnd('/')
+        val token = call.getString("token")
+        try {
+            BackgroundReminders.setSession(
+                context,
+                if (server.isNullOrEmpty() || token.isNullOrEmpty()) null else BackgroundReminders.Session(server, token)
+            )
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("Could not store the session for background reminders", e)
+        }
+    }
+
+    /** This device's notification pause: "forever", an ISO time it ends, or null/absent when not paused. */
+    @PluginMethod
+    fun setNotificationsPaused(call: PluginCall) {
+        BackgroundReminders.setPausedUntil(context, call.getString("until"))
         call.resolve()
     }
 

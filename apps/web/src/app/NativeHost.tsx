@@ -7,7 +7,7 @@ import {
   type DayItem,
 } from "@hours/shared";
 import {
-  onNativeAction, onOpenCommandBar, scheduleNativeReminders, shell, updateWidgets,
+  onNativeAction, onOpenCommandBar, scheduleNativeReminders, setNotificationsPaused, shell, updateWidgets,
   type NativeReminder, type WidgetSnapshot,
 } from "../native/bridge.ts";
 import { logHabit, toggleDone } from "../data/actions.ts";
@@ -86,6 +86,8 @@ export function NativeHost() {
   const upcoming = useUpcomingReminders();
   const native = shell() !== "web";
   const paused = usePausedUntil();
+  // Android: the background job and alarm receiver honour this device's pause too.
+  useEffect(() => void setNotificationsPaused(paused), [paused]);
   useZoneWatch();
 
   // Desktop: the OS-wide Ctrl/Cmd+K shortcut.

@@ -29,6 +29,13 @@ object ActionQueue {
         HoursNativePlugin.nudge()
     }
 
+    /** Returns every queued action and leaves the queue as it is. */
+    @Synchronized
+    fun peek(context: Context): JSONArray {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return try { JSONArray(prefs.getString(KEY, "[]")) } catch (e: Exception) { JSONArray() }
+    }
+
     /** Returns every queued action and empties the queue. */
     @Synchronized
     fun drain(context: Context): JSONArray {
