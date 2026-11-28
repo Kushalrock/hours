@@ -46,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session || session.mustChangePassword) return;
     let cancelled = false;
+    let unsubscribeSetup: (() => void) | undefined;
     (async () => {
       await store.open(session.userId);
       if (cancelled) return;
@@ -68,9 +69,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       };
       if (store.meta.cursor > 0) setFirstSyncDone(true);
       else wait();
+      // Recreate default settings and categories whenever a sync finds none (e.g. after the
+      // account's data was wiped by the server owner). ensureSetup does nothing when they exist.
+      unsubscribeSetup = sync.subscribe(() => {
+        if (sync.status === "idle" && sync.lastSynced && store.meta.cursor > 0) ensureSetup();
+      });
     })();
     return () => {
       cancelled = true;
+      unsubscribeSetup?.();
       sync.stop();
     };
   }, [session, signOutLocal]);

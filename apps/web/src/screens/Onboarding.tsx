@@ -32,14 +32,17 @@ export function OnboardingScreen() {
   const [, navigate] = useLocation();
   const phone = useIsPhone();
   const userId = session?.userId ?? "";
-  const forcedDevice = new URLSearchParams(search).get("kind") === "device";
+  const forcedKind = new URLSearchParams(search).get("kind");
+  const forcedDevice = forcedKind === "device";
+  // Full setup on request (e.g. after the account's data was wiped): Settings › Appearance.
+  const forcedAccount = forcedKind === "account";
 
   // Re-running device setup from Settings on a device that already finished setup.
-  const [rerun] = useState(() => forcedDevice && !onboarding.needed && firstSyncDone);
+  const [rerun] = useState(() => (forcedDevice || forcedAccount) && !onboarding.needed && firstSyncDone);
 
   // The kind is fixed once known, so connecting Google mid-setup doesn't turn it into device setup.
   const saved = userId ? readProgress(userId) : null;
-  const decided: OnboardingKind | null = forcedDevice ? "device" : saved?.kind ?? onboarding.kind ?? (firstSyncDone ? "device" : null);
+  const decided: OnboardingKind | null = forcedAccount ? "account" : forcedDevice ? "device" : saved?.kind ?? onboarding.kind ?? (firstSyncDone ? "device" : null);
   const [fixed, setFixed] = useState<OnboardingKind | null>(decided);
   useEffect(() => {
     if (!fixed && decided) setFixed(decided);

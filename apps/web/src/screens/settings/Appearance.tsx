@@ -54,6 +54,7 @@ export function AppearanceSection() {
       <Group label="This device">
         <Row title="Set up this device again" hint="Theme, notifications, home time zone and ambient display, one step at a time" last>
           <Link href="/onboarding?kind=device" className="btn">Start device setup</Link>
+          <Link href="/onboarding?kind=account" className="btn">Start full setup</Link>
         </Row>
       </Group>
     </>
