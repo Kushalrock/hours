@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 import {
   actualBlocks, addDays, datesBetween, eventDays, isoAt, meetingCounts, minutesOf, newId, newTimeEntry, nowMinutes, plannedBlocks,
-  linkFor, planEntryId, sumMinutes, taskCategory, timeFromMinutes, toDateStr, totals, unconfirmedBlocks,
+  hiddenWithProject, isHiddenMeeting, linkFor, planEntryId, sumMinutes, taskCategory, timeFromMinutes, toDateStr, totals, unconfirmedBlocks,
   type DateStr, type DayTimeInput, type GroupBy, type ParsedAddedWork, type TimeBlock, type TimePlan, type TotalRow,
 } from "@hours/shared";
 import { store, useStoreVersion } from "./store.ts";
@@ -20,7 +20,8 @@ export function plansByDate(from: DateStr, to: DateStr): Map<DateStr, TimePlan[]
   const push = (p: TimePlan) => (out.get(p.date) ?? out.set(p.date, []).get(p.date)!).push(p);
   const projects = store.map("project");
   const calendars = store.map("calendar");
-  const tasks = store.all("task").filter((t) => t.date && t.date >= from && t.date <= to && t.start_time);
+  // Open tasks left in a finished project are hidden with it; done ones keep their hours.
+  const tasks = store.all("task").filter((t) => t.date && t.date >= from && t.date <= to && t.start_time && !hiddenWithProject(t, projects));
   const hoursEvents = new Set(tasks.map((t) => t.google_event_id).filter(Boolean));
   for (const t of tasks) {
     const start = minutesOf(t.start_time!);
@@ -30,8 +31,11 @@ export function plansByDate(from: DateStr, to: DateStr): Map<DateStr, TimePlan[]
     });
   }
   const links = store.all("meeting_link");
+  const hidden = settings();
   for (const e of store.all("event")) {
     if (e.all_day || !e.start_time || !meetingCounts(e.response_status)) continue;
+    // Series hidden from Hours never count. Past meetings a finished project pinned keep counting.
+    if (isHiddenMeeting(e, hidden, links)) continue;
     const cal = calendars.get(e.calendar);
     if (cal && !cal.visible) continue;
     // Events Hours created for a task are counted as the task.

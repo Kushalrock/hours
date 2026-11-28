@@ -12,9 +12,9 @@
 
 import { Hono } from "hono";
 import {
-  defaultSettings, localizeEvent, localizeTask, meetingCounts, planReminders, reviewPlan,
+  defaultSettings, hiddenWithProject, localizeEvent, localizeTask, meetingCounts, planReminders, reviewPlan,
   type CalendarEvent, type DayClose, type Habit, type HabitLog, type PlannedReminder, type ReminderAction, type ReminderRule,
-  type Settings, type Task,
+  type MeetingLink, type Project, type Settings, type Task,
 } from "@hours/shared";
 import type { Env } from "./app.ts";
 import { allRecords } from "./sync.ts";
@@ -66,15 +66,19 @@ export async function upcomingReminders(userId: string, from: number, to: number
   const live = <T>(rows: Record<string, unknown>[]) => rows.map((r) => ({ ...r, deleted: false }) as T);
   const stored = data.settings.find((s) => s.id === "settings");
   const settings = { ...defaultSettings(), ...(stored ?? {}) } as Settings;
+  const projects = new Map(live<Project>(data.project ?? []).map((p) => [p.id, p]));
   const plan = planReminders({
     from,
     to,
     timeZone,
     reminders: live<ReminderRule>(data.reminder),
-    tasks: live<Task>(data.task).map((t) => localizeTask(t, timeZone)),
+    // Open tasks left in a finished project are hidden with it, reminders included.
+    tasks: live<Task>(data.task).filter((t) => !hiddenWithProject(t, projects)).map((t) => localizeTask(t, timeZone)),
     habits: live<Habit>(data.habit),
     logs: live<HabitLog>(data.habit_log),
     events: live<CalendarEvent>(data.event).filter((e) => meetingCounts(e.response_status)).map((e) => localizeEvent(e, timeZone)),
+    hidden: settings,
+    links: live<MeetingLink>(data.meeting_link ?? []),
     quietHours: settings.quiet_hours,
     review: reviewPlan(settings, live<DayClose>(data.day_close)),
   });

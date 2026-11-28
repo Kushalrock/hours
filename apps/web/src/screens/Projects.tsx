@@ -1,18 +1,20 @@
 // Projects: every active project grouped by category, with progress, open tasks, hours this week and due date.
 // Create projects and categories here. Every row and category heading can be renamed in place;
-// "Arrange" turns rows into reorder / move / archive controls.
+// "Arrange" turns rows into reorder / move / finish controls. Finished projects collect in a quiet
+// "Finished" line at the bottom; opening one shows it read-only with Reopen.
 
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { toDateStr, type Category, type Project } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
 import { Progress } from "../components/OrgParts.tsx";
+import { FinishProjectDialog } from "../components/FinishProject.tsx";
 import { IconChevronDown } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { settings } from "../data/actions.ts";
 import {
-  archiveCategory, archiveProject, cap, categoryCalendar, categorySyncs, createCategory, createProject,
-  dueLabel, hoursLabel, moveProject, projectCalendar, projectSummary, projectSyncs, projectsIn, shortDate, sortedCategories, spell,
+  cap, categoryCalendar, categorySyncs, createCategory, createProject, dueLabel, finishedInfo, finishedProjects, hoursLabel,
+  isQuietProject, moveProject, projectCalendar, projectSummary, projectSyncs, projectsIn, shortDate, sortedCategories, spell,
   taskDestination, updateCategory, updateProject,
   type ProjectSummary,
 } from "../data/projects.ts";
@@ -27,8 +29,10 @@ export function ProjectsScreen() {
   const phone = useIsPhone();
   const day = toDateStr(now);
   // Subscribe to everything the summaries read.
-  const projects = useAll("project");
+  useAll("project");
   useAll("category");
+  useAll("meeting_link");
+  useAll("event");
   useAll("task");
   useAll("time_entry");
   useAll("calendar");
@@ -36,7 +40,8 @@ export function ProjectsScreen() {
 
   const [form, setForm] = useState<Form>(null);
   const [arrange, setArrange] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  const [showFinished, setShowFinished] = useState(false);
+  const [finishing, setFinishing] = useState<Project | null>(null);
 
   const cats = sortedCategories();
   const groups: { category: Category | null; summaries: ProjectSummary[] }[] = [
@@ -44,8 +49,7 @@ export function ProjectsScreen() {
     { category: null, summaries: projectsIn(null).map((p) => projectSummary(p, day, now)) },
   ];
   const all = groups.flatMap((g) => g.summaries);
-  const archivedProjects = projects.filter((p) => p.archived);
-  const archivedCats = sortedCategories(true).filter((c) => c.archived);
+  const finished = finishedProjects();
 
   // Headline: how many, which is busiest, which is due next. Calm wording, never "overdue".
   const busiest = [...all].sort((a, b) => b.weekMinutes - a.weekMinutes || b.open - a.open)[0];
@@ -117,44 +121,30 @@ export function ProjectsScreen() {
 
         {groups.map((g) => {
           if (!g.category && !g.summaries.length) return null;
-          return <Group key={g.category?.id ?? "none"} category={g.category} summaries={g.summaries} arrange={arrange} day={day} categories={cats} />;
+          return <Group key={g.category?.id ?? "none"} category={g.category} summaries={g.summaries} arrange={arrange} day={day} categories={cats} onFinish={setFinishing} />;
         })}
 
-        {(archivedProjects.length > 0 || archivedCats.length > 0) && (
-          <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {finished.length > 0 && (
+          <section aria-label="Finished projects" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <button
               type="button"
               className={study ? "serif" : undefined}
-              onClick={() => setShowArchived((s) => !s)}
-              aria-expanded={showArchived}
+              onClick={() => setShowFinished((s) => !s)}
+              aria-expanded={showFinished}
               style={{ alignSelf: "flex-start", border: "none", background: "transparent", padding: 0, minHeight: 44, color: "var(--quiet)", fontSize: 14, fontStyle: study ? "italic" : undefined, cursor: "pointer" }}
             >
-              {[
-                archivedProjects.length ? `${archivedProjects.length} archived ${archivedProjects.length === 1 ? "project" : "projects"}` : null,
-                archivedCats.length ? `${archivedCats.length} archived ${archivedCats.length === 1 ? "category" : "categories"}` : null,
-              ]
-                .filter(Boolean)
-                .join("  ·  ")}
-              {showArchived ? "  ·  hide" : "  ·  show"}
+              Finished  ·  {study ? spell(finished.length) : finished.length}{showFinished ? "  ·  hide" : ""}
             </button>
-            {showArchived && (
-              <div style={{ display: "flex", flexDirection: "column" }}>
-                {archivedCats.map((c) => (
-                  <ArchivedRow key={c.id} name={c.name} kind="Category" dot={colour(c.colour)} href={`/categories/${c.id}`} onRestore={() => archiveCategory(c.id, false)} />
-                ))}
-                {archivedProjects.map((p) => (
-                  <ArchivedRow key={p.id} name={p.name} kind="Project" href={`/projects/${p.id}`} onRestore={() => archiveProject(p.id, false)} />
-                ))}
-              </div>
-            )}
+            {showFinished && <FinishedList projects={finished} day={day} />}
           </section>
         )}
+        {finishing && <FinishProjectDialog project={finishing} onClose={() => setFinishing(null)} />}
       </main>
     </AppShell>
   );
 }
 
-function Group({ category, summaries, arrange, day, categories }: { category: Category | null; summaries: ProjectSummary[]; arrange: boolean; day: string; categories: Category[] }) {
+function Group({ category, summaries, arrange, day, categories, onFinish }: { category: Category | null; summaries: ProjectSummary[]; arrange: boolean; day: string; categories: Category[]; onFinish: (p: Project) => void }) {
   const { colour } = useTheme();
   const phone = useIsPhone();
   const syncs = categorySyncs(category ?? undefined);
@@ -187,9 +177,9 @@ function Group({ category, summaries, arrange, day, categories }: { category: Ca
       </div>
       {summaries.map((s, i) =>
         arrange ? (
-          <ArrangeRow key={s.project.id} project={s.project} first={i === 0} last={i === summaries.length - 1} categories={categories} />
+          <ArrangeRow key={s.project.id} project={s.project} first={i === 0} last={i === summaries.length - 1} categories={categories} onFinish={onFinish} />
         ) : (
-          <RenamableRow key={s.project.id} summary={s} day={day} colour={category ? colour(category.colour) : "var(--quiet)"} categoryDest={dest.short} />
+          <RenamableRow key={s.project.id} summary={s} day={day} colour={category ? colour(category.colour) : "var(--quiet)"} categoryDest={dest.short} onFinish={onFinish} />
         ),
       )}
       {!summaries.length && (
@@ -245,11 +235,16 @@ export function ProjectRow({ summary: s, day, colour, showOpen = true }: { summa
   );
 }
 
-/** A project row with a Rename action beside it (no need for Arrange). Shows where its tasks go when that differs from its category. */
-function RenamableRow({ summary: s, day, colour, categoryDest }: { summary: ProjectSummary; day: string; colour: string; categoryDest: string }) {
+/**
+ * A project row with Rename and Finish beside it (no need for Arrange). Shows where its tasks go when that
+ * differs from its category, and a gentle "Finish?" when nothing has happened for three weeks.
+ */
+function RenamableRow({ summary: s, day, colour, categoryDest, onFinish }: { summary: ProjectSummary; day: string; colour: string; categoryDest: string; onFinish: (p: Project) => void }) {
   const [renaming, setRenaming] = useState(false);
+  const { study } = useTheme();
   const p = s.project;
   const dest = taskDestination(projectSyncs(p), projectCalendar(p));
+  const quiet = isQuietProject(s, day);
   if (renaming) {
     return (
       <div style={{ padding: "12px 0", borderTop: "1px solid var(--rule)" }}>
@@ -263,15 +258,26 @@ function RenamableRow({ summary: s, day, colour, categoryDest }: { summary: Proj
         <div style={{ flex: "1 1 auto", minWidth: 0 }}>
           <ProjectRow summary={s} day={day} colour={colour} />
         </div>
-        <span style={{ display: "flex", alignItems: "center", borderTop: "1px solid var(--rule)", flex: "none" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 12, borderTop: "1px solid var(--rule)", flex: "none" }}>
           <button type="button" className="link-btn" aria-label={`Rename ${p.name}`} onClick={() => setRenaming(true)} style={{ minHeight: 44, fontSize: 13 }}>
             Rename
           </button>
+          <button type="button" className="link-btn" aria-label={`Finish ${p.name}`} onClick={() => onFinish(p)} style={{ minHeight: 44, fontSize: 13 }}>
+            Finish
+          </button>
         </span>
       </div>
-      {dest.short !== categoryDest && (
-        <span title={dest.long} style={{ fontSize: 12, color: "var(--quiet)", paddingBottom: 10 }}>
-          {dest.calendar ? `Timed tasks ${dest.short}` : dest.short}
+      {(dest.short !== categoryDest || quiet) && (
+        <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0 12px", fontSize: 12, color: "var(--quiet)", paddingBottom: 10 }}>
+          {dest.short !== categoryDest && <span title={dest.long}>{dest.calendar ? `Timed tasks ${dest.short}` : dest.short}</span>}
+          {quiet && (
+            <span className={study ? "serif" : undefined} style={{ fontStyle: study ? "italic" : undefined }}>
+              Nothing happening lately  ·{" "}
+              <button type="button" className="link-btn" onClick={() => onFinish(p)} style={{ fontSize: 12, minHeight: 32 }}>
+                Finish?
+              </button>
+            </span>
+          )}
         </span>
       )}
     </div>
@@ -316,7 +322,7 @@ function RenameInput({ label, value, onSave, onClose }: { label: string; value: 
   );
 }
 
-function ArrangeRow({ project: p, first, last, categories }: { project: Project; first: boolean; last: boolean; categories: Category[] }) {
+function ArrangeRow({ project: p, first, last, categories, onFinish }: { project: Project; first: boolean; last: boolean; categories: Category[]; onFinish: (p: Project) => void }) {
   const [name, setName] = useState(p.name);
   const phone = useIsPhone();
   const save = () => {
@@ -353,26 +359,56 @@ function ArrangeRow({ project: p, first, last, categories }: { project: Project;
       <button type="button" className="icon-btn" aria-label={`Move ${p.name} down`} disabled={last} onClick={() => moveProject(p, 1)} style={{ opacity: last ? 0.35 : 1 }}>
         <IconChevronDown />
       </button>
-      <button type="button" className="pill" onClick={() => archiveProject(p.id)} style={{ height: 40 }}>
-        Archive
+      <button type="button" className="pill" onClick={() => onFinish(p)} style={{ height: 40 }}>
+        Finish
       </button>
     </div>
   );
 }
 
-function ArchivedRow({ name, kind, dot, href, onRestore }: { name: string; kind: string; dot?: string; href?: string; onRestore: () => void }) {
+/** Finished projects: name, category, when it finished, total hours and when it was active. */
+function FinishedList({ projects, day }: { projects: Project[]; day: string }) {
+  const { colour } = useTheme();
+  const phone = useIsPhone();
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 48, borderTop: "1px solid var(--rule)" }}>
-      <span style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--done)", minWidth: 0 }}>
-        {dot && <span className="dot" style={{ background: dot }} />}
-        {href ? (
-          <Link href={href} style={{ color: "inherit", textDecoration: "none", fontSize: 17 }}>{name}</Link>
-        ) : (
-          <span style={{ fontSize: 17 }}>{name}</span>
-        )}
-        <span style={{ fontSize: 12, color: "var(--quiet)" }}>{kind}</span>
-      </span>
-      <button type="button" className="pill" onClick={onRestore} style={{ height: 36 }}>Restore</button>
+    <div style={{ display: "flex", flexDirection: "column" }}>
+      {projects.map((p) => {
+        const info = finishedInfo(p);
+        const r = info.range;
+        const range = r ? (r.from === r.to ? shortDate(r.from, day) : `${shortDate(r.from, day)} – ${shortDate(r.to, day)}`) : null;
+        const meta = [
+          info.finishedOn ? `Finished ${shortDate(info.finishedOn, day)}` : "Finished",
+          info.minutes > 0 ? `${hoursLabel(info.minutes)} in all` : "No time logged",
+          range ? `Active ${range}` : null,
+        ].filter(Boolean).join("  ·  ");
+        return (
+          <Link
+            key={p.id}
+            href={`/projects/${p.id}`}
+            style={{
+              display: "flex",
+              flexDirection: phone ? "column" : "row",
+              justifyContent: "space-between",
+              alignItems: phone ? "flex-start" : "center",
+              gap: phone ? 4 : 16,
+              minHeight: 52,
+              padding: "8px 0",
+              borderTop: "1px solid var(--rule)",
+              textDecoration: "none",
+              color: "var(--done)",
+            }}
+          >
+            <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 10px", minWidth: 0 }}>
+              <span style={{ fontSize: 17, overflowWrap: "anywhere" }}>{p.name}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--quiet)" }}>
+                {info.category ? <span className="dot" style={{ background: colour(info.category.colour) }} /> : null}
+                {info.category?.name ?? "No category"}
+              </span>
+            </span>
+            <span style={{ fontSize: 13, color: "var(--quiet)" }}>{meta}</span>
+          </Link>
+        );
+      })}
     </div>
   );
 }

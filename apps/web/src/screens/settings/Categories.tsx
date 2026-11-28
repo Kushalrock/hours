@@ -1,13 +1,17 @@
 // Settings › Categories: name, colour, default calendar, working hours and quiet weekends per category.
+// Retiring one opens a guided page (?retire=<id>); retired ones are listed under "Retired" with Bring back.
 
 import { useState } from "react";
-import { Link } from "wouter";
-import { newCategory, type Category } from "@hours/shared";
+import { Link, useLocation, useSearch } from "wouter";
+import { newCategory, toDateStr, type Category } from "@hours/shared";
 import { IconChevronDown } from "../../components/icons.tsx";
 import { useIsPhone } from "../../app/ui.tsx";
+import { shortDate } from "../../data/projects.ts";
+import { bringBackCategory, projectsRetiredWith } from "../../data/retire.ts";
 import { store, useAll } from "../../data/store.ts";
 import { useTheme } from "../../theme/theme.tsx";
 import { DayPicker } from "./NewTasks.tsx";
+import { RetireCategory } from "./RetireCategory.tsx";
 import { CATEGORY_COLOURS, ColourPicker, Group, Row, SectionHead, Toggle, selectStyle, writable } from "./parts.tsx";
 
 /** Default calendar select for a category: only its own calendars that Hours can write to. */
@@ -109,8 +113,10 @@ function CategoryRow({ c }: { c: Category }) {
           <Row title="Quiet on weekends" hint="Hidden from Today on Saturday and Sunday">
             <Toggle label={`Quiet weekends for ${c.name}`} checked={c.quiet_weekends} onChange={(v) => store.update("category", c.id, { quiet_weekends: v })} />
           </Row>
-          <Row title="Archive" hint="Hides it everywhere. Its tasks and history are kept." last>
-            <button type="button" className="btn" onClick={() => store.update("category", c.id, { archived: true })}>Archive</button>
+          <Row title="Retire" hint="A few questions about its projects, calendars and habits first. Its hours stay in Review." last>
+            <Link href={`/settings/categories?retire=${c.id}`} className="btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", color: "var(--text)" }}>
+              Retire…
+            </Link>
           </Row>
         </div>
       )}
@@ -121,8 +127,12 @@ function CategoryRow({ c }: { c: Category }) {
 export function CategoriesSection() {
   const all = useAll("category");
   const cats = all.filter((c) => !c.archived).sort((a, b) => a.order - b.order);
-  const archived = all.filter((c) => c.archived);
+  const retired = all.filter((c) => c.archived).sort((a, b) => (b.retired_at ?? "").localeCompare(a.retired_at ?? "") || a.name.localeCompare(b.name));
   const [name, setName] = useState("");
+  const search = useSearch();
+  const [, navigate] = useLocation();
+  const retireId = new URLSearchParams(search).get("retire");
+  const retiring = retireId ? all.find((c) => c.id === retireId) : undefined;
 
   const add = () => {
     const n = name.trim();
@@ -131,6 +141,8 @@ export function CategoriesSection() {
     store.create("category", newCategory({ name: n, colour: CATEGORY_COLOURS.find((x) => !used.has(x)) ?? "work", order: (cats.at(-1)?.order ?? 0) + 1 }));
     setName("");
   };
+
+  if (retiring) return <RetireCategory category={retiring} onDone={() => navigate("/settings/categories")} />;
 
   return (
     <>
@@ -150,15 +162,55 @@ export function CategoriesSection() {
           </form>
         </div>
       </Group>
-      {archived.length > 0 && (
-        <Group label="Archived">
-          {archived.map((c, i) => (
-            <Row key={c.id} title={c.name} last={i === archived.length - 1}>
-              <button type="button" className="btn" onClick={() => store.update("category", c.id, { archived: false })}>Restore</button>
-            </Row>
-          ))}
+      {retired.length > 0 && (
+        <Group label="Retired" intro="Hidden from filters, pickers and Today. Their hours stay in Review.">
+          {retired.map((c, i) => <RetiredRow key={c.id} c={c} last={i === retired.length - 1} />)}
         </Group>
       )}
     </>
+  );
+}
+
+/** A retired category with Bring back. Offers to reopen the projects finished with it; calendars are not restored. */
+function RetiredRow({ c, last }: { c: Category; last: boolean }) {
+  const { colour } = useTheme();
+  const [asking, setAsking] = useState(false);
+  const [reopen, setReopen] = useState(true);
+  useAll("project");
+  const projects = projectsRetiredWith(c);
+  const today = toDateStr(new Date());
+  const when = c.retired_at ? `Retired ${shortDate(toDateStr(new Date(c.retired_at)), today)}` : "Retired";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", borderBottom: last ? undefined : "1px solid var(--rule)" }}>
+      <Row
+        title={
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+            <span className="dot" style={{ background: colour(c.colour), opacity: 0.6 }} />
+            <Link href={`/categories/${c.id}`} style={{ color: "var(--done)", textDecoration: "none" }}>{c.name}</Link>
+          </span>
+        }
+        hint={when}
+        last
+      >
+        <button type="button" className="btn" aria-expanded={asking} onClick={() => setAsking((a) => !a)}>Bring back</button>
+      </Row>
+      {asking && (
+        <div role="group" aria-label={`Bring back ${c.name}`} style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 0 16px" }}>
+          {projects.length > 0 && (
+            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, minHeight: 44, cursor: "pointer" }}>
+              <input type="checkbox" checked={reopen} onChange={(e) => setReopen(e.target.checked)} style={{ width: 18, height: 18 }} />
+              Also reopen {projects.length === 1 ? "the project" : `the ${projects.length} projects`} finished with it
+            </label>
+          )}
+          <p className="quiet" style={{ margin: 0, fontSize: 13, lineHeight: 1.45 }}>
+            Calendars and Google accounts are not restored. Turn syncing back on, or connect the account again, in Settings › Calendars.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button type="button" className="btn primary" onClick={() => bringBackCategory(c, reopen)}>Bring back {c.name}</button>
+            <button type="button" className="btn" onClick={() => setAsking(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

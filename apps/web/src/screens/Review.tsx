@@ -114,6 +114,15 @@ export function ReviewScreen() {
     if (by === "project") return key ? (projById.get(key)?.name ?? "Other") : "No project";
     return key ? `#${key}` : "Untagged";
   };
+  // Finished projects and retired categories keep their hours here, with a quiet word saying so.
+  const rowNote = (key: string | null, by: GroupBy): string | null => {
+    if (!key) return null;
+    if (by === "category") return catById.get(key)?.archived ? "retired" : null;
+    if (by === "project") return projById.get(key)?.archived ? "finished" : null;
+    return null;
+  };
+  const noteNode = (note: string | null): ReactNode =>
+    note ? <span className="quiet" style={{ fontSize: "0.6em", fontStyle: study ? "italic" : undefined }}>{`  ·  ${note}`}</span> : null;
   const rowColour = (key: string | null, by: GroupBy): string => {
     if (by === "category") return key && catById.get(key) ? colour(catById.get(key)!.colour) : "var(--quiet)";
     if (by === "project") {
@@ -266,7 +275,7 @@ export function ReviewScreen() {
               <div key={key} style={{ display: "flex", flexDirection: "column", gap: phone ? 8 : 12 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
-                    <span className="serif" style={{ fontSize: phone ? 22 : 28, overflowWrap: "anywhere" }}>{nameNode}</span>
+                    <span className="serif" style={{ fontSize: phone ? 22 : 28, overflowWrap: "anywhere" }}>{nameNode}{noteNode(rowNote(r.key, groupBy))}</span>
                     {kids.length > 0 && (
                       <button
                         type="button"
@@ -302,6 +311,7 @@ export function ReviewScreen() {
                             ) : (
                               kidName
                             )}
+                            {noteNode(rowNote(k.key, "project"))}
                           </span>
                           {!phone && <Bar actual={k.actual} planned={k.planned} colour={c} pct={pct} height={6} faint />}
                           <span className="tabular" style={{ fontSize: 14, textAlign: "right", whiteSpace: "nowrap" }}>

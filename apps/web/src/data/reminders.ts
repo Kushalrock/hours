@@ -8,7 +8,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import {
-  SNOOZE_MINUTES, meetingCounts, planReminders, reviewPlan, stillDue,
+  SNOOZE_MINUTES, hiddenWithProject, meetingCounts, planReminders, reviewPlan, stillDue,
   type PlannedReminder, type ReminderAction, type ReminderRule,
 } from "@hours/shared";
 import { logHabit, settings, toggleDone } from "./actions.ts";
@@ -51,15 +51,19 @@ function subscribe(l: Listener) {
 }
 
 function plan(from: number, to: number): PlannedReminder[] {
+  const projects = store.map("project");
   return planReminders({
     from,
     to,
     reminders: store.all("reminder") as ReminderRule[],
-    tasks: store.all("task"),
+    // Open tasks left in a finished project are hidden with it, reminders included.
+    tasks: store.all("task").filter((t) => !hiddenWithProject(t, projects)),
     habits: store.all("habit"),
     logs: store.all("habit_log"),
-    // Declined meetings don't make interval reminders quiet.
+    // Declined meetings don't make interval reminders quiet, nor do series hidden from Hours.
     events: store.all("event").filter((e) => meetingCounts(e.response_status)),
+    hidden: settings(),
+    links: store.all("meeting_link"),
     quietHours: settings().quiet_hours,
     review: reviewPlan(settings(), store.all("day_close")),
   });

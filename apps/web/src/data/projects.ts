@@ -1,10 +1,12 @@
 // Projects and categories: summaries for the Projects, Project detail and Category detail screens,
-// plus the small domain actions those screens need (create, rename, reorder, archive, link meetings).
+// plus the small domain actions those screens need (create, rename, reorder, finish, link meetings).
 
 import {
-  addDays, canReceiveTasks, dayName, formatDuration, formatTime, fromDateStr, linkFor, linkKind, mondayOf, monthName,
-  newCategory, newId, newProject, sameTitle, taskCategory, toDateStr,
-  type Calendar, type CalendarEvent, type Category, type DateStr, type Project, type Task, type TimeEntry,
+  SETTINGS_ID, activeRange, addDays, canReceiveTasks, dayName, finishTaskPatch, formatDuration, formatTime, fromDateStr, linkFor, linkKind,
+  isHiddenMeeting, mondayOf, monthName, newCategory, newId, newProject, nothingHappening, sameTitle, taskCategory, toDateStr, ulidDate, withHiddenSeries,
+  withHiddenTitle,
+  type Calendar, type CalendarEvent, type Category, type DateStr, type FinishTaskChoice, type MeetingLink, type Project, type Task,
+  type TimeEntry,
 } from "@hours/shared";
 import { settings } from "./actions.ts";
 import { api } from "./api.ts";
@@ -216,12 +218,12 @@ export function dueLabel(p: Project, day: DateStr): string {
   return p.due_date ? `Due ${shortDate(p.due_date, day)}` : "No date";
 }
 
-/** Projects of a category (or with no live category when `categoryId` is null), in order. */
-export function projectsIn(categoryId: string | null, archived = false): Project[] {
+/** Projects of a category (or with no live category when `categoryId` is null), in order. Finished ones only with `finished`. */
+export function projectsIn(categoryId: string | null, finished = false): Project[] {
   const cats = store.map("category");
   return store
     .all("project")
-    .filter((p) => p.archived === archived)
+    .filter((p) => p.archived === finished)
     .filter((p) => {
       const c = p.category ? cats.get(p.category) : undefined;
       const live = c && !c.archived ? c.id : null;
@@ -230,10 +232,11 @@ export function projectsIn(categoryId: string | null, archived = false): Project
     .sort((a, b) => a.order - b.order);
 }
 
-export function sortedCategories(includeArchived = false): Category[] {
+/** Categories in order. Retired ones only with `includeRetired`. */
+export function sortedCategories(includeRetired = false): Category[] {
   return store
     .all("category")
-    .filter((c) => includeArchived || !c.archived)
+    .filter((c) => includeRetired || !c.archived)
     .sort((a, b) => a.order - b.order);
 }
 
@@ -354,12 +357,14 @@ export function isLinked(e: CalendarEvent): boolean {
   return !!linkFor(e, store.all("meeting_link"));
 }
 
-/** Events from `day` for `days` days, not created by Hours, in time order. */
+/** Events from `day` for `days` days, not created by Hours and not hidden from Hours, in time order. */
 export function upcomingEvents(day: DateStr, days = 14): CalendarEvent[] {
   const end = addDays(day, days);
+  const hidden = settings();
+  const links = store.all("meeting_link");
   return store
     .all("event")
-    .filter((e) => e.date >= day && e.date < end && !e.owned_by_hours)
+    .filter((e) => e.date >= day && e.date < end && !e.owned_by_hours && !isHiddenMeeting(e, hidden, links))
     .sort((a, b) => (a.date + (a.start_time ?? "")).localeCompare(b.date + (b.start_time ?? "")));
 }
 
@@ -427,8 +432,120 @@ export function updateProject(id: string, fields: Partial<Project>) {
   store.update("project", id, fields);
 }
 
-export function archiveProject(id: string, archived = true) {
-  store.update("project", id, { archived });
+/* ---------- Finishing and reopening ---------- */
+
+/** What happens to a repeating meeting link when its project finishes. Unanswered means unlink. */
+export type LinkDecision = { action: "move"; project: string } | { action: "unlink" } | { action: "hide" };
+
+export interface FinishPlan {
+  tasks: FinishTaskChoice;
+  /** By meeting link id. Links not listed are unlinked. */
+  links: Record<string, LinkDecision>;
+}
+
+/** Series and title links of a project that still have meetings to come: the ones finishing asks about. */
+export function finishingLinks(projectId: string, day: DateStr): LinkedMeeting[] {
+  return projectMeetings(projectId, day).filter((m) => m.kind !== "single" && m.events.some((e) => e.date >= day));
+}
+
+/**
+ * Keep a repeating link's past meetings with its project: each one before `day` gets its own
+ * single-meeting link, so moving, unlinking or hiding the series later leaves past hours where they were.
+ */
+function pinPastMeetings(link: MeetingLink, day: DateStr) {
+  const links = store.all("meeting_link");
+  for (const e of store.all("event")) {
+    if (e.owned_by_hours || e.date >= day || linkFor(e, links)?.id !== link.id) continue;
+    store.create("meeting_link", { id: newId(), deleted: false, google_event_id: e.google_event_id, calendar: e.calendar, project: link.project });
+  }
+}
+
+/** Hide the meetings a link covers from Hours (its Google series, or its title on its calendar). */
+function hideLinkMeetings(link: MeetingLink) {
+  const s = settings();
+  if (link.series_id) store.update("settings", SETTINGS_ID, { hidden_series: withHiddenSeries(s.hidden_series, link.series_id) });
+  else if (link.match_title) store.update("settings", SETTINGS_ID, { hidden_titles: withHiddenTitle(s.hidden_titles, link.calendar, link.match_title) });
+}
+
+/**
+ * Finish a project. Open tasks follow `plan.tasks`; each repeating meeting link with meetings to come is
+ * moved, unlinked or hidden (unanswered: unlinked). Past meetings stay with the project, so its hours do too.
+ * Google is never touched. Returns the finish time, which also marks projects finished together.
+ */
+export function finishProject(id: string, plan: FinishPlan, at = new Date().toISOString(), day: DateStr = toDateStr(new Date())): string {
+  const p = store.get("project", id);
+  if (!p) return at;
+  store.batch(() => {
+    for (const t of store.all("task").filter((t) => t.project === id)) {
+      const patch = finishTaskPatch(t, plan.tasks, p.category, at);
+      if (patch === "delete") store.remove("task", t.id);
+      else if (patch) store.update("task", t.id, patch);
+    }
+    for (const m of finishingLinks(id, day)) {
+      const link = store.get("meeting_link", m.linkId);
+      if (!link) continue;
+      const choice = plan.links[m.linkId] ?? { action: "unlink" };
+      pinPastMeetings(link, day);
+      if (choice.action === "move" && choice.project !== id && store.get("project", choice.project)) {
+        store.update("meeting_link", link.id, { project: choice.project });
+        continue;
+      }
+      if (choice.action === "hide") hideLinkMeetings(link);
+      store.remove("meeting_link", link.id);
+    }
+    store.update("project", id, { archived: true, finished_at: at });
+  });
+  return at;
+}
+
+/** Bring a finished project back. Meetings hidden while finishing stay hidden (Settings › Calendars shows them). */
+export function reopenProject(id: string) {
+  store.update("project", id, { archived: false, finished_at: null });
+}
+
+/** Finished projects, most recently finished first. */
+export function finishedProjects(): Project[] {
+  return store
+    .all("project")
+    .filter((p) => p.archived)
+    .sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? "") || a.name.localeCompare(b.name));
+}
+
+/** Days something happened in a project: linked meetings (past and coming), logged time and finished tasks. */
+export function projectActivity(projectId: string, day: DateStr = toDateStr(new Date())): DateStr[] {
+  const out: DateStr[] = [];
+  for (const m of projectMeetings(projectId, day)) for (const e of m.events) out.push(e.date);
+  for (const e of projectEntries(projectId)) if (!e.skipped) out.push(toDateStr(new Date(e.start)));
+  for (const t of store.all("task")) if (t.project === projectId && t.completed_at) out.push(toDateStr(new Date(t.completed_at)));
+  return out;
+}
+
+/** The gentle nudge on Projects: no open tasks and nothing for 21 days. Never acted on automatically. */
+export function isQuietProject(s: ProjectSummary, day: DateStr): boolean {
+  if (s.open > 0) return false;
+  return nothingHappening({ openTasks: s.open, activity: projectActivity(s.project.id, day), createdOn: ulidDate(s.project.id), today: day });
+}
+
+export interface FinishedInfo {
+  project: Project;
+  category: Category | undefined;
+  finishedOn: DateStr | null;
+  /** Actual minutes logged, ever. */
+  minutes: number;
+  range: { from: DateStr; to: DateStr } | null;
+}
+
+/** What the Finished list shows for a project: category, finish date, total hours and when it was active. */
+export function finishedInfo(p: Project): FinishedInfo {
+  const finishedOn = p.finished_at ? toDateStr(new Date(p.finished_at)) : null;
+  const past = projectActivity(p.id).filter((d) => !finishedOn || d <= finishedOn);
+  return {
+    project: p,
+    category: p.category ? store.get("category", p.category) : undefined,
+    finishedOn,
+    minutes: totalActual(projectEntries(p.id)),
+    range: activeRange([ulidDate(p.id), ...past, finishedOn]),
+  };
 }
 
 /** Swap a project with its neighbour in its category group. */
@@ -463,10 +580,6 @@ export function updateCategory(id: string, fields: Partial<Category>) {
   store.update("category", id, fields);
 }
 
-/** Archive a category. Its projects and tasks stay; they show under "No category" until it returns. */
-export function archiveCategory(id: string, archived = true) {
-  store.update("category", id, { archived });
-}
 
 export const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -513,4 +626,19 @@ export async function setCalendarCategory(cal: Calendar, categoryId: string | nu
     }
   });
   sync.soon();
+}
+
+/**
+ * Move or unlink a meeting link that still points to a finished project (the meeting sheet's safety net).
+ * Past meetings of a repeating link stay with the finished project so its hours are kept.
+ * `to` null unlinks.
+ */
+export function relinkFromFinished(linkId: string, to: string | null, day: DateStr = toDateStr(new Date())) {
+  const link = store.get("meeting_link", linkId);
+  if (!link) return;
+  store.batch(() => {
+    if (linkKind(link) !== "single") pinPastMeetings(link, day);
+    if (to) store.update("meeting_link", link.id, { project: to });
+    else store.remove("meeting_link", link.id);
+  });
 }

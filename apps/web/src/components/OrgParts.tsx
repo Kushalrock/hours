@@ -127,8 +127,8 @@ export function BackLink({ href = "/projects", children = "Projects" }: { href?:
   );
 }
 
-/** One task: title, when, soft circle. Opens the task panel on click. */
-export function TaskLine({ task, day, last, size }: { task: Task; day: string; last?: boolean; size?: number }) {
+/** One task: title, when, soft circle. Opens the task panel on click. `readOnly` (finished projects) leaves out the circle. */
+export function TaskLine({ task, day, last, size, readOnly }: { task: Task; day: string; last?: boolean; size?: number; readOnly?: boolean }) {
   const { study } = useTheme();
   const { openTask } = useUI();
   const phone = useIsPhone();
@@ -157,7 +157,7 @@ export function TaskLine({ task, day, last, size }: { task: Task; day: string; l
         {phone && <span style={{ fontSize: 12, color: "var(--quiet)" }}>{whenLabel(task, day)}</span>}
       </span>
       {!phone && <span style={{ fontSize: 13, color: "var(--quiet)", textAlign: "right" }}>{whenLabel(task, day)}</span>}
-      <SoftCircle done={done} small label={task.title} onToggle={() => toggleDone(task)} />
+      {readOnly ? <span aria-hidden="true" /> : <SoftCircle done={done} small label={task.title} onToggle={() => toggleDone(task)} />}
     </div>
   );
 }

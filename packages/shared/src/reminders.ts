@@ -18,10 +18,11 @@
 // Wall-clock maths ("09:00 on 27 November") uses the runtime's local zone by default. Pass
 // `timeZone` (an IANA name) to plan for another zone, for example on the server, which runs in UTC.
 
-import type { CalendarEvent, DateStr, DayClose, Habit, HabitLog, Reminder, Settings, Task, TimeStr } from "./types.ts";
+import type { CalendarEvent, DateStr, DayClose, Habit, HabitLog, MeetingLink, Reminder, Settings, Task, TimeStr } from "./types.ts";
 import { addDays, formatTime, fromDateStr, minutesOf, mondayOf, toDateStr } from "./time.ts";
 import { countOn, dayMet, isScheduledOn, slotsLogged } from "./habits.ts";
 import { eventSpanOn, instantOf } from "./events.ts";
+import { isHiddenMeeting, type HiddenMeetings } from "./lifecycle.ts";
 
 /**
  * Optional reminder fields beyond the base entity. Records store any field, so these sync like
@@ -70,6 +71,10 @@ export interface PlanInput {
   logs: HabitLog[];
   /** Calendar events, used for "quiet during meetings". */
   events?: CalendarEvent[];
+  /** Meeting series and titles hidden from Hours: they never make reminders quiet. */
+  hidden?: HiddenMeetings | null;
+  /** Meeting links, so a meeting pinned by its own link stays visible even when its series is hidden. */
+  links?: MeetingLink[];
   quietHours?: Settings["quiet_hours"];
   /** The daily review notification, or null/undefined for none. See reviewPlan(). */
   review?: ReviewPlan | null;
@@ -374,7 +379,8 @@ function planReview(review: ReviewPlan, input: PlanInput): PlannedReminder[] {
 export function planReminders(input: PlanInput): PlannedReminder[] {
   const tasks = new Map(input.tasks.filter((t) => !t.deleted).map((t) => [t.id, t]));
   const habits = new Map(input.habits.filter((h) => !h.deleted && !h.archived).map((h) => [h.id, h]));
-  const events = input.events ?? [];
+  const links = input.links ?? [];
+  const events = (input.events ?? []).filter((e) => !isHiddenMeeting(e, input.hidden, links));
   const out: PlannedReminder[] = [];
 
   for (const r of input.reminders) {

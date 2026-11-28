@@ -171,6 +171,11 @@ export class Store {
 
   /** Several changes as one notification. */
   batch(fn: () => void) {
+    // A batch inside a batch joins the outer one, which notifies once at its end.
+    if (this.batching) {
+      fn();
+      return;
+    }
     const prev = this.onLocalChange;
     const touched = new Set<EntityName>();
     this.batching = touched;

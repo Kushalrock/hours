@@ -1,11 +1,13 @@
 // A small sheet for a meeting that has started or ended: say whether you attended, or when it
 // really ran. Writes the same review record as the daily review. Hours never edits the meeting
-// itself; the correction lives only in Hours.
+// itself; the correction lives only in Hours. When the meeting's link still points to a finished
+// project, a quiet line offers to reopen it, move the meeting elsewhere, or unlink it.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { formatLongDate, formatTime, nowMinutes, timeFromMinutes, toDateStr } from "@hours/shared";
+import { formatLongDate, formatTime, isFinished, linkFor, nowMinutes, timeFromMinutes, toDateStr, type CalendarEvent } from "@hours/shared";
 import { useIsPhone, useUI } from "../app/ui.tsx";
+import { projectsIn, relinkFromFinished, reopenProject, sortedCategories } from "../data/projects.ts";
 import { planFor } from "../data/time.ts";
 import { store, useStoreVersion } from "../data/store.ts";
 import { HowItWent } from "./HowItWent.tsx";
@@ -53,6 +55,7 @@ export function MeetingSheet() {
             <IconClose size={18} />
           </button>
         </div>
+        <FinishedLink event={event} date={meeting.date} />
         {plan && started ? (
           <>
             <span className="label" style={{ fontSize: 12 }}>How it went</span>
@@ -66,5 +69,51 @@ export function MeetingSheet() {
         </Link>
       </section>
     </>
+  );
+}
+
+/**
+ * Safety net for meetings still linked to a finished project. Meetings before the finish date were kept
+ * with the project on purpose (their hours), so the line shows only from the day it finished.
+ */
+function FinishedLink({ event, date }: { event: CalendarEvent; date: string }) {
+  const [moving, setMoving] = useState(false);
+  const link = linkFor(event, store.all("meeting_link"));
+  const project = link ? store.get("project", link.project) : undefined;
+  const finishedOn = project?.finished_at ? toDateStr(new Date(project.finished_at)) : null;
+  if (!link || !project || !isFinished(project) || (finishedOn && date < finishedOn)) return null;
+  const others = [...sortedCategories().map((c) => c.id), null].flatMap((c) => projectsIn(c));
+  return (
+    <div role="group" aria-label="Linked project" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 0", borderTop: "1px solid var(--rule)", borderBottom: "1px solid var(--rule)" }}>
+      <span style={{ fontSize: 15 }}>
+        This used to belong to {project.name} <span className="quiet">(finished)</span>
+      </span>
+      <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <button type="button" className="btn" onClick={() => reopenProject(project.id)}>Reopen {project.name}</button>
+        {others.length > 0 && (
+          <button type="button" className="btn" aria-expanded={moving} onClick={() => setMoving((m) => !m)}>Move it</button>
+        )}
+        <button type="button" className="btn" onClick={() => relinkFromFinished(link.id, null)}>Unlink</button>
+      </span>
+      {moving && (
+        <select
+          className="input"
+          aria-label="Move this meeting to"
+          defaultValue=""
+          onChange={(e) => {
+            if (!e.target.value) return;
+            relinkFromFinished(link.id, e.target.value);
+            setMoving(false);
+          }}
+          style={{ maxWidth: 320 }}
+        >
+          <option value="" disabled>Choose a project</option>
+          {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      )}
+      {link.series_id || link.match_title ? (
+        <span className="quiet" style={{ fontSize: 12 }}>Applies to the whole series from today on. Earlier meetings stay with {project.name}.</span>
+      ) : null}
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 // Project detail: the project's tasks grouped by when, linked meetings, hours, notes and settings.
-// Tasks added from the bar at the bottom land in this project.
+// Tasks added from the bar at the bottom land in this project. A finished project opens read-only,
+// with Reopen.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "wouter";
@@ -10,11 +11,12 @@ import { BackLink, SectionLabel, SettingRow, TaskLine, TriToggle, focusAddBar } 
 import { IconClose } from "../components/icons.tsx";
 import { EditableTitle } from "../components/EditableTitle.tsx";
 import { LinkScopeChoice } from "../components/LinkScopeChoice.tsx";
+import { FinishProjectDialog } from "../components/FinishProject.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import {
-  WHEN_LABEL, archiveProject, cadenceLabel, calendarLabel, cap, categoryCalendar, categorySyncs, compareWhen, count, eventSort,
+  WHEN_LABEL, cadenceLabel, calendarLabel, cap, categoryCalendar, categorySyncs, compareWhen, count, eventSort,
   eventWhen, hoursLabel, isLinked, lastWeeks, linkMeeting, linkScopes, lowerFirst, plural, projectCalendar, projectEntries, projectMeetings,
-  projectSyncs, shortDate, sortedCategories, spell, taskCalendars, taskDestination, totalActual, unlinkMeeting, updateProject,
+  projectSyncs, reopenProject, shortDate, sortedCategories, spell, taskCalendars, taskDestination, totalActual, unlinkMeeting, updateProject,
   upcomingEvents, weekTotals, whenGroup, type WhenGroup,
 } from "../data/projects.ts";
 import { useAll, useRecord } from "../data/store.ts";
@@ -38,6 +40,7 @@ export function ProjectDetailScreen() {
   useAll("settings");
   const [editing, setEditing] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [finishing, setFinishing] = useState(false);
 
   if (!project) {
     return (
@@ -82,32 +85,43 @@ export function ProjectDetailScreen() {
   const syncs = projectSyncs(project);
   const cal = projectCalendar(project);
   const dest = taskDestination(syncs, cal);
+  const finished = project.archived;
+  const finishedOn = project.finished_at ? shortDate(toDateStr(new Date(project.finished_at)), day) : null;
   const metaParts = [
-    dest.calendar ? `timed tasks ${dest.short}` : "tasks stay in Hours",
-    project.due_date ? `due ${shortDate(project.due_date, day)}` : null,
-    project.archived ? "archived" : null,
+    finished ? (finishedOn ? `finished ${finishedOn}` : "finished") : dest.calendar ? `timed tasks ${dest.short}` : "tasks stay in Hours",
+    project.due_date && !finished ? `due ${shortDate(project.due_date, day)}` : null,
   ].filter(Boolean) as string[];
 
   return (
     <AppShell
       footer={
-        <footer style={{ paddingTop: phone ? 0 : "1.5rem", borderTop: phone ? undefined : study ? "3px double var(--border)" : "1px solid var(--rule)", marginTop: phone ? "auto" : undefined }}>
-          <div style={{ maxWidth: 620 }}>
-            <AddBar voice={phone} entry={phone ? "quick_add" : "add_bar"} place={{ project: project.id }} placeholder={`Add a task to ${project.name}…`} />
-          </div>
-        </footer>
+        finished ? undefined : (
+          <footer style={{ paddingTop: phone ? 0 : "1.5rem", borderTop: phone ? undefined : study ? "3px double var(--border)" : "1px solid var(--rule)", marginTop: phone ? "auto" : undefined }}>
+            <div style={{ maxWidth: 620 }}>
+              <AddBar voice={phone} entry={phone ? "quick_add" : "add_bar"} place={{ project: project.id }} placeholder={`Add a task to ${project.name}…`} />
+            </div>
+          </footer>
+        )
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: phone ? 20 : "2.25rem", flexGrow: 1 }}>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: phone ? -8 : "-1.5rem" }}>
           <BackLink />
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="pill" aria-pressed={editing} onClick={() => setEditing((e) => !e)} style={{ height: 40 }}>
-              {editing ? "Close settings" : "Edit project"}
-            </button>
-            <button type="button" className="pill active" onClick={focusAddBar} style={{ height: 40 }}>Add task</button>
-          </div>
+          {finished ? (
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="pill active" onClick={() => reopenProject(project.id)} style={{ height: 40 }}>Reopen</button>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button type="button" className="pill" aria-pressed={editing} onClick={() => setEditing((e) => !e)} style={{ height: 40 }}>
+                {editing ? "Close settings" : "Edit project"}
+              </button>
+              <button type="button" className="pill" onClick={() => setFinishing(true)} style={{ height: 40 }}>Finish</button>
+              <button type="button" className="pill active" onClick={focusAddBar} style={{ height: 40 }}>Add task</button>
+            </div>
+          )}
         </div>
+        {finishing && <FinishProjectDialog project={project} onClose={() => setFinishing(false)} />}
 
         <section style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
           <p
@@ -135,14 +149,26 @@ export function ProjectDetailScreen() {
               <span key={m}>·  {m}</span>
             ))}
           </p>
-          <EditableTitle
-            value={project.name}
-            label="project"
-            onSave={(name) => updateProject(project.id, { name })}
-            style={{ fontSize: phone ? 40 : study ? "clamp(3.25rem, 6vw, 5rem)" : "clamp(3rem, 5.4vw, 4.75rem)", fontWeight: 300, lineHeight: 1, letterSpacing: study ? "-0.02em" : "-0.04em", overflowWrap: "anywhere" }}
-          />
+          {finished ? (
+            <h1 className="serif" style={{ margin: 0, fontSize: phone ? 40 : study ? "clamp(3.25rem, 6vw, 5rem)" : "clamp(3rem, 5.4vw, 4.75rem)", fontWeight: 300, lineHeight: 1, letterSpacing: study ? "-0.02em" : "-0.04em", overflowWrap: "anywhere" }}>
+              {project.name}
+            </h1>
+          ) : (
+            <EditableTitle
+              value={project.name}
+              label="project"
+              onSave={(name) => updateProject(project.id, { name })}
+              style={{ fontSize: phone ? 40 : study ? "clamp(3.25rem, 6vw, 5rem)" : "clamp(3rem, 5.4vw, 4.75rem)", fontWeight: 300, lineHeight: 1, letterSpacing: study ? "-0.02em" : "-0.04em", overflowWrap: "anywhere" }}
+            />
+          )}
+          {finished && (
+            <p className={study ? "serif" : undefined} style={{ margin: 0, fontSize: 15, color: "var(--quiet)", fontStyle: study ? "italic" : undefined, maxWidth: "60ch", lineHeight: 1.45 }}>
+              {finishedOn ? `Finished on ${finishedOn}.` : "Finished."} Kept here as it was, read-only. Its hours stay in Review. Reopen it to work on it again.
+            </p>
+          )}
           <p className="serif" style={{ margin: 0, fontSize: phone ? 18 : study ? 24 : 22, fontWeight: 300, lineHeight: 1.35, maxWidth: "52ch", color: "var(--text)" }}>
             {tasks.length === 0 ? (
+              finished ? "It had no tasks." :
               "No tasks yet. Add the first one below."
             ) : (
               <>
@@ -173,7 +199,7 @@ export function ProjectDetailScreen() {
                 <div key={g} style={{ display: "flex", flexDirection: "column" }}>
                   <SectionLabel>{WHEN_LABEL[g]}</SectionLabel>
                   {list.map((t) => (
-                    <TaskLine key={t.id} task={t} day={day} />
+                    <TaskLine key={t.id} task={t} day={day} readOnly={finished} />
                   ))}
                 </div>
               );
@@ -194,14 +220,14 @@ export function ProjectDetailScreen() {
                 >
                   {count(done.length, study)} done  ·  {showDone ? "hide" : "show"}
                 </button>
-                {showDone && done.map((t, i) => <TaskLine key={t.id} task={t} day={day} last={i === done.length - 1} />)}
+                {showDone && done.map((t, i) => <TaskLine key={t.id} task={t} day={day} last={i === done.length - 1} readOnly={finished} />)}
               </div>
             )}
           </section>
 
           <aside style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: "2rem" }}>
-            {editing && <ProjectSettings project={project} />}
-            <Meetings project={project} day={day} />
+            {editing && !finished && <ProjectSettings project={project} />}
+            <Meetings project={project} day={day} readOnly={finished} />
             <section aria-label="Time" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <SectionLabel ruled>Time, last four weeks</SectionLabel>
               {weeks.some((w) => w.minutes > 0) ? (
@@ -218,7 +244,7 @@ export function ProjectDetailScreen() {
                   .join("  ·  ") || "Start a timer on any task here and the hours collect."}
               </Quiet>
             </section>
-            <Notes project={project} />
+            <Notes project={project} readOnly={finished} />
           </aside>
         </main>
       </div>
@@ -253,7 +279,7 @@ export function WeekBars({ weeks, colour }: { weeks: { monday: string; minutes: 
   );
 }
 
-function Meetings({ project, day }: { project: Project; day: string }) {
+function Meetings({ project, day, readOnly }: { project: Project; day: string; readOnly?: boolean }) {
   const { study } = useTheme();
   const [picking, setPicking] = useState(false);
   const [choosing, setChoosing] = useState<string | null>(null);
@@ -286,9 +312,11 @@ function Meetings({ project, day }: { project: Project; day: string }) {
               </span>
               {next && <span style={{ fontSize: 13, color: "var(--quiet)" }}>{next}</span>}
             </span>
-            <button type="button" className="icon-btn" aria-label={`Unlink every ${title}`} onClick={() => unlinkMeeting(m.linkId)} style={{ color: "var(--quiet)", flex: "none" }}>
-              <IconClose size={16} />
-            </button>
+            {!readOnly && (
+              <button type="button" className="icon-btn" aria-label={`Unlink every ${title}`} onClick={() => unlinkMeeting(m.linkId)} style={{ color: "var(--quiet)", flex: "none" }}>
+                <IconClose size={16} />
+              </button>
+            )}
           </div>
         );
       })}
@@ -297,16 +325,18 @@ function Meetings({ project, day }: { project: Project; day: string }) {
           <span className="serif" style={{ fontSize: study ? 19 : 17, minWidth: 0, overflowWrap: "anywhere" }}>{m.event!.title}</span>
           <span style={{ display: "flex", alignItems: "center", gap: 4, flex: "none" }}>
             <span style={{ fontSize: 13, color: "var(--quiet)" }}>{eventWhen(m.event!, day)}</span>
-            <button type="button" className="icon-btn" aria-label={`Unlink ${m.event!.title}`} onClick={() => unlinkMeeting(m.linkId)} style={{ color: "var(--quiet)" }}>
-              <IconClose size={16} />
-            </button>
+            {!readOnly && (
+              <button type="button" className="icon-btn" aria-label={`Unlink ${m.event!.title}`} onClick={() => unlinkMeeting(m.linkId)} style={{ color: "var(--quiet)" }}>
+                <IconClose size={16} />
+              </button>
+            )}
           </span>
         </div>
       ))}
       {!upcoming.length && !repeating.length && <div style={{ ...row, color: "var(--quiet)", fontSize: 14 }}>No meetings coming up.</div>}
       <span style={{ fontSize: 13, color: "var(--quiet)", paddingTop: 10, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-        {earlier > 0 && <span>{earlier} earlier  ·</span>}
-        <button
+        {earlier > 0 && <span>{earlier} earlier{readOnly ? "" : "  ·"}</span>}
+        {!readOnly && <button
           type="button"
           className="link-btn"
           onClick={() => {
@@ -317,9 +347,9 @@ function Meetings({ project, day }: { project: Project; day: string }) {
           style={{ color: "var(--text)", minHeight: 32, fontSize: 13 }}
         >
           {picking ? "Done linking" : "Link a meeting"}
-        </button>
+        </button>}
       </span>
-      {picking && (
+      {picking && !readOnly && (
         <div style={{ display: "flex", flexDirection: "column", paddingTop: 8 }}>
           <span style={{ fontSize: 12, color: "var(--quiet)", paddingBottom: 6 }}>Linking only changes Hours. The Google event stays as it is.</span>
           {candidates.map((e) => (
@@ -353,7 +383,7 @@ function Meetings({ project, day }: { project: Project; day: string }) {
   );
 }
 
-function Notes({ project }: { project: Project }) {
+function Notes({ project, readOnly }: { project: Project; readOnly?: boolean }) {
   const { study } = useTheme();
   const [text, setText] = useState(project.notes);
   // Follow edits from other devices while not typing here.
@@ -368,6 +398,7 @@ function Notes({ project }: { project: Project }) {
         aria-label="Project notes"
         className="serif"
         value={text}
+        readOnly={readOnly}
         placeholder="Anything worth remembering about this project."
         onFocus={() => setFocused(true)}
         onChange={(e) => setText(e.target.value)}
@@ -384,7 +415,7 @@ function Notes({ project }: { project: Project }) {
 
 function ProjectSettings({ project }: { project: Project }) {
   const [name, setName] = useState(project.name);
-  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const cats = sortedCategories();
   const cals = taskCalendars();
   const category = project.category ? cats.find((c) => c.id === project.category) : undefined;
@@ -445,21 +476,10 @@ function ProjectSettings({ project }: { project: Project }) {
           inheritLabel={`As ${category?.name ?? "default"} (${inheritedSync ? "on" : "off"})`}
         />
       </SettingRow>
-      {confirmArchive ? (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, paddingTop: 14 }}>
-          <span style={{ fontSize: 14, color: "var(--quiet)", flex: "1 1 200px" }}>Archive {project.name}? Its tasks stay where they are.</span>
-          <button type="button" className="btn" onClick={() => setConfirmArchive(false)}>Cancel</button>
-          <button type="button" className="btn primary" onClick={() => { archiveProject(project.id); setConfirmArchive(false); }}>Archive</button>
-        </div>
-      ) : project.archived ? (
-        <button type="button" className="link-btn" onClick={() => archiveProject(project.id, false)} style={{ alignSelf: "flex-start", minHeight: 44, fontSize: 14 }}>
-          Restore this project
-        </button>
-      ) : (
-        <button type="button" className="link-btn" onClick={() => setConfirmArchive(true)} style={{ alignSelf: "flex-start", minHeight: 44, fontSize: 14, textDecoration: "none" }}>
-          Archive this project…
-        </button>
-      )}
+      <button type="button" className="link-btn" onClick={() => setFinishing(true)} style={{ alignSelf: "flex-start", minHeight: 44, fontSize: 14, textDecoration: "none" }}>
+        Finish this project…
+      </button>
+      {finishing && <FinishProjectDialog project={project} onClose={() => setFinishing(false)} />}
     </section>
   );
 }

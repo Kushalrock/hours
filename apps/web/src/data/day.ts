@@ -3,9 +3,11 @@
 
 import { useMemo } from "react";
 import {
-  compareToday, eventCoversDay, eventDayPosition, eventSpanOn, isWeekend, linkFor, meetingCounts, minutesOf, taskCategory,
+  compareToday, eventCoversDay, eventDayPosition, eventSpanOn, hiddenWithProject, isFinished, isHiddenMeeting, isWeekend, linkFor,
+  meetingCounts, minutesOf, taskCategory,
   type CalendarEvent, type DateStr, type Task,
 } from "@hours/shared";
+import { settings } from "./actions.ts";
 import { store, useStoreVersion } from "./store.ts";
 
 export interface AgendaItem {
@@ -48,10 +50,14 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
   const weekend = isWeekend(day);
   const items: AgendaItem[] = [];
 
-  const tasks = store.all("task").filter((t) => t.date === day).sort(compareToday);
+  const hidden = settings();
+  const links = store.all("meeting_link");
+  // Open tasks left in a finished project are hidden with it.
+  const tasks = store.all("task").filter((t) => t.date === day && !hiddenWithProject(t, projects)).sort(compareToday);
   for (const t of tasks) {
     const cat = taskCategory(t, projects);
-    const p = t.project ? projects.get(t.project) : undefined;
+    // Finished projects no longer label anything on Today or Week.
+    const p = t.project && !isFinished(projects.get(t.project)) ? projects.get(t.project) : undefined;
     const start = t.start_time ? minutesOf(t.start_time) : null;
     items.push({
       id: t.id,
@@ -62,7 +68,7 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
       due: t.due_time ? minutesOf(t.due_time) : null,
       category: cat,
       colour: cat ? (categories.get(cat)?.colour ?? null) : null,
-      project: t.project,
+      project: p?.id ?? null,
       projectName: p?.name ?? null,
       calendarName: null,
       done: !!t.completed_at,
@@ -74,6 +80,8 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
   for (const e of store.all("event")) {
     // Declined meetings are hidden everywhere and never count.
     if (!meetingCounts(e.response_status)) continue;
+    // Series hidden from Hours (the meeting is untouched in Google).
+    if (isHiddenMeeting(e, hidden, links)) continue;
     const span = eventSpanOn(e, day);
     if (!span) continue;
     const cal = calendars.get(e.calendar);
@@ -82,8 +90,9 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
     if (e.owned_by_hours && tasks.some((t) => t.google_event_id === e.google_event_id)) continue;
     const cat = eventCategory(e);
     const start = span.start;
-    const link = linkFor(e, store.all("meeting_link"));
-    const p = link ? projects.get(link.project) : undefined;
+    const link = linkFor(e, links);
+    const linked = link ? projects.get(link.project) : undefined;
+    const p = linked && !isFinished(linked) ? linked : undefined;
     items.push({
       id: e.id,
       kind: "event",
@@ -145,9 +154,12 @@ export function allDayEvents(day: DateStr, filter = "all"): AllDayItem[] {
   const calendars = store.map("calendar");
   const categories = store.map("category");
   const weekend = isWeekend(day);
+  const hidden = settings();
+  const links = store.all("meeting_link");
   const out: AllDayItem[] = [];
   for (const e of store.all("event")) {
     if (!e.all_day || !eventCoversDay(e, day) || !meetingCounts(e.response_status)) continue;
+    if (isHiddenMeeting(e, hidden, links)) continue;
     const cal = calendars.get(e.calendar);
     if (cal && !cal.visible) continue;
     const cat = eventCategory(e);

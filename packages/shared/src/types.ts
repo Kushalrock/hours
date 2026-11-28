@@ -50,7 +50,10 @@ export interface Category extends SyncBase {
   working_hours: WorkingHours | null;
   quiet_weekends: boolean;
   order: number;
+  /** Retired. Hidden from filter pills, pickers and Today; its hours stay in Review. */
   archived: boolean;
+  /** When it was retired (ISO). Null or missing for categories archived before retiring existed. */
+  retired_at?: string | null;
 }
 
 export interface Project extends SyncBase {
@@ -61,7 +64,10 @@ export interface Project extends SyncBase {
   due_date: DateStr | null;
   notes: string;
   order: number;
+  /** Finished. The flag kept its old name so earlier data keeps working. */
   archived: boolean;
+  /** When it was finished (ISO). Null or missing for projects archived before finishing existed. */
+  finished_at?: string | null;
 }
 
 export interface Task extends SyncBase {
@@ -236,6 +242,13 @@ export interface Settings extends SyncBase {
    */
   time_zone?: string | null;
   summaries: { morning: boolean; evening: boolean; sunday_review: boolean };
+  /**
+   * Google series (`recurringEventId`) hidden from Hours: their meetings no longer show or count.
+   * Only Hours changes; the meetings stay in Google.
+   */
+  hidden_series?: string[];
+  /** Meetings hidden from Hours by exact title on one calendar (repeating meetings that aren't a series). */
+  hidden_titles?: { calendar: string; title: string }[];
 }
 
 export interface EntityMap {

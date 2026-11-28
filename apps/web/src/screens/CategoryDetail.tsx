@@ -1,5 +1,6 @@
 // Category detail: a category's projects, tasks without a project, upcoming meetings, time this week
-// and its settings (name, colour, calendars, sync, working hours, quiet weekends, archive).
+// and its settings (name, colour, calendars, sync, working hours, quiet weekends). Retiring it is a
+// guided page in Settings › Categories, linked from here.
 
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
@@ -15,7 +16,7 @@ import { useIsPhone, useUI } from "../app/ui.tsx";
 import { settings } from "../data/actions.ts";
 import { eventCategory } from "../data/day.ts";
 import {
-  CATEGORY_PALETTE, WEEKDAY_SHORT, archiveCategory, calendarLabel, cap, categoryCalendar, categoryCalendars, categoryEntries,
+  CATEGORY_PALETTE, WEEKDAY_SHORT, calendarLabel, cap, categoryCalendar, categoryCalendars, categoryEntries,
   categorySyncs, compareWhen, entryMinutes, entryProject, isPlanned, eventProject, eventWhen, hoursLabel, lastWeeks, linkMeeting, linkScopes, plural, projectSummary,
   projectsIn, setCalendarCategory, spell, taskDestination, updateCategory, upcomingEvents, weekTotals, workingHoursLabel,
 } from "../data/projects.ts";
@@ -48,7 +49,7 @@ export function CategoryDetailScreen() {
   }
 
   const c = colour(category.colour);
-  // Read projects directly so an archived category still lists its own projects here.
+  // Read projects directly so a retired category still lists its own projects here.
   const projects = store.all("project").filter((p) => p.category === category.id && !p.archived).sort((a, b) => a.order - b.order);
   const summaries = projects.map((p) => projectSummary(p, day, now));
   const loose = tasks.filter((t) => t.category === category.id && !t.project && !t.completed_at).sort(compareWhen);
@@ -95,7 +96,7 @@ export function CategoryDetailScreen() {
   return (
     <AppShell
       footer={
-        <footer style={{ paddingTop: phone ? 0 : "1.5rem", borderTop: phone ? undefined : study ? "3px double var(--border)" : "1px solid var(--rule)", marginTop: phone ? "auto" : undefined }}>
+        category.archived ? undefined : <footer style={{ paddingTop: phone ? 0 : "1.5rem", borderTop: phone ? undefined : study ? "3px double var(--border)" : "1px solid var(--rule)", marginTop: phone ? "auto" : undefined }}>
           <div style={{ maxWidth: 620 }}>
             <AddBar voice={phone} entry={phone ? "quick_add" : "add_bar"} place={{ category: category.id }} placeholder={`Add a ${category.name} task…`} />
           </div>
@@ -105,18 +106,19 @@ export function CategoryDetailScreen() {
       <div style={{ display: "flex", flexDirection: "column", gap: phone ? 20 : "2.25rem", flexGrow: 1 }}>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: phone ? -8 : "-1.5rem" }}>
           <BackLink />
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {/* A retired category takes no new work; Bring back is in its settings below. */}
+          {!category.archived && <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             <button type="button" className="pill" aria-pressed={newProject} onClick={() => setNewProject((n) => !n)} style={{ height: 40 }}>
               New project in {category.name}
             </button>
             <button type="button" className="pill active" onClick={focusAddBar} style={{ height: 40 }}>Add task</button>
-          </div>
+          </div>}
         </div>
 
         <section style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
           <p style={{ margin: 0, fontSize: study ? 13 : phone ? 13 : 15, color: "var(--quiet)", letterSpacing: study ? "0.12em" : undefined, textTransform: study ? "uppercase" : undefined }}>
             Category  ·  <span title={dest.long}>{dest.calendar ? `timed tasks ${dest.short}` : "tasks stay in Hours"}</span>
-            {category.archived ? "  ·  archived" : ""}
+            {category.archived ? "  ·  retired" : ""}
           </p>
           <EditableTitle
             value={category.name}
@@ -303,7 +305,6 @@ const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 function CategorySettings({ category }: { category: Category }) {
   const { colour, tokens } = useTheme();
   const [name, setName] = useState(category.name);
-  const [confirmArchive, setConfirmArchive] = useState(false);
   const [calError, setCalError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => setName(category.name), [category.name]);
@@ -493,22 +494,14 @@ function CategorySettings({ category }: { category: Category }) {
         <Switch on={category.quiet_weekends} label="Quiet on weekends" onChange={(on) => set({ quiet_weekends: on })} />
       </SettingRow>
 
-      {confirmArchive ? (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, paddingTop: 14 }}>
-          <span style={{ fontSize: 14, color: "var(--quiet)", flex: "1 1 200px" }}>
-            Archive {category.name}? Its projects and tasks stay; they show under No category until you restore it.
-          </span>
-          <button type="button" className="btn" onClick={() => setConfirmArchive(false)}>Cancel</button>
-          <button type="button" className="btn primary" onClick={() => { archiveCategory(category.id); setConfirmArchive(false); }}>Archive</button>
-        </div>
-      ) : category.archived ? (
-        <button type="button" className="link-btn" onClick={() => archiveCategory(category.id, false)} style={{ alignSelf: "flex-start", minHeight: 44, fontSize: 14 }}>
-          Restore this category
-        </button>
+      {category.archived ? (
+        <Link href="/settings/categories" className="link-btn" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: 14, paddingTop: 14 }}>
+          Retired. Bring it back in Settings › Categories
+        </Link>
       ) : (
-        <button type="button" className="link-btn" onClick={() => setConfirmArchive(true)} style={{ alignSelf: "flex-start", minHeight: 44, fontSize: 14, textDecoration: "none", paddingTop: 14 }}>
-          Archive this category…
-        </button>
+        <Link href={`/settings/categories?retire=${category.id}`} className="link-btn" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: 14, textDecoration: "none", paddingTop: 14 }}>
+          Retire this category…
+        </Link>
       )}
     </section>
   );

@@ -8,7 +8,7 @@ import { store, useAll } from "../../data/store.ts";
 import { sync } from "../../data/sync.ts";
 import { useTheme } from "../../theme/theme.tsx";
 import { SYNC_MODES, connectGoogle, disconnectGoogle, patchCalendar, type CalendarPatch } from "./google.ts";
-import { Notice, SectionHead, Segmented, Toggle, agoText, selectStyle, useSettings, useSyncState } from "./parts.tsx";
+import { Notice, SectionHead, Segmented, Toggle, agoText, saveSettings, selectStyle, useSettings, useSyncState } from "./parts.tsx";
 
 /** Calendars grouped by account, with sync mode controls. Also used by onboarding. */
 export function CalendarList({ showVisibility = true, showDisconnect = false }: { showVisibility?: boolean; showDisconnect?: boolean }) {
@@ -16,7 +16,8 @@ export function CalendarList({ showVisibility = true, showDisconnect = false }: 
   const accounts = useAll("calendar_account");
   const calendars = useAll("calendar");
   const s = useSettings();
-  const categories = useAll("category").filter((k) => !k.archived).sort((a, b) => a.order - b.order);
+  const allCategories = useAll("category");
+  const categories = allCategories.filter((k) => !k.archived).sort((a, b) => a.order - b.order);
   const phone = useIsPhone();
   const { study } = useTheme();
   // Changes waiting for the server, shown straight away so the control feels immediate.
@@ -73,6 +74,8 @@ export function CalendarList({ showVisibility = true, showDisconnect = false }: 
               {cals.map((raw) => {
                 const c = { ...raw, ...pending[raw.id] };
                 const owner = categories.find((k) => k.id === c.category);
+                // A calendar can still belong to a retired category; show it so the select tells the truth.
+                const retiredOwner = !owner && c.category ? allCategories.find((k) => k.id === c.category) : undefined;
                 const isDefault = s.default_calendar === c.id || owner?.default_calendar === c.id;
                 const note =
                   isDefault && (c.sync_mode === "from_google" || c.sync_mode === "off")
@@ -111,6 +114,7 @@ export function CalendarList({ showVisibility = true, showDisconnect = false }: 
                         onChange={(e) => setCategory(raw, e.target.value || null)}
                       >
                         <option value="">No category</option>
+                        {retiredOwner && <option value={retiredOwner.id}>{retiredOwner.name} (retired)</option>}
                         {categories.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
                       </select>
                       <Segmented<SyncMode>
@@ -195,12 +199,53 @@ export function CalendarsSection() {
 
       {accounts.length ? <CalendarList showDisconnect /> : <Notice>No Google account connected yet. Hours works without one; connect one to see your events next to your tasks.</Notice>}
 
+      <HiddenMeetings />
+
       <ConnectGoogleButton label={accounts.length ? "Connect another Google account" : "Connect a Google account"} />
       <p className="quiet" style={{ margin: 0, fontSize: 13, maxWidth: "70ch", lineHeight: 1.45 }}>
         Only Two-way and To Google calendars can be a default calendar, because Hours needs to write to them. Moving a meeting you don’t own is never possible from Hours.
         The switch beside each calendar shows or hides its events in Hours.
       </p>
     </>
+  );
+}
+
+/**
+ * Meeting series and titles hidden from Hours (usually when a project finished). They still exist in
+ * Google; "Show again" brings them back to Today, Week and time counting.
+ */
+function HiddenMeetings() {
+  const s = useSettings();
+  const events = useAll("event");
+  const calendars = useAll("calendar");
+  const series = s.hidden_series ?? [];
+  const titles = s.hidden_titles ?? [];
+  if (!series.length && !titles.length) return null;
+  const seriesTitle = (id: string) => events.find((e) => e.recurring_event_id === id)?.title || "A repeating meeting";
+  const calName = (id: string) => calendars.find((c) => c.id === id)?.name;
+  const rows = [
+    ...series.map((id) => ({ key: `s:${id}`, title: seriesTitle(id), meta: "Every meeting in the series", show: () => saveSettings({ hidden_series: series.filter((x) => x !== id) }) })),
+    ...titles.map((t, i) => ({
+      key: `t:${t.calendar}:${t.title}`,
+      title: t.title,
+      meta: [`Every meeting with this name`, calName(t.calendar)].filter(Boolean).join(" · "),
+      show: () => saveSettings({ hidden_titles: titles.filter((_, j) => j !== i) }),
+    })),
+  ];
+  return (
+    <section aria-label="Hidden from Hours" style={{ display: "flex", flexDirection: "column" }}>
+      <p className="label" style={{ paddingBottom: 6 }}>Hidden from Hours</p>
+      <p className="quiet" style={{ margin: "0 0 8px", fontSize: 14, lineHeight: 1.45 }}>These meetings don’t show or count in Hours. They are unchanged in Google.</p>
+      {rows.map((r) => (
+        <div key={r.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 52, borderTop: "1px solid var(--rule)" }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+            <span style={{ fontSize: 16, overflowWrap: "anywhere" }}>{r.title}</span>
+            <span className="quiet" style={{ fontSize: 12 }}>{r.meta}</span>
+          </span>
+          <button type="button" className="btn" onClick={r.show}>Show again</button>
+        </div>
+      ))}
+    </section>
   );
 }
 

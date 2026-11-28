@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import {
-  addDays, dayName, formatDuration, formatTime, fromDateStr, inboxTasks, mondayOf, numberWord, somedayTasks,
+  addDays, dayName, formatDuration, formatTime, fromDateStr, hiddenWithProject, inboxTasks, mondayOf, numberWord, somedayTasks,
   taskCategory, toDateStr, type Placement, type Task,
 } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
@@ -68,7 +68,8 @@ export function InboxScreen() {
   const ai = settings().ai_enabled;
 
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
-  const inFilter = (t: Task) => filter === "all" || taskCategory(t, projectMap) === filter;
+  // Open tasks left in a finished project are hidden with it.
+  const inFilter = (t: Task) => !hiddenWithProject(t, projectMap) && (filter === "all" || taskCategory(t, projectMap) === filter);
   const inbox = inboxTasks(tasks).filter(inFilter);
   const someday = somedayTasks(tasks).filter(inFilter);
   const list = tab === "inbox" ? inbox : someday;

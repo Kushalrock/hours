@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  addDays, dayMet, dayName, formatTime, fromDateStr, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
+  addDays, dayMet, dayName, formatTime, fromDateStr, hiddenWithProject, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
   tasksThisWeek, timeFromMinutes, toDateStr, weekDays, weekSentence,
   type DateStr, type Placement, type Task, type WeekItem,
 } from "@hours/shared";
@@ -93,7 +93,7 @@ export function WeekScreen() {
 
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const tray = tasksThisWeek(tasks, monday)
-    .filter((t) => filter === "all" || taskCategory(t, projectMap) === filter)
+    .filter((t) => !hiddenWithProject(t, projectMap) && (filter === "all" || taskCategory(t, projectMap) === filter))
     .sort((a, b) => a.order - b.order);
 
   // Sentence and totals.

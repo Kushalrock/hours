@@ -18,4 +18,5 @@ export * from "./time-entries.ts";
 export * from "./sun.ts";
 export * from "./events.ts";
 export * from "./meetings.ts";
+export * from "./lifecycle.ts";
 export * from "./review.ts";
