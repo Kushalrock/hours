@@ -100,6 +100,10 @@ export function newTimeEntry(p: Partial<TimeEntry> & { start: string }): Omit<Ti
 
 export const SETTINGS_ID = "settings";
 
+/** Free OpenRouter models used until the person picks their own (both support tool calling). */
+export const DEFAULT_AI_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+export const DEFAULT_AI_FALLBACK = "nvidia/nemotron-3.5-lightning:free";
+
 export function defaultSettings(): Omit<Settings, "updated_at"> {
   return {
     id: SETTINGS_ID,
@@ -116,7 +120,7 @@ export function defaultSettings(): Omit<Settings, "updated_at"> {
     completed_event: "mark_done",
     ai_enabled: false,
     ai_privacy: "totals",
-    ai_models: { quick: "", planning: "", fallbacks: [] },
+    ai_models: { quick: DEFAULT_AI_MODEL, planning: DEFAULT_AI_MODEL, fallbacks: [DEFAULT_AI_FALLBACK] },
     close_day_prompt: "every_evening",
     time_zone: null,
     summaries: { morning: false, evening: false, sunday_review: false },

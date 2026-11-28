@@ -1,3 +1,4 @@
+import { DEFAULT_AI_MODEL } from "@hours/shared";
 // Settings › Assistant: on/off, provider and key, a model for each job, privacy level and usage.
 // The key field is write-only: the server never sends a stored key back, only whether one exists.
 // With the assistant off, only the switch and its one-line explanation render.
@@ -158,10 +159,10 @@ function AssistantDetails({ phone }: { phone: boolean }) {
           {MODEL_HINTS.map((m) => <option key={m} value={m} />)}
         </datalist>
         <Row title="Understanding quick add" hint="Only when the plain parser can’t">
-          <ModelInput label="Model for quick add" value={s.ai_models.quick} placeholder="Same as planning" onSave={(v) => setModels({ quick: v })} />
+          <ModelInput label="Model for quick add" value={s.ai_models.quick} placeholder={`Same as planning (${DEFAULT_AI_MODEL})`} onSave={(v) => setModels({ quick: v })} />
         </Row>
         <Row title="Planning and chat" hint="Needs reliable tool calling">
-          <ModelInput label="Model for planning and chat" value={s.ai_models.planning} placeholder="Choose a model" onSave={(v) => setModels({ planning: v })} />
+          <ModelInput label="Model for planning and chat" value={s.ai_models.planning} placeholder={DEFAULT_AI_MODEL} onSave={(v) => setModels({ planning: v })} />
         </Row>
         <Row title="Reviews and summaries" hint="Runs on a schedule from the server">
           <span className="quiet" style={{ fontSize: 14 }}>Same as planning</span>

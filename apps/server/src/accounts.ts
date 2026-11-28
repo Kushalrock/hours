@@ -65,6 +65,20 @@ export async function createUser(email: string): Promise<{ user: User; password:
   return { user, password };
 }
 
+/**
+ * First account on a fresh server, from HOURS_BOOTSTRAP_EMAIL / HOURS_BOOTSTRAP_PASSWORD. Does nothing
+ * once any account exists. The password is a starting password: it must be changed at first sign-in.
+ */
+export async function bootstrapFirstUser(email: string | undefined, password: string | undefined): Promise<string | null> {
+  if (!email || !password) return null;
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM users`;
+  if (n > 0) return null;
+  await sql`
+    INSERT INTO users (id, email, password_hash, must_change_password)
+    VALUES (${newId()}, ${normaliseEmail(email)}, ${await hashPassword(password)}, TRUE)`;
+  return normaliseEmail(email);
+}
+
 /** New starting password, ends all sessions, must change again. */
 export async function resetPassword(email: string): Promise<string | null> {
   const password = generatePassword();

@@ -3,7 +3,7 @@
 // person's own records and never write. Proposed changes go back to the client as cards.
 
 import { Hono, type Context } from "hono";
-import { addDays, defaultSettings, localizeEvent, type CalendarEvent, type DateStr, type Settings } from "@hours/shared";
+import { DEFAULT_AI_FALLBACK, DEFAULT_AI_MODEL, addDays, defaultSettings, localizeEvent, type CalendarEvent, type DateStr, type Settings } from "@hours/shared";
 import { validZone } from "./google-map.ts";
 import type { Env } from "./app.ts";
 import { asUser } from "./db.ts";
@@ -145,8 +145,9 @@ export async function converse(opts: {
   tools?: boolean;
 }): Promise<AssistantResult> {
   const { settings } = opts;
-  const primary = opts.job === "quick" ? settings.ai_models.quick || settings.ai_models.planning : settings.ai_models.planning;
-  const models = modelOrder(primary, settings.ai_models.fallbacks ?? []);
+  const planning = settings.ai_models.planning || DEFAULT_AI_MODEL;
+  const primary = opts.job === "quick" ? settings.ai_models.quick || planning : planning;
+  const models = modelOrder(primary, settings.ai_models.fallbacks?.length ? settings.ai_models.fallbacks : [DEFAULT_AI_FALLBACK]);
   const toolCtx: ToolCtx = {
     data: opts.data,
     privacy: settings.ai_privacy,
@@ -318,7 +319,10 @@ export function assistantRoutes() {
     const id = c.get("user").id;
     try {
       const ai = await loadAiConfig(id);
-      const models = modelOrder(s.settings.ai_models.quick || s.settings.ai_models.planning, s.settings.ai_models.fallbacks ?? []);
+      const models = modelOrder(
+        s.settings.ai_models.quick || s.settings.ai_models.planning || DEFAULT_AI_MODEL,
+        s.settings.ai_models.fallbacks?.length ? s.settings.ai_models.fallbacks : [DEFAULT_AI_FALLBACK],
+      );
       const res = await complete(ai, models, { messages: [{ role: "user", content: "Reply with the single word: ready" }] }, () => bumpUsage(id));
       return c.json({ ok: true, model: res.model, usage: await usageToday(id) });
     } catch (e) {
