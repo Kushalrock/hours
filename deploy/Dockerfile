@@ -1,9 +1,11 @@
 FROM oven/bun:1.3 AS build
 WORKDIR /app
-COPY package.json bun.lock ./
+COPY package.json bun.lock tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
+COPY apps/desktop/package.json apps/desktop/
+COPY apps/android/package.json apps/android/
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY packages packages
 COPY apps/server apps/server

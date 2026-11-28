@@ -1,7 +1,7 @@
 import { Hono, type Context, type Next } from "hono";
 import { cors } from "hono/cors";
 import { serveStatic } from "hono/bun";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
   MIN_PASSWORD, changePassword, createSession, deleteSession, findUserByEmail, listSessions,
   sessionFromToken, verifyPassword, type SessionRow, type User,
@@ -163,7 +163,8 @@ export function createApp(opts: { webDist?: string; corsOrigins?: string[] } = {
   app.route("/api", api);
 
   if (opts.webDist) {
-    const root = opts.webDist;
+    // Hono's static handler resolves paths against the working directory.
+    const root = relative(process.cwd(), opts.webDist) || ".";
     app.use("/*", serveStatic({ root }));
     // SPA fallback.
     app.get("*", serveStatic({ path: join(root, "index.html") }));
