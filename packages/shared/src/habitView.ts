@@ -3,7 +3,7 @@
 
 import type { DateStr, Habit, HabitLog } from "./types.ts";
 import { addDays, formatTime, fromDateStr, mondayOf, numberWord, toDateStr } from "./time.ts";
-import { countOn, dayMet, isScheduledOn, logsOn } from "./habits.ts";
+import { countOn, dayMet, isScheduledOn, logsOn, minutesOn, minutesTarget } from "./habits.ts";
 
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -22,8 +22,20 @@ export function describeSchedule(h: Pick<Habit, "schedule">, study = false): str
   return days.map((d) => SHORT_DAYS[d]).join(", ");
 }
 
-/** "Eight a day", "Once a day", "At 9 am, 2 pm and 9 pm". */
+/** "20 minutes", "1 hour", "1 h 30 m": a habit's minutes in calm words. */
+export function minutesWords(min: number, study = false): string {
+  const m = Math.max(0, Math.round(min));
+  if (m < 60) return `${study && m <= 20 ? numberWord(m) : m} ${m === 1 ? "minute" : "minutes"}`;
+  if (m % 60 === 0) {
+    const h = m / 60;
+    return `${study ? numberWord(h) : h} ${h === 1 ? "hour" : "hours"}`;
+  }
+  return `${Math.floor(m / 60)} h ${m % 60} m`;
+}
+
+/** "Eight a day", "Once a day", "At 9 am, 2 pm and 9 pm", "20 minutes a day". */
 export function describeTarget(h: Pick<Habit, "kind" | "target" | "slots">, study = false): string {
+  if (h.kind === "duration") return `${cap(minutesWords(minutesTarget(h), study))} a day`;
   if (h.kind === "slots") {
     const times = h.slots.map((s) => formatTime(s, true));
     if (!times.length) return "No times set";
@@ -92,7 +104,9 @@ export function monthCells(h: Habit, logs: HabitLog[], anyDayInMonth: DateStr, t
 export function dayState(h: Habit, logs: HabitLog[], day: DateStr, today: DateStr): DayState {
   if (day > today) return "future";
   if (dayMet(h, logs, day)) return "met";
-  if (logsOn(logs, h.id, day).length > 0 && countOn(logs, h.id, day) > 0) return "partly";
+  if (h.kind === "duration") {
+    if (minutesOn(logs, h.id, day) > 0) return "partly";
+  } else if (logsOn(logs, h.id, day).length > 0 && countOn(logs, h.id, day) > 0) return "partly";
   if (!isScheduledOn(h, day) || h.schedule.type === "per_week") return "off";
   return "missed";
 }

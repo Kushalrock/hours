@@ -1,9 +1,10 @@
-// Create or edit a habit: name, category, counter or slots, target or slot times, schedule.
+// Create or edit a habit: name, category, kind (counter, at set times, takes time), target, slot
+// times or daily minutes, schedule, and for "takes time" an optional daily reminder time.
 // Also the small on/off switch used by habit reminder settings.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { type Habit, type HabitSchedule } from "@hours/shared";
-import { cleanDraft, createHabit, setArchived, updateHabit, type HabitDraft } from "../data/habits.ts";
+import { DEFAULT_DAILY_TIME, cleanDraft, createHabit, habitRule, setArchived, setDailyReminder, updateHabit, type HabitDraft } from "../data/habits.ts";
 import { useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
 import { IconClose, IconPlus } from "./icons.tsx";
@@ -27,11 +28,13 @@ function draftOf(h?: Habit): HabitDraft {
 
 export function HabitEditor({ habit, onClose, onSaved }: { habit?: Habit; onClose: () => void; onSaved?: (h: Habit) => void }) {
   const [d, setD] = useState<HabitDraft>(() => draftOf(habit));
+  // "Takes time" only: the daily reminder time, or "" for none.
+  const [remindAt, setRemindAt] = useState<string>(() => (habit?.kind === "duration" ? (habitRule(habit)?.window_start ?? "") : ""));
   const { colour, study } = useTheme();
   const cats = useAll("category").filter((c) => !c.archived).sort((a, b) => a.order - b.order);
   const set = (p: Partial<HabitDraft>) => setD((x) => ({ ...x, ...p }));
   const setSchedule = (s: HabitSchedule) => set({ schedule: s });
-  const canSave = d.name.trim().length > 0 && (d.kind === "counter" || d.slots.some(Boolean));
+  const canSave = d.name.trim().length > 0 && (d.kind !== "slots" || d.slots.some(Boolean));
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -41,12 +44,16 @@ export function HabitEditor({ habit, onClose, onSaved }: { habit?: Habit; onClos
 
   const save = () => {
     if (!canSave) return;
+    let saved: Habit;
     if (habit) {
       updateHabit(habit.id, d);
-      onSaved?.({ ...habit, ...cleanDraft(d) });
+      saved = { ...habit, ...cleanDraft(d) };
     } else {
-      onSaved?.(createHabit(d));
+      saved = createHabit(d);
     }
+    // The daily reminder belongs to "takes time" habits only; switching kind removes it.
+    setDailyReminder({ id: saved.id, kind: "duration" }, d.kind === "duration" && remindAt ? remindAt : null);
+    onSaved?.(saved);
     onClose();
   };
 
@@ -86,11 +93,33 @@ export function HabitEditor({ habit, onClose, onSaved }: { habit?: Habit; onClos
           </Row>
 
           <Row label="Kind">
-            <button type="button" className="pill" aria-pressed={d.kind === "counter"} onClick={() => set({ kind: "counter" })}>Counter</button>
-            <button type="button" className="pill" aria-pressed={d.kind === "slots"} onClick={() => set({ kind: "slots", slots: d.slots.length ? d.slots : ["09:00"] })}>Slots</button>
+            <button type="button" className="pill" aria-pressed={d.kind === "counter"} onClick={() => set({ kind: "counter", target: d.kind === "duration" ? 1 : d.target })}>Counter</button>
+            <button type="button" className="pill" aria-pressed={d.kind === "slots"} onClick={() => set({ kind: "slots", slots: d.slots.length ? d.slots : ["09:00"] })}>At set times</button>
+            <button type="button" className="pill" aria-pressed={d.kind === "duration"} onClick={() => set({ kind: "duration", target: d.kind === "duration" ? d.target : 20 })}>Takes time</button>
           </Row>
 
-          {d.kind === "counter" ? (
+          {d.kind === "duration" ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
+              <label className="field" style={{ width: 200 }}>
+                <span>Minutes a day, at least</span>
+                <input className="input tabular" type="number" min={1} max={600} step={1} value={d.target} onChange={(e) => set({ target: Number(e.target.value) })} />
+              </label>
+              <div className="field">
+                <span>Daily reminder</span>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                  <button type="button" className="pill" aria-pressed={!remindAt} onClick={() => setRemindAt("")}>None</button>
+                  {remindAt ? (
+                    <input className="input tabular" type="time" aria-label="Reminder time" value={remindAt} style={{ width: 130 }} onChange={(e) => setRemindAt(e.target.value)} />
+                  ) : (
+                    <button type="button" className="pill" onClick={() => setRemindAt(DEFAULT_DAILY_TIME)}>At a time</button>
+                  )}
+                </div>
+              </div>
+              <p className="quiet" style={{ margin: 0, fontSize: 13, flexBasis: "100%" }}>
+                Less than this shows as partly done. A reminder is skipped once the day’s minutes are in.
+              </p>
+            </div>
+          ) : d.kind === "counter" ? (
             <label className="field" style={{ maxWidth: 220 }}>
               <span>Target per day</span>
               <input className="input tabular" type="number" min={1} max={99} value={d.target} onChange={(e) => set({ target: Number(e.target.value) })} />

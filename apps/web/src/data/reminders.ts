@@ -172,7 +172,7 @@ export function startReminders(): () => void {
 export function actOnReminder(f: PlannedReminder, action: ReminderAction | "dismiss") {
   if (action === "plus_one" || action === "took_it") {
     const h = store.get("habit", f.target);
-    if (h) logHabit(h, f.slot);
+    if (h && h.kind !== "duration") logHabit(h, f.slot);
   } else if (action === "done") {
     const t = store.get("task", f.target);
     if (t && !t.completed_at) toggleDone(t);

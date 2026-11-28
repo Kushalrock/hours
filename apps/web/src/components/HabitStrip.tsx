@@ -1,9 +1,12 @@
 // Habits on Today: name, progress and a row of dots. One tap logs; tapping a filled dot undoes it.
+// "Takes time" habits show a ring filled by minutes; a tap opens "How long?" (quick picks or timer).
 
-import { countOn, formatTime, isScheduledOn, numberWord, slotsLogged, streak, today, type Habit } from "@hours/shared";
+import { countOn, formatTime, isScheduledOn, minutesOn, minutesTarget, numberWord, slotsLogged, streak, today, type Habit } from "@hours/shared";
 import { logHabit, unlogHabit } from "../data/actions.ts";
+import { openDurationLog, useHabitTimer } from "../data/habitTimer.ts";
 import { store, useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
+import { MinutesRing } from "./DurationLog.tsx";
 
 function slotShort(s: string): string {
   return formatTime(s).replace(/:00$/, "");
@@ -11,7 +14,9 @@ function slotShort(s: string): string {
 
 export function logNext(h: Habit) {
   const day = today();
-  if (h.kind === "slots") {
+  if (h.kind === "duration") {
+    openDurationLog(h);
+  } else if (h.kind === "slots") {
     const done = slotsLogged(store.all("habit_log"), h.id, day);
     const next = h.slots.find((s) => !done.has(s));
     if (next) logHabit(h, next);
@@ -25,6 +30,7 @@ export function HabitStrip({ compact = false, filter = "all" }: { compact?: bool
   const logs = useAll("habit_log");
   useAll("category");
   const { colour, tokens, study } = useTheme();
+  const timer = useHabitTimer();
   const day = today();
   const list = habits
     .filter((h) => !h.archived && isScheduledOn(h, day) && (filter === "all" || h.category === filter))
@@ -44,6 +50,39 @@ export function HabitStrip({ compact = false, filter = "all" }: { compact?: bool
         const s = streak(h, logs, day);
         const cat = h.category ? store.get("category", h.category) : undefined;
         const fill = cat ? colour(cat.colour) : tokens.text;
+
+        if (h.kind === "duration") {
+          const mins = minutesOn(logs, h.id, day);
+          const target = minutesTarget(h);
+          const running = timer?.habit === h.id;
+          const text = running ? "timer running" : mins >= target ? `${mins} min` : mins > 0 ? `${mins} of ${target} min` : `${target} min`;
+          return (
+            <button
+              key={h.id}
+              type="button"
+              className={compact ? "pill" : study ? "serif" : undefined}
+              onClick={() => logNext(h)}
+              aria-label={`Log time for ${h.name}, ${text}`}
+              style={
+                compact
+                  ? { fontSize: 13, padding: "0 12px" }
+                  : { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, border: "none", background: "transparent", padding: 0, textAlign: "left", cursor: "pointer", fontSize: study ? 17 : 14, minHeight: 44 }
+              }
+            >
+              {compact ? (
+                <>
+                  {h.name}
+                  <MinutesRing done={mins} target={target} size={12} fill={fill} ring={tokens.openRing} />
+                </>
+              ) : (
+                <>
+                  <span>{h.name} {study ? <em className="quiet">{text}</em> : <span className="quiet">{text}</span>}</span>
+                  <MinutesRing done={mins} target={target} size={study ? 13 : 14} fill={fill} ring={tokens.openRing} />
+                </>
+              )}
+            </button>
+          );
+        }
 
         let detail = "";
         if (h.kind === "counter" && h.target > 1) {

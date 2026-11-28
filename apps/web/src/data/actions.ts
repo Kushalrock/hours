@@ -1,8 +1,9 @@
 // Domain actions. Screens call these instead of writing records directly.
 
 import {
-  SETTINGS_ID, applyDefaults, carryOver, defaultSettings, newCategory, newId, newTask, nextTaskFields,
-  parseQuickAdd, today, type DateStr, type EntryPoint, type Habit, type Settings, type Task,
+  SETTINGS_ID, applyDefaults, carryOver, defaultSettings, habitEntryId, isoAt, minutesOf, newCategory, newId, newTask, newTimeEntry,
+  nextTaskFields, nowMinutes, parseQuickAdd, placeHabitMinutes, reviewTimeOf, today, toDateStr,
+  type DateStr, type EntryPoint, type Habit, type Settings, type Task,
 } from "@hours/shared";
 import { store } from "./store.ts";
 
@@ -59,11 +60,23 @@ export function addFromLine(line: string, entry: EntryPoint, place?: AddPlace): 
 
 export function toggleDone(t: Task) {
   if (t.completed_at) {
-    store.update("task", t.id, { completed_at: null });
+    store.batch(() => {
+      store.update("task", t.id, { completed_at: null });
+      // A Find time block for a "takes time" habit: un-completing takes its minutes back.
+      for (const l of store.all("habit_log").filter((l) => l.task === t.id)) removeHabitLog(l.id);
+    });
     return;
   }
   store.batch(() => {
     store.update("task", t.id, { completed_at: new Date().toISOString() });
+    const habit = t.habit ? store.get("habit", t.habit) : undefined;
+    if (habit && habit.kind === "duration" && !store.all("habit_log").some((l) => l.task === t.id)) {
+      // The task's planned block already counts as time, so this log has no time entry of its own.
+      store.create("habit_log", {
+        id: newId(), deleted: false, habit: habit.id, logged_at: new Date().toISOString(), date: t.date ?? today(),
+        count: 1, slot: null, minutes: t.duration ?? 30, task: t.id,
+      });
+    }
     const next = nextTaskFields(t, today());
     if (next) {
       const created = store.create("task", newTask({ ...next, title: t.title }));
@@ -112,5 +125,58 @@ export function logHabit(h: Habit, slot: string | null = null, day = today()) {
 export function unlogHabit(h: Habit, slot: string | null = null, day = today()) {
   const logs = store.all("habit_log").filter((l) => l.habit === h.id && l.date === day && (slot ? l.slot === slot : true));
   const last = logs.sort((a, b) => (a.logged_at < b.logged_at ? 1 : -1))[0];
-  if (last) store.remove("habit_log", last.id);
+  if (last) removeHabitLog(last.id);
+}
+
+// ---------- "Takes time" habits ----------
+
+/** Remove a habit log and the time entry that goes with it, if any. */
+export function removeHabitLog(id: string) {
+  store.batch(() => {
+    store.remove("habit_log", id);
+    const entry = habitEntryId(id);
+    if (store.get("time_entry", entry)) store.remove("time_entry", entry);
+  });
+}
+
+/**
+ * Minutes past midnight a habit's time ends at: now for today, the review time for an earlier day
+ * (when it is logged from the daily review or a correction later).
+ */
+function habitEndMinute(day: DateStr, now = new Date()): number {
+  return day === toDateStr(now) ? nowMinutes(now) : day < toDateStr(now) ? minutesOf(reviewTimeOf(settings())) : 12 * 60;
+}
+
+/**
+ * Log minutes for a "takes time" habit. Also stores an "added" time entry with id
+ * habit-<log id>, the habit's name and category, ending at the log time, so the time shows in
+ * Review. Returns the log id.
+ */
+export function logHabitMinutes(h: Habit, minutes: number, day = today(), endMin?: number): string {
+  const m = Math.max(1, Math.round(minutes));
+  const id = newId();
+  const span = placeHabitMinutes(endMin ?? habitEndMinute(day), m);
+  store.batch(() => {
+    store.create("habit_log", { id, deleted: false, habit: h.id, logged_at: new Date().toISOString(), date: day, count: 1, slot: null, minutes: m });
+    store.create("time_entry", newTimeEntry({
+      id: habitEntryId(id), source: "added", reviewed: day < today(), task: null, project: null, category: h.category,
+      label: h.name, start: isoAt(day, span.start), end: isoAt(day, span.end),
+    }));
+  });
+  return id;
+}
+
+/**
+ * Set the day's total minutes for a "takes time" habit (the daily review's "how long?"). Logs made
+ * by completing a Find time task stay; the rest are replaced by one log for the difference.
+ * `minutes` 0 or null clears them.
+ */
+export function setHabitMinutes(h: Habit, day: DateStr, minutes: number | null) {
+  const logs = store.all("habit_log").filter((l) => l.habit === h.id && l.date === day);
+  const fromTasks = logs.filter((l) => l.task).reduce((n, l) => n + (l.minutes ?? 0), 0);
+  store.batch(() => {
+    for (const l of logs) if (!l.task) removeHabitLog(l.id);
+    const rest = (minutes ?? 0) - fromTasks;
+    if (rest > 0) logHabitMinutes(h, rest, day);
+  });
 }

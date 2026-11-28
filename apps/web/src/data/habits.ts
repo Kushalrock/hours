@@ -6,6 +6,7 @@ import {
   type Habit, type ReminderRule,
 } from "@hours/shared";
 import { logHabit, unlogHabit } from "./actions.ts";
+import { openDurationLog } from "./habitTimer.ts";
 import { store } from "./store.ts";
 
 export type HabitDraft = Pick<Habit, "name" | "category" | "kind" | "target" | "slots" | "schedule">;
@@ -20,7 +21,10 @@ export function cleanDraft(d: HabitDraft): HabitDraft {
     name: d.name.trim(),
     category: d.category || null,
     kind: d.kind,
-    target: d.kind === "slots" ? Math.max(1, slots.length) : Math.min(99, Math.max(1, Math.round(d.target) || 1)),
+    target:
+      d.kind === "slots" ? Math.max(1, slots.length)
+      : d.kind === "duration" ? Math.min(600, Math.max(1, Math.round(d.target) || 20))
+      : Math.min(99, Math.max(1, Math.round(d.target) || 1)),
     slots: d.kind === "slots" ? slots : [],
     schedule,
   };
@@ -55,8 +59,12 @@ export function moveHabit(id: string, dir: -1 | 1) {
   });
 }
 
-/** One quick log: +1 for counters, the next open slot for slot habits. */
+/** One quick log: +1 for counters, the next open slot for slot habits, "How long?" for takes-time habits. */
 export function quickLog(h: Habit) {
+  if (h.kind === "duration") {
+    openDurationLog(h);
+    return;
+  }
   if (h.kind === "slots") {
     const done = slotsLogged(store.all("habit_log"), h.id, today());
     const next = h.slots.find((s) => !done.has(s));
@@ -79,10 +87,33 @@ export function habitReminders(habitId: string): ReminderRule[] {
   return store.all("reminder").filter((r) => r.target_type === "habit" && r.target === habitId) as ReminderRule[];
 }
 
-/** The habit's interval rule (counters) or slot rule (slot habits), if any. */
-export function habitRule(h: Habit): ReminderRule | undefined {
-  const kind = h.kind === "counter" ? "interval" : "slot_follow_up";
+/** The habit's interval rule (counters), slot rule (slot habits) or daily rule (takes time), if any. */
+export function habitRule(h: Pick<Habit, "id" | "kind">): ReminderRule | undefined {
+  const kind = h.kind === "counter" ? "interval" : h.kind === "duration" ? "daily" : "slot_follow_up";
   return habitReminders(h.id).find((r) => r.kind === kind);
+}
+
+export const DEFAULT_DAILY_TIME = "19:00";
+
+/**
+ * The single daily reminder of a "takes time" habit: `time` (HH:MM) sets it, null removes it.
+ * Stored as a reminder with kind "daily" and the time in window_start.
+ */
+export function setDailyReminder(h: Pick<Habit, "id" | "kind">, time: string | null) {
+  const existing = habitRule(h);
+  if (!time) {
+    if (existing) store.remove("reminder", existing.id);
+    return;
+  }
+  if (existing) {
+    if (existing.window_start !== time) store.update("reminder", existing.id, { window_start: time, snoozed_until: null } as Partial<ReminderRule>);
+    return;
+  }
+  const rule: Omit<ReminderRule, "updated_at"> = {
+    id: newId(), deleted: false, target_type: "habit", target: h.id, kind: "daily", offset: null, time: null,
+    window_start: time, window_end: null, repeat_until_done: false, quiet_in_meetings: false, snoozed_until: null,
+  };
+  store.create("reminder", rule);
 }
 
 /** Turn the habit's reminder on with sensible defaults, or off (removes the rule). */
@@ -93,6 +124,10 @@ export function setHabitReminderOn(h: Habit, on: boolean) {
     return;
   }
   if (existing) return;
+  if (h.kind === "duration") {
+    setDailyReminder(h, DEFAULT_DAILY_TIME);
+    return;
+  }
   const counter = h.kind === "counter";
   const rule: Omit<ReminderRule, "updated_at"> = {
     id: newId(),

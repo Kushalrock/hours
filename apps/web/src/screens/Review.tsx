@@ -5,7 +5,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  addDays, countOn, dayName, dayState, formatDuration, formatLongDate, formatLongDateStudy, formatTime, fromDateStr,
+  addDays, countOn, dayName, dayState, habitMinutesByCategory, minutesOn, formatDuration, formatLongDate, formatLongDateStudy, formatTime, fromDateStr,
   isScheduledOn, mondayOf, monthCells, monthName, numberWord, reviewSummary, slotsLogged, streak, sumMinutes,
   timeFromMinutes, toDateStr, totals,
   type DateStr, type DayState, type GroupBy, type Habit, type HabitLog, type TimeBlock,
@@ -75,6 +75,7 @@ export function ReviewScreen() {
   const projects = useAll("project");
   const habits = useAll("habit");
   const logs = useAll("habit_log");
+  const allTasks = useAll("task");
   useAll("settings");
   const aiOn = settings().ai_enabled;
 
@@ -93,6 +94,14 @@ export function ReviewScreen() {
     () => totals(plannedCmp, time.actual, groupBy, groupBy === "category" ? "project" : undefined),
     [plannedCmp, time.actual, groupBy],
   );
+
+  // Time spent on "takes time" habits inside each category: "of which Reading 2 h 20 m".
+  const habitTime = useMemo(() => {
+    const logHabit = new Map(logs.map((l) => [l.id, l.habit]));
+    const taskHabit = new Map(allTasks.filter((t) => t.habit).map((t) => [t.id, t.habit!]));
+    return habitMinutesByCategory(time.actual, (id) => logHabit.get(id), (id) => taskHabit.get(id));
+  }, [time.actual, logs, allTasks]);
+  const habitName = (id: string) => habits.find((h) => h.id === id)?.name ?? "A habit";
 
   const insights = useReviewInsights({ period, from, to }, aiOn);
 
@@ -295,6 +304,15 @@ export function ReviewScreen() {
                   </span>
                 </div>
                 <Bar actual={r.actual} planned={r.planned} colour={c} pct={pct} height={phone ? 10 : 12} />
+                {groupBy === "category" && habitTime.get(r.key) && (
+                  <span className="quiet" style={{ fontSize: 13, fontStyle: study ? "italic" : undefined }}>
+                    of which{" "}
+                    {[...habitTime.get(r.key)!.entries()]
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([id, m]) => `${habitName(id)} ${formatDuration(m)}`)
+                      .join(", ")}
+                  </span>
+                )}
                 {open && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingLeft: phone ? 14 : 22, borderLeft: "1px solid var(--rule)", marginLeft: 4 }}>
                     {kids.map((k) => {
@@ -582,6 +600,14 @@ function HabitHistory({
   const elapsed = days.filter((d) => d <= today);
 
   const detail = (h: Habit): string => {
+    if (h.kind === "duration") {
+      // Takes time: the minutes in the period, then days met against days scheduled.
+      const total = elapsed.reduce((s, d) => s + minutesOn(logs, h.id, d), 0);
+      const met = elapsed.filter((d) => dayState(h, logs, d, today) === "met").length;
+      const sched = elapsed.filter((d) => isScheduledOn(h, d)).length;
+      const days = h.schedule.type === "per_week" ? `${met} ${met === 1 ? "day" : "days"}` : `${met} of ${sched}`;
+      return total > 0 ? `${formatDuration(total)} · ${days}` : "nothing yet";
+    }
     if (h.kind === "counter" && h.target > 1) {
       const n = elapsed.length ? elapsed.reduce((s, d) => s + countOn(logs, h.id, d), 0) / elapsed.length : 0;
       return `${n.toFixed(1).replace(/\.0$/, "")} a day`;

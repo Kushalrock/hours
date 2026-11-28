@@ -11,6 +11,9 @@
 //   target is met (unless turned off). Optionally quiet during calendar meetings.
 // - Habit, slot (`slot_follow_up`): at each slot not yet logged, plus an optional follow-up
 //   `offset` minutes (15 or 30) later if still not logged.
+// - Habit, daily (`daily`, "takes time" habits): one fire a day at `window_start`, skipped when
+//   the day's minutes are already met (or the week's target, for "X per week" habits). No repeats:
+//   the daily review covers the rest.
 // - Daily review: one fire a day at `review.time`, skipped once that day is closed. It has no
 //   reminder record; its key is `review:<at>` and its target is the date being reviewed.
 // - Quiet hours silence everything. A snooze moves the next fire of that reminder.
@@ -20,7 +23,7 @@
 
 import type { CalendarEvent, DateStr, DayClose, Habit, HabitLog, MeetingLink, Reminder, Settings, Task, TimeStr } from "./types.ts";
 import { addDays, formatTime, fromDateStr, minutesOf, mondayOf, toDateStr } from "./time.ts";
-import { countOn, dayMet, isScheduledOn, slotsLogged } from "./habits.ts";
+import { countOn, dayMet, isScheduledOn, minutesOn, minutesTarget, slotsLogged } from "./habits.ts";
 import { eventSpanOn, instantOf } from "./events.ts";
 import { isHiddenMeeting, type HiddenMeetings } from "./lifecycle.ts";
 
@@ -350,6 +353,35 @@ function planSlots(r: ReminderRule, h: Habit, input: PlanInput): PlannedReminder
   return out;
 }
 
+function durationBody(h: Habit, logs: HabitLog[], day: DateStr): string {
+  const done = minutesOn(logs, h.id, day);
+  const target = minutesTarget(h);
+  return done > 0 ? `${done} of ${target} minutes so far` : `${target} minutes today`;
+}
+
+function planDaily(r: ReminderRule, h: Habit, input: PlanInput): PlannedReminder[] {
+  if (h.kind !== "duration" || !r.window_start || !/^\d{2}:\d{2}$/.test(r.window_start)) return [];
+  const out: PlannedReminder[] = [];
+  for (const day of daysInRange(input.from, input.to, input.timeZone)) {
+    if (!isScheduledOn(h, day)) continue;
+    if (dayMet(h, input.logs, day) || weekTargetMet(h, input.logs, day)) continue;
+    const at = localMs(day, minutesOf(r.window_start), input.timeZone);
+    if (at <= input.from || at > input.to) continue;
+    out.push({
+      key: `${r.id}:${at}`,
+      reminder: r.id,
+      target_type: "habit",
+      target: h.id,
+      at,
+      slot: null,
+      title: h.name,
+      body: durationBody(h, input.logs, day),
+      actions: ["snooze"],
+    });
+  }
+  return out;
+}
+
 function planReview(review: ReviewPlan, input: PlanInput): PlannedReminder[] {
   const closed = new Set(review.closed);
   const out: PlannedReminder[] = [];
@@ -393,6 +425,7 @@ export function planReminders(input: PlanInput): PlannedReminder[] {
       const h = habits.get(r.target);
       if (h && r.kind === "interval") fires = planInterval(r, h, input);
       else if (h && r.kind === "slot_follow_up") fires = planSlots(r, h, input);
+      else if (h && r.kind === "daily") fires = planDaily(r, h, input);
     }
     if (r.kind === "interval" && r.quiet_in_meetings) fires = fires.filter((f) => !inMeeting(f.at, events, input.timeZone));
 
@@ -428,6 +461,10 @@ function sampleFor(r: ReminderRule, input: PlanInput, tasks: Map<string, Task>, 
     if (!slot) return undefined;
     return { key, reminder: r.id, target_type: "habit", target: h.id, at: until, slot, title: h.name, body: `${h.name} is not logged yet`, actions: ["took_it", "snooze"] };
   }
+  if (h.kind === "duration") {
+    if (dayMet(h, input.logs, day)) return undefined;
+    return { key, reminder: r.id, target_type: "habit", target: h.id, at: until, slot: null, title: h.name, body: durationBody(h, input.logs, day), actions: ["snooze"] };
+  }
   if (dayMet(h, input.logs, day) && (r.stop_when_met ?? true)) return undefined;
   return { key, reminder: r.id, target_type: "habit", target: h.id, at: until, slot: null, title: h.name, body: counterBody(h, input.logs, day, until), actions: ["plus_one", "snooze"] };
 }
@@ -448,6 +485,8 @@ export function stillDue(f: PlannedReminder, tasks: Task[], habits: Habit[], log
   const day = dateOf(f.at, timeZone);
   if (f.slot) return !slotsLogged(logs, h.id, day).has(f.slot);
   if (dayMet(h, logs, day)) return false;
+  // "Takes time" habits: still due until the day's minutes are met, even after a partial log.
+  if (h.kind === "duration") return true;
   const last = lastLogMs(logs, h.id, day);
   return last == null || last < f.at;
 }

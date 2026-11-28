@@ -3,7 +3,7 @@
 
 import { useEffect } from "react";
 import {
-  countOn, dayName, daySentence, formatTime, isScheduledOn, nowMinutes, slotsLogged, timeFromMinutes, toDateStr,
+  countOn, dayName, minutesOn, minutesTarget, daySentence, formatTime, isScheduledOn, nowMinutes, slotsLogged, timeFromMinutes, toDateStr,
   type DayItem,
 } from "@hours/shared";
 import {
@@ -69,14 +69,24 @@ function widgetSnapshot(colour: (c: string | null | undefined) => string): Widge
       .all("habit")
       .filter((h) => !h.archived && isScheduledOn(h, day))
       .sort((a, b) => a.order - b.order)
-      .map((h) => ({
-        id: h.id,
-        name: h.name,
-        kind: h.schedule.type === "per_week" ? "weekly" : h.kind,
-        done: h.kind === "slots" ? slotsLogged(logs, h.id, day).size : countOn(logs, h.id, day),
-        target: h.kind === "slots" ? h.slots.length : h.target,
-        colour: h.category ? colour(store.get("category", h.category)?.colour) : undefined,
-      })),
+      .map((h) => {
+        const tint = h.category ? colour(store.get("category", h.category)?.colour) : undefined;
+        if (h.kind === "duration") {
+          // Minutes need the "How long?" picker, so the row shows progress as text (target 0) and a
+          // tap opens the app instead of queueing a +1.
+          const m = minutesOn(logs, h.id, day);
+          const target = minutesTarget(h);
+          return { id: h.id, name: h.name, kind: "counter" as const, done: 0, target: 0, label: m >= target ? `${m} min, done` : m > 0 ? `${m} of ${target} min` : `${target} min`, colour: tint };
+        }
+        return {
+          id: h.id,
+          name: h.name,
+          kind: h.schedule.type === "per_week" ? ("weekly" as const) : h.kind,
+          done: h.kind === "slots" ? slotsLogged(logs, h.id, day).size : countOn(logs, h.id, day),
+          target: h.kind === "slots" ? h.slots.length : h.target,
+          colour: tint,
+        };
+      }),
   };
 }
 
@@ -105,7 +115,8 @@ export function NativeHost() {
           if (t && !t.completed_at) toggleDone(t);
         } else if ((a.type === NATIVE_ACTIONS.plus_one || a.type === NATIVE_ACTIONS.took_it) && habitId) {
           const h = store.get("habit", habitId);
-          if (h) logHabit(h, (a.data?.slot as string | undefined) ?? null, toDateStr(new Date(a.at)));
+          // "Takes time" habits are logged in minutes from the app, never by a bare +1.
+          if (h && h.kind !== "duration") logHabit(h, (a.data?.slot as string | undefined) ?? null, toDateStr(new Date(a.at)));
         }
         // Snooze is rescheduled by the shell itself.
       }),

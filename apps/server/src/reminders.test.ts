@@ -162,4 +162,26 @@ d("reminders/upcoming", () => {
     const after = await upcoming(tokB, "2026-11-30T15:00:00Z", "2026-12-01T15:00:00Z", "Asia/Tokyo");
     expect(after.json.reminders).toEqual([]);
   });
+
+  test("a takes-time habit's daily reminder, skipped once its minutes are in", async () => {
+    const clock = new Clock("rem-test-read");
+    const change = (entity: string, id: string, fields: Record<string, unknown>) => ({ entity, id, fields, hlc: clock.now() });
+    const push = (changes: unknown[]) => call("/sync/push", { token: tokB, body: { changes } });
+    expect((await push([
+      change("habit", "read", { name: "Read", category: null, kind: "duration", target: 20, slots: [], schedule: { type: "daily" }, order: 0, archived: false }),
+      change("reminder", "r-read", { target_type: "habit", target: "read", kind: "daily", offset: null, time: null, window_start: "19:00", window_end: null, repeat_until_done: false, quiet_in_meetings: false }),
+    ])).status).toBe(200);
+    const reads = async () =>
+      ((await upcoming(tokB, "2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z", "Europe/London")).json.reminders as any[]).filter((x) => x.id.startsWith("r-read:"));
+    expect(await reads()).toEqual([{
+      id: `r-read:${iso("2026-12-02T19:00:00Z")}`, at: iso("2026-12-02T19:00:00Z"), title: "Read", body: "20 minutes today",
+      actions: ["snooze"], data: { habitId: "read", slot: null },
+    }]);
+    // Ten minutes in: still reminded, with progress.
+    await push([change("habit_log", "log-1", { habit: "read", logged_at: "2026-12-02T08:00:00Z", date: "2026-12-02", count: 1, slot: null, minutes: 10 })]);
+    expect((await reads())[0].body).toBe("10 of 20 minutes so far");
+    // Target met: no reminder that day.
+    await push([change("habit_log", "log-2", { habit: "read", logged_at: "2026-12-02T09:00:00Z", date: "2026-12-02", count: 1, slot: null, minutes: 15 })]);
+    expect(await reads()).toEqual([]);
+  });
 });

@@ -1,19 +1,20 @@
-// Habit detail: today's count with a big +1 (or one button per slot), a month of dots, the streak,
+// Habit detail: today's count with a big +1 (one button per slot, or minutes and a timer for "takes time"), a month of dots, the streak,
 // and the habit's reminder settings. Design: design/designs/PhoneHabit.html (Study).
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useParams } from "wouter";
 import {
-  addDays, bestStreak, countOn, describeSchedule, describeTarget, formatTime, fromDateStr, monthCells, monthName,
-  numberWord, slotsLogged, streak, today, toDateStr, toTimeStr,
+  addDays, bestStreak, countOn, describeSchedule, describeTarget, formatDuration, formatTime, fromDateStr, minutesOn, minutesTarget,
+  monthCells, monthName, numberWord, slotsLogged, streak, today, toDateStr, toTimeStr,
   type Habit, type MonthCell, type ReminderRule,
 } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
 import { HabitEditor, SwitchRow } from "../components/HabitEditor.tsx";
 import { IconChevronLeft, IconChevronRight, IconMore } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
-import { unlogHabit } from "../data/actions.ts";
-import { habitRule, quickLog, setHabitReminderOn, toggleSlot, updateRule } from "../data/habits.ts";
+import { logHabitMinutes, unlogHabit } from "../data/actions.ts";
+import { DEFAULT_DAILY_TIME, habitRule, quickLog, setDailyReminder, setHabitReminderOn, toggleSlot, updateRule } from "../data/habits.ts";
+import { MinutesPicker, MinutesRing, TimerControl } from "../components/DurationLog.tsx";
 import { nextFireFor, requestNotificationPermission, useNotificationPermission } from "../data/reminders.ts";
 import { useAll, useRecord } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -87,7 +88,48 @@ function useFill(h: Habit): string {
   return cat ? colour(cat.colour) : "var(--text)";
 }
 
+/** Takes time: today's minutes against the target, quick picks, the timer, and undo for the last log. */
+function DurationToday({ habit: h }: { habit: Habit }) {
+  const { now } = useUI();
+  const { study } = useTheme();
+  const logs = useAll("habit_log");
+  useAll("reminder");
+  const fill = useFill(h);
+  const day = today(now);
+  const mins = minutesOn(logs, h.id, day);
+  const target = minutesTarget(h);
+  const next = nextFireFor(h.id, now.getTime());
+  const nudge = next && toDateStr(new Date(next.at)) === day ? `Reminder at ${formatTime(toTimeStr(new Date(next.at)), true)}` : "";
+  return (
+    <section
+      aria-label="Today"
+      style={{ display: "flex", flexDirection: "column", gap: 14, padding: "16px 0", borderTop: "1px solid var(--accent-rule)", borderBottom: "1px solid var(--rule)" }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+        <MinutesRing done={mins} target={target} size={28} fill={fill} ring="var(--open-ring)" />
+        <span className="serif" style={{ fontSize: 30, fontWeight: 300 }}>
+          {formatDuration(mins)}{" "}
+          {study ? <em className="quiet">of {formatDuration(target)}</em> : <span className="quiet">of {formatDuration(target)}</span>}
+        </span>
+        {mins > 0 && (
+          <button type="button" className="link-btn" style={{ fontSize: 13, minHeight: 44 }} onClick={() => unlogHabit(h)}>
+            Undo last
+          </button>
+        )}
+      </div>
+      <MinutesPicker label={`Log time for ${h.name}`} prompt="Add" height={44} onPick={(m) => logHabitMinutes(h, m, day)} />
+      <TimerControl habit={h} />
+      {nudge && <span style={{ fontSize: 12, color: "var(--quiet)" }}>{nudge}</span>}
+    </section>
+  );
+}
+
 function TodaySection({ habit: h }: { habit: Habit }) {
+  if (h.kind === "duration") return <DurationToday habit={h} />;
+  return <CountToday habit={h} />;
+}
+
+function CountToday({ habit: h }: { habit: Habit }) {
   const { now } = useUI();
   const { study } = useTheme();
   const logs = useAll("habit_log");
@@ -247,7 +289,30 @@ function ReminderSection({ habit: h }: { habit: Habit }) {
   return (
     <section aria-label="Reminders" style={{ display: "flex", flexDirection: "column" }}>
       <span className="label" style={{ paddingBottom: 6 }}>Reminders</span>
-      {counter ? (
+      {h.kind === "duration" ? (
+        <>
+          <SwitchRow
+            label="Remind me once a day"
+            hint={rule ? "Skipped once the day’s minutes are in." : undefined}
+            checked={on}
+            onChange={(v) => setDailyReminder(h, v ? DEFAULT_DAILY_TIME : null)}
+            last={!on}
+          />
+          {rule && (
+            <div style={{ ...rowStyle, borderBottom: "1px solid var(--rule)" }}>
+              <span style={{ fontSize: 15 }}>At</span>
+              <input
+                className="input tabular"
+                type="time"
+                aria-label="Reminder time"
+                style={{ width: 120, height: 40 }}
+                value={rule.window_start ?? DEFAULT_DAILY_TIME}
+                onChange={(e) => e.target.value && setDailyReminder(h, e.target.value)}
+              />
+            </div>
+          )}
+        </>
+      ) : counter ? (
         <>
           <SwitchRow
             label={rule ? `Every ${minutesWords(rule.offset ?? 90)}` : "Remind me through the day"}

@@ -8,7 +8,7 @@
 // Work done on a task without a time gets an "added" entry with the same kind of id.
 
 import type { DateStr, Habit, HabitLog, Reminder, Task, TimeEntry, TimeStr } from "./types.ts";
-import { countOn, dayMet, isScheduledOn, slotsLogged } from "./habits.ts";
+import { countOn, dayMet, isScheduledOn, minutesOn, minutesTarget, slotsLogged } from "./habits.ts";
 import { minutesOf, toDateStr } from "./time.ts";
 import { localPoint, planEntryId, type TimePlan } from "./time-entries.ts";
 
@@ -45,7 +45,8 @@ export function currentAnswer(plan: TimePlan, entries: TimeEntry[]): ReviewAnswe
 
 export type ReviewHabit =
   | { habit: Habit; kind: "counter"; count: number; target: number }
-  | { habit: Habit; kind: "slots"; slots: TimeStr[] };
+  | { habit: Habit; kind: "slots"; slots: TimeStr[] }
+  | { habit: Habit; kind: "duration"; minutes: number; target: number; met: boolean };
 
 /**
  * Habits worth asking about at review time: scheduled on `day`, not met yet, and whose time has
@@ -54,6 +55,9 @@ export type ReviewHabit =
  * - Slot habits list only open slots at or before the review time (a 22:00 slot is not asked
  *   about in a 21:00 review).
  * - "X per week" habits are left out: a day without them is not a miss.
+ * - "Takes time" habits have no time of day, so they are always asked ("how long?") when not met.
+ *   Ones already logged that day are listed too, with `met`, so the answer can be corrected; an
+ *   "X per week" one appears only when something was logged that day.
  * The caller only asks for the day being reviewed; earlier days are never asked about.
  */
 export function reviewHabits(
@@ -62,6 +66,13 @@ export function reviewHabits(
   const cutoff = minutesOf(reviewTime);
   const out: ReviewHabit[] = [];
   for (const h of [...habits].sort((a, b) => a.order - b.order)) {
+    if (h.kind === "duration") {
+      if (h.deleted || h.archived || !isScheduledOn(h, day)) continue;
+      const minutes = minutesOn(logs, h.id, day);
+      if (h.schedule.type === "per_week" && minutes === 0) continue;
+      out.push({ habit: h, kind: "duration", minutes, target: minutesTarget(h), met: dayMet(h, logs, day) });
+      continue;
+    }
     if (h.deleted || h.archived || h.schedule.type === "per_week" || !isScheduledOn(h, day) || dayMet(h, logs, day)) continue;
     if (h.kind === "counter") {
       const windows = reminders.filter((r) => !r.deleted && r.target_type === "habit" && r.target === h.id && r.kind === "interval");

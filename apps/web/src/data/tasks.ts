@@ -206,6 +206,7 @@ export function reminderLabel(r: Reminder, now = new Date()): string {
     return `${fmtChipDate(date, now)} · ${fmtChipTime(time)}`;
   }
   if (r.kind === "interval") return `Every ${r.offset ?? 0} min`;
+  if (r.kind === "daily") return `Daily at ${fmtChipTime(r.window_start ?? "19:00")}`;
   return `${r.offset ?? 0} min after`;
 }
 

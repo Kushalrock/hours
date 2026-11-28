@@ -8,15 +8,16 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
-  addDays, countOn, dayName, formatDuration, formatLongDate, formatLongDateStudy, formatTime, fromDateStr, isScheduledOn,
+  addDays, countOn, dayName, habitLogOfEntry, minutesOn, minutesTarget, formatDuration, formatLongDate, formatLongDateStudy, formatTime, fromDateStr, isScheduledOn,
   minutesOf, nowMinutes, parseAddedWork, reviewHabits, reviewTimeOf, slotsLogged, sumMinutes, taskCategory, timeFromMinutes,
   toDateStr, totals, untimedDone, untimedMinutes,
   type DateStr, type Habit, type Placement, type Task, type TimeBlock, type TimePlan,
 } from "@hours/shared";
 import { useIsPhone, useUI } from "../app/ui.tsx";
-import { IconChevronLeft, IconPlus } from "../components/icons.tsx";
+import { IconCheck, IconChevronLeft, IconPlus } from "../components/icons.tsx";
+import { MinutesPicker, parseMinutes } from "../components/DurationLog.tsx";
 import { HowItWent } from "../components/HowItWent.tsx";
-import { logHabit, settings, unlogHabit } from "../data/actions.ts";
+import { logHabit, setHabitMinutes, settings, unlogHabit } from "../data/actions.ts";
 import { applyPlacements, moveToDay, proposeSlots } from "../data/planning.ts";
 import { store, useAll } from "../data/store.ts";
 import { addWork, closeDay, dayCloseId, moveTaskToTomorrow, removeEntry, setUntimedMinutes, untilFor, useDayTime } from "../data/time.ts";
@@ -409,15 +410,6 @@ function UntimedRow({ id, day, phone }: { id: string; day: DateStr; phone: boole
   );
 }
 
-/** "45", "45m", "1h", "1h30", "1.5h", "1:30" to minutes. */
-function parseMinutes(s: string): number | null {
-  const t = s.trim().toLowerCase();
-  let m: RegExpMatchArray | null;
-  if ((m = t.match(/^(\d{1,2}):(\d{2})$/))) return Number(m[1]) * 60 + Number(m[2]);
-  if ((m = t.match(/^(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?\s*(?:(\d{1,2})\s*m?(?:in)?)?$/))) return Math.round(Number(m[1]) * 60 + Number(m[2] ?? 0)) || null;
-  if ((m = t.match(/^(\d+)\s*(?:m|min|mins|minutes)?$/))) return Number(m[1]) || null;
-  return null;
-}
 
 function AnytimeRow({ id, day, phone }: { id: string; day: DateStr; phone: boolean }) {
   const t = store.get("task", id);
@@ -532,6 +524,26 @@ function HabitRow({ id, day, cutoff, phone }: { id: string; day: DateStr; cutoff
   const logs = store.all("habit_log");
   if (!h) return null;
   const pill = { height: phone ? 44 : 36 };
+  if (h.kind === "duration") {
+    // Takes time: "how long?" sets the day's total; a logged day shows its minutes and stays editable.
+    const mins = minutesOn(logs, h.id, day);
+    const target = minutesTarget(h);
+    const met = mins >= target;
+    return (
+      <Row title={h.name} meta={`${formatDuration(target)} a day`} phone={phone}>
+        {mins > 0 && (
+          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15 }}>
+            {formatDuration(mins)}
+            {met && <IconCheck size={16} aria-label="met" />}
+            <button type="button" className="link-btn" style={{ fontSize: 13, minHeight: 44, marginLeft: 8 }} onClick={() => setHabitMinutes(h, day, null)}>
+              Clear
+            </button>
+          </span>
+        )}
+        <MinutesPicker label={`How long ${h.name} took`} prompt={mins > 0 ? "Change" : "How long?"} selected={mins || null} height={pill.height} onPick={(m) => setHabitMinutes(h, day, m)} />
+      </Row>
+    );
+  }
   if (h.kind === "counter") {
     const n = countOn(logs, h.id, day);
     return (
@@ -590,7 +602,8 @@ function AddWork({ day, until, actual, phone }: { day: DateStr; until: number | 
     });
   }, [line, actual, nowMin]);
   // Work added by hand (not the "How long?" answers, which belong to their task).
-  const added = actual.filter((b) => b.source === "added" && !(b.task && b.id === `plan-${day}-${b.task}`));
+  // Habit minutes are answered in the Habits section, so they are left out here too.
+  const added = actual.filter((b) => b.source === "added" && !(b.task && b.id === `plan-${day}-${b.task}`) && !habitLogOfEntry(b.id));
 
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>

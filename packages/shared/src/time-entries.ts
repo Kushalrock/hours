@@ -260,6 +260,53 @@ export function unconfirmedBlocks(input: DayTimeInput): TimeBlock[] {
   return out.sort((a, b) => a.start - b.start);
 }
 
+// ---------- "Takes time" habits ----------
+//
+// Logging minutes for a habit also stores an "added" time entry with id habitEntryId(log id), the
+// habit's name as label and its category, so the time shows in Review. It is an ordinary added
+// entry, so it counts exactly once and never overlaps a plan. A log made by completing a Find time
+// task (HabitLog.task) has no entry of its own: the task's planned block already counts.
+
+/** Id of the time entry that goes with a habit log. */
+export function habitEntryId(logId: string): string {
+  return `habit-${logId}`;
+}
+
+/** Log id behind a habit time entry, or null for any other entry or block id. */
+export function habitLogOfEntry(id: string): string | null {
+  return id.startsWith("habit-") ? id.slice("habit-".length) : null;
+}
+
+/**
+ * Where a habit's minutes go on the day: ending at `endMin` (minutes past midnight), but never
+ * starting before midnight, so the time always counts on the day it was logged for.
+ */
+export function placeHabitMinutes(endMin: number, minutes: number): { start: number; end: number } {
+  const m = Math.max(1, Math.round(minutes));
+  const start = Math.max(0, Math.round(endMin) - m);
+  return { start, end: start + m };
+}
+
+/**
+ * Minutes spent on each habit within a set of actual blocks, by category: habit entries (keyed by
+ * their log's habit) and blocks of tasks planned for a habit. For "of which Reading 2 h 20 m".
+ * `habitOfLog` maps a log id to its habit id; `habitOfTask` maps a task id to its habit id.
+ */
+export function habitMinutesByCategory(
+  blocks: TimeBlock[], habitOfLog: (logId: string) => string | null | undefined, habitOfTask: (taskId: string) => string | null | undefined,
+): Map<string | null, Map<string, number>> {
+  const out = new Map<string | null, Map<string, number>>();
+  for (const b of blocks) {
+    if (b.skipped) continue;
+    const log = habitLogOfEntry(b.id);
+    const habit = log ? habitOfLog(log) : b.task ? habitOfTask(b.task) : null;
+    if (!habit) continue;
+    const row = out.get(b.category) ?? out.set(b.category, new Map()).get(b.category)!;
+    row.set(habit, (row.get(habit) ?? 0) + blockMinutes(b));
+  }
+  return out;
+}
+
 // ---------- Totals ----------
 
 export interface TotalRow {

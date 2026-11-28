@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEve
 import { setBrightness, setImmersive, setKeepAwake, shell } from "../native/bridge.ts";
 import { useLocation } from "wouter";
 import {
-  SETTINGS_ID, THEMES, categoryColour, countOn, daySentence, formatLongDate, formatLongDateStudy, formatTime,
+  SETTINGS_ID, THEMES, categoryColour, countOn, daySentence, formatDuration, minutesOn, minutesTarget, formatLongDate, formatLongDateStudy, formatTime,
   isScheduledOn, nowMinutes, numberWord, progressLine, roman, slotsLogged, timeFromMinutes, toDateStr,
   type DayItem, type Habit, type HabitLog, type PlannedReminder, type ThemeName,
 } from "@hours/shared";
@@ -21,6 +21,8 @@ import { toggleDone } from "../data/actions.ts";
 import { nightState, useAmbientPrefs } from "../data/ambient.ts";
 import { useDay, markPastEvents, type AgendaItem } from "../data/day.ts";
 import { quickLog } from "../data/habits.ts";
+import { elapsedMinutes, startHabitTimer, stopHabitTimer, useHabitTimer } from "../data/habitTimer.ts";
+import { MinutesRing } from "../components/DurationLog.tsx";
 import { ACTION_LABELS, actOnReminder, useDueReminders } from "../data/reminders.ts";
 import { store, useAll, useRecord } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -436,7 +438,41 @@ function AmbientHabits({ colour, study }: { colour: Colour; study: boolean }) {
   );
 }
 
+/**
+ * A "takes time" habit on the ambient screen: no pop-ups here, so a tap starts the habit timer and
+ * the next tap stops it and logs the minutes. The ring fills with today's minutes.
+ */
+function DurationTap({ h, logs, day, colour, study }: { h: Habit; logs: HabitLog[]; day: string; colour: Colour; study: boolean }) {
+  const timer = useHabitTimer();
+  const { now } = useUI();
+  const running = timer?.habit === h.id;
+  const mins = minutesOn(logs, h.id, day);
+  const target = minutesTarget(h);
+  const cat = h.category ? store.get("category", h.category) : undefined;
+  const fill = cat ? colour(cat.colour) : "var(--text)";
+  const detail = running ? `timer, ${formatDuration(elapsedMinutes(timer!, now.getTime()))}` : mins > 0 ? `${mins} of ${target} min` : `${target} min`;
+  return (
+    <button
+      type="button"
+      onClick={() => (running ? stopHabitTimer() : startHabitTimer(h))}
+      aria-label={running ? `Stop the ${h.name} timer and log it` : `Start a timer for ${h.name}`}
+      aria-pressed={running}
+      style={{ display: "flex", flexDirection: "column", gap: 8, minHeight: 44, padding: "6px 0", border: "none", background: "transparent", textAlign: "left", cursor: "pointer" }}
+    >
+      <span className={study ? "serif" : undefined} style={{ fontSize: study ? 17 : 15 }}>
+        {h.name} {study ? <em className="quiet">{detail}</em> : <span className="quiet">{detail}</span>}
+      </span>
+      <MinutesRing done={mins} target={target} size={13} fill={fill} ring="var(--open-ring)" />
+    </button>
+  );
+}
+
 function HabitTap({ h, logs, day, colour, study }: { h: Habit; logs: HabitLog[]; day: string; colour: Colour; study: boolean }) {
+  if (h.kind === "duration") return <DurationTap h={h} logs={logs} day={day} colour={colour} study={study} />;
+  return <CountTap h={h} logs={logs} day={day} colour={colour} study={study} />;
+}
+
+function CountTap({ h, logs, day, colour, study }: { h: Habit; logs: HabitLog[]; day: string; colour: Colour; study: boolean }) {
   const count = countOn(logs, h.id, day);
   const done = slotsLogged(logs, h.id, day);
   const dots = h.kind === "slots" ? h.slots.map((s) => done.has(s)) : Array.from({ length: Math.max(1, Math.min(h.target, 12)) }, (_, i) => i < count);

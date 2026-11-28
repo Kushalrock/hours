@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import {
-  countOn, dayMet, describeSchedule, describeTarget, formatTime, isScheduledOn, numberWord, slotsLogged, streak, today,
+  countOn, dayMet, describeSchedule, describeTarget, formatTime, isScheduledOn, minutesOn, minutesTarget, numberWord, slotsLogged, streak, today,
   type Habit, type HabitLog,
 } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
 import { HabitEditor } from "../components/HabitEditor.tsx";
+import { MinutesRing } from "../components/DurationLog.tsx";
 import { IconCheck, IconChevronDown, IconChevronRight, IconPlus } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { unlogHabit } from "../data/actions.ts";
@@ -145,8 +146,11 @@ function HabitRow({
   const s = streak(h, logs, day);
   const dots = h.kind === "slots" ? h.slots.map((x) => done.has(x)) : Array.from({ length: Math.max(1, Math.min(h.target, 12)) }, (_, i) => i < count);
   const nextSlot = h.kind === "slots" ? h.slots.find((x) => !done.has(x)) : undefined;
+  const mins = minutesOn(logs, h.id, day);
   const progress =
-    h.kind === "counter"
+    h.kind === "duration"
+      ? mins > 0 ? `${mins} of ${minutesTarget(h)} min` : ""
+      : h.kind === "counter"
       ? h.target > 1
         ? study ? `${numberWord(count)} of ${numberWord(h.target)}` : `${count} / ${h.target}`
         : ""
@@ -221,6 +225,15 @@ function HabitRow({
 }
 
 function Dots({ h, dots, size, fill, ring }: { h: Habit; dots: boolean[]; size: number; fill: string; ring: string }) {
+  const logs = useAll("habit_log");
+  if (h.kind === "duration") {
+    // Takes time: one ring filled by today's minutes; a tap opens "How long?".
+    return (
+      <button type="button" aria-label={`Log time for ${h.name}`} onClick={() => quickLog(h)} style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", display: "inline-flex", minHeight: 24, alignItems: "center" }}>
+        <MinutesRing done={minutesOn(logs, h.id, today())} target={minutesTarget(h)} size={size + 4} fill={fill} ring="var(--open-ring)" />
+      </button>
+    );
+  }
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
       {dots.map((d, i) => (
@@ -249,11 +262,11 @@ function LogButton({ h, met, nextSlot }: { h: Habit; met: boolean; nextSlot?: st
     <button
       type="button"
       className="pill"
-      aria-label={h.kind === "slots" ? `Log ${h.name} for ${formatTime(nextSlot!, true)}` : `Log one ${h.name}`}
+      aria-label={h.kind === "slots" ? `Log ${h.name} for ${formatTime(nextSlot!, true)}` : h.kind === "duration" ? `Log time for ${h.name}` : `Log one ${h.name}`}
       onClick={() => quickLog(h)}
       style={{ height: 44, minWidth: 44, padding: "0 14px", justifyContent: "center", color: met ? "var(--quiet)" : "var(--text)" }}
     >
-      {h.kind === "slots" ? "Took it" : "+1"}
+      {h.kind === "slots" ? "Took it" : h.kind === "duration" ? "Log time" : "+1"}
     </button>
   );
 }

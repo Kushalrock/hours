@@ -100,6 +100,11 @@ export interface Task extends SyncBase {
   completed_at: string | null;
   carried_over_from: DateStr | null;
   order: number;
+  /**
+   * A "takes time" habit this task was planned for (Find time on Today). Completing the task logs
+   * the habit with the task's duration; un-completing removes that log. Absent on older records.
+   */
+  habit?: string | null;
 }
 
 export interface Subtask extends SyncBase {
@@ -109,7 +114,14 @@ export interface Subtask extends SyncBase {
   order: number;
 }
 
-export type ReminderKind = "relative" | "absolute" | "interval" | "slot_follow_up";
+/**
+ * - relative / absolute: task reminders.
+ * - interval: counter habits, every `offset` minutes inside window_start..window_end.
+ * - slot_follow_up: slot habits, at each slot (plus an optional follow-up `offset` minutes later).
+ * - daily: "takes time" habits, one nudge a day at `window_start` (`HH:MM`, wall clock), skipped
+ *   once the day's minutes are met. `offset`, `time` and `window_end` are unused.
+ */
+export type ReminderKind = "relative" | "absolute" | "interval" | "slot_follow_up" | "daily";
 
 export interface Reminder extends SyncBase {
   target_type: "task" | "habit";
@@ -119,7 +131,7 @@ export interface Reminder extends SyncBase {
   offset: number | null;
   /** ISO datetime for absolute reminders. */
   time: string | null;
-  /** Interval window. */
+  /** Interval window start; for "daily" reminders, the time of day it fires. */
   window_start: TimeStr | null;
   window_end: TimeStr | null;
   repeat_until_done: boolean;
@@ -168,10 +180,18 @@ export type HabitSchedule =
   | { type: "weekdays"; days: number[] }
   | { type: "per_week"; times: number };
 
+/**
+ * - counter: logged by taps; `target` taps a day.
+ * - slots: logged at set times (`slots`).
+ * - duration ("takes time"): logged in minutes; `target` is the daily minimum in minutes.
+ */
+export type HabitKind = "counter" | "slots" | "duration";
+
 export interface Habit extends SyncBase {
   name: string;
   category: string | null;
-  kind: "counter" | "slots";
+  kind: HabitKind;
+  /** Taps a day (counter), number of slots (slots) or minutes a day (duration). */
   target: number;
   slots: TimeStr[];
   schedule: HabitSchedule;
@@ -185,6 +205,13 @@ export interface HabitLog extends SyncBase {
   date: DateStr;
   count: number;
   slot: TimeStr | null;
+  /**
+   * Minutes spent ("takes time" habits). Count stays 1. Absent on older logs and on other kinds,
+   * which then count as 0 minutes.
+   */
+  minutes?: number | null;
+  /** Task whose completion made this log (a Find time block), so un-completing removes it. */
+  task?: string | null;
 }
 
 export interface TimeEntry extends SyncBase {

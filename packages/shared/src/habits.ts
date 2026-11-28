@@ -31,6 +31,40 @@ export function countOn(logs: HabitLog[], habit: string, day: DateStr): number {
   return logsOn(logs, habit, day).reduce((n, l) => n + l.count, 0);
 }
 
+/**
+ * Minutes logged on a day ("takes time" habits). Logs without minutes (older logs, or logs made
+ * while the habit was another kind) count as 0.
+ */
+export function minutesOn(logs: HabitLog[], habit: string, day: DateStr): number {
+  return logsOn(logs, habit, day).reduce((n, l) => n + (typeof l.minutes === "number" && l.minutes > 0 ? l.minutes : 0), 0);
+}
+
+/** Daily minimum in minutes for a "takes time" habit (never below 1). */
+export function minutesTarget(h: Pick<Habit, "target">): number {
+  return Math.max(1, Math.round(h.target) || 1);
+}
+
+/**
+ * Progress on a day in the habit's own unit: taps (counter), slots logged (slots) or minutes
+ * (duration). `partial` means something was logged but the day is not met yet.
+ */
+export function progressOn(h: Habit, logs: HabitLog[], day: DateStr): { done: number; target: number; met: boolean; partial: boolean } {
+  let done: number;
+  let target: number;
+  if (h.kind === "slots") {
+    done = slotsLogged(logs, h.id, day).size;
+    target = h.slots.length;
+  } else if (h.kind === "duration") {
+    done = minutesOn(logs, h.id, day);
+    target = minutesTarget(h);
+  } else {
+    done = countOn(logs, h.id, day);
+    target = h.target;
+  }
+  const met = dayMet(h, logs, day);
+  return { done, target, met, partial: !met && done > 0 };
+}
+
 export function slotsLogged(logs: HabitLog[], habit: string, day: DateStr): Set<string> {
   return new Set(logsOn(logs, habit, day).map((l) => l.slot).filter((s): s is string => !!s));
 }
@@ -42,7 +76,12 @@ export function isScheduledOn(h: Habit, day: DateStr): boolean {
   return true;
 }
 
+/**
+ * Whether the day's target is reached. "Takes time" habits need at least `target` minutes; less is
+ * partial progress, which never extends a streak.
+ */
 export function dayMet(h: Habit, logs: HabitLog[], day: DateStr): boolean {
+  if (h.kind === "duration") return minutesOn(logs, h.id, day) >= minutesTarget(h);
   if (h.kind === "slots") {
     const done = slotsLogged(logs, h.id, day);
     return h.slots.length > 0 && h.slots.every((s) => done.has(s));

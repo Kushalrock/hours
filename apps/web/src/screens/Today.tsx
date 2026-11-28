@@ -11,6 +11,7 @@ import { AppShell } from "../components/AppShell.tsx";
 import { AddBar } from "../components/AddBar.tsx";
 import { DayLine, type DayBlock, type DaySlot } from "../components/DayLine.tsx";
 import { HabitStrip } from "../components/HabitStrip.tsx";
+import { HabitTimeRows, useOpenTimeHabits } from "../components/HabitTimeRows.tsx";
 import { AllDayLine } from "../components/AllDayLine.tsx";
 import { useZone } from "../data/timezone.ts";
 import { SoftCircle } from "../components/SoftCircle.tsx";
@@ -49,6 +50,8 @@ export function TodayScreen() {
 
   const timed = items.filter((i) => i.start != null);
   const anytime = items.filter((i) => i.start == null);
+  // "Takes time" habits not yet met today sit with the anytime tasks.
+  const timeHabits = useOpenTimeHabits(day, filter);
   const nextItem = timed.find((i) => !i.done && i.end! > nowMin);
   const doneTimed = timed.filter((i) => i.done);
   const evening = nowMin >= 18 * 60 && timed.every((i) => i.done || i.end! <= nowMin);
@@ -177,6 +180,7 @@ export function TodayScreen() {
             })}
             {anytime.length > 0 && phone &&
               anytime.filter((i) => !i.done).map((i) => <AgendaRow key={i.id} item={i} phone onOpen={() => openItem(i)} />)}
+            {phone && <HabitTimeRows habits={timeHabits} day={day} phone />}
             {phone && (doneTimed.length > 0 || anytime.some((i) => i.done)) && (
               <DoneSummary items={[...doneTimed, ...anytime.filter((i) => i.done)]} onClick={() => setShowDone((s) => !s)} />
             )}
@@ -188,12 +192,13 @@ export function TodayScreen() {
             )}
           </div>
 
-          {!phone && anytime.length > 0 && (
+          {!phone && (anytime.length > 0 || timeHabits.length > 0) && (
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <p className="label" style={{ marginBottom: "0.5rem" }}>Anytime</p>
               {anytime.map((i) => (
                 <AnytimeRow key={i.id} item={i} onOpen={() => i.task && openTask(i.task.id)} />
               ))}
+              <HabitTimeRows habits={timeHabits} day={day} />
             </div>
           )}
 

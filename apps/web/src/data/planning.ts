@@ -2,8 +2,8 @@
 // and the rule-based planner that proposes slots for undated tasks.
 
 import {
-  addDays, eventDays, meetingCounts, minutesOf, nowMinutes, planInto, taskCategory, timeFromMinutes, toDateStr,
-  type BusyBlock, type DateRange, type DateStr, type Placement, type Task,
+  addDays, eventDays, meetingCounts, minutesOf, minutesOn, minutesTarget, newTask, nowMinutes, planInto, taskCategory, timeFromMinutes, toDateStr,
+  type BusyBlock, type DateRange, type DateStr, type Habit, type Placement, type Task,
 } from "@hours/shared";
 import { store } from "./store.ts";
 import { settings } from "./actions.ts";
@@ -91,4 +91,32 @@ export function applyPlacements(placements: Placement[]) {
       });
     }
   });
+}
+
+// ---------- A slot for a "takes time" habit ----------
+//
+// Kept apart from the task planner on purpose: one habit, today only. The proposal is shown on
+// Today; accepting it creates an ordinary timed task titled with the habit's name and linked by
+// Task.habit, so completing that task logs the habit with the task's duration (see toggleDone).
+
+/** The earliest free gap today for the minutes still missing from a habit, or null when none fits. */
+export function proposeHabitSlot(h: Habit, now = new Date()): Placement | null {
+  const day = toDateStr(now);
+  const left = minutesTarget(h) - minutesOn(store.all("habit_log"), h.id, day);
+  if (left <= 0) return null;
+  const c = h.category ? store.get("category", h.category) : undefined;
+  const { placed } = planInto(
+    [{ id: h.id, duration: left, workingHours: c?.working_hours ?? null, quietWeekends: c?.quiet_weekends ?? false }],
+    { from: day, to: day },
+    busyBlocks({ from: day, to: day }),
+    { earliest: { date: day, minute: nowMinutes(now) } },
+  );
+  return placed[0] ?? null;
+}
+
+/** Accept a habit slot: a one-off timed task for that day, linked to the habit. */
+export function acceptHabitSlot(h: Habit, p: Placement): Task {
+  return store.create("task", newTask({
+    title: h.name, date: p.date, start_time: timeFromMinutes(p.start), duration: p.end - p.start, category: h.category, habit: h.id,
+  }));
 }
