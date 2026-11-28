@@ -95,6 +95,12 @@ function AssistantDetails({ phone }: { phone: boolean }) {
     setTesting(true);
     setNote(null);
     try {
+      // A key typed but not saved yet: save it first so the test uses it.
+      if (key.trim()) {
+        const k = await saveKey({ provider, base_url: baseUrl.trim(), key: key.trim() });
+        setInfo(k);
+        setKey("");
+      }
       const r = await testConnection();
       setUsage(r.usage);
       setNote(`Connected. ${r.model} answered.`);
@@ -133,10 +139,18 @@ function AssistantDetails({ phone }: { phone: boolean }) {
           </label>
           <label className="field">
             <span>API key</span>
+            {/* A text box drawn as dots: browsers don't autofill account passwords into it. */}
             <input
               className="input"
-              type="password"
+              type="text"
+              name="hours-ai-provider-key"
               autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              data-lpignore="true"
+              data-1p-ignore="true"
+              style={{ WebkitTextSecurity: key ? "disc" : "none" } as React.CSSProperties}
               value={key}
               placeholder={info?.has_key ? "Saved. Type a new key to replace it" : "Paste your key"}
               onChange={(e) => setKey(e.target.value)}
@@ -152,6 +166,9 @@ function AssistantDetails({ phone }: { phone: boolean }) {
             <button type="button" className="btn" onClick={() => void remove()}>Remove key</button>
           )}
         </div>
+        {!dirty && !info?.has_key && (
+          <span className="quiet" style={{ fontSize: 13 }}>Paste your OpenRouter key to enable Save. Get one at openrouter.ai/keys.</span>
+        )}
       </Group>
 
       <Group label="Model for each job">
@@ -231,8 +248,8 @@ function AssistantDetails({ phone }: { phone: boolean }) {
               </div>
             )}
           </div>
-          <button type="button" className="btn" disabled={testing || !info?.has_key} onClick={() => void test()}>
-            {testing ? "Testing…" : "Test connection"}
+          <button type="button" className="btn" disabled={testing || (!info?.has_key && !key.trim())} onClick={() => void test()}>
+            {testing ? "Testing…" : key.trim() ? "Save and test" : "Test connection"}
           </button>
         </div>
       </Group>
