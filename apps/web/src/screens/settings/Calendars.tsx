@@ -7,11 +7,12 @@ import { useIsPhone } from "../../app/ui.tsx";
 import { store, useAll } from "../../data/store.ts";
 import { sync } from "../../data/sync.ts";
 import { useTheme } from "../../theme/theme.tsx";
-import { SYNC_MODES, connectGoogle, patchCalendar, type CalendarPatch } from "./google.ts";
+import { SYNC_MODES, connectGoogle, disconnectGoogle, patchCalendar, type CalendarPatch } from "./google.ts";
 import { Notice, SectionHead, Segmented, Toggle, agoText, selectStyle, useSettings, useSyncState } from "./parts.tsx";
 
 /** Calendars grouped by account, with sync mode controls. Also used by onboarding. */
-export function CalendarList({ showVisibility = true }: { showVisibility?: boolean }) {
+export function CalendarList({ showVisibility = true, showDisconnect = false }: { showVisibility?: boolean; showDisconnect?: boolean }) {
+  const [confirming, setConfirming] = useState<string | null>(null);
   const accounts = useAll("calendar_account");
   const calendars = useAll("calendar");
   const s = useSettings();
@@ -58,8 +59,16 @@ export function CalendarList({ showVisibility = true }: { showVisibility?: boole
             <section key={a.id} aria-label={a.google_email} style={{ display: "flex", flexDirection: "column" }}>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", gap: 8, paddingBottom: 8 }}>
                 <span className={study ? "serif" : undefined} style={{ fontSize: 20 }}>{a.google_email}</span>
-                <span className="quiet" style={{ fontSize: 13 }}>{cals.length === 1 ? "One calendar" : `${cals.length} calendars`}</span>
+                <span style={{ display: "flex", alignItems: "baseline", gap: 16 }}>
+                  <span className="quiet" style={{ fontSize: 13 }}>{cals.length === 1 ? "One calendar" : `${cals.length} calendars`}</span>
+                  {showDisconnect && (
+                    <button type="button" className="link-btn" style={{ fontSize: 13, minHeight: 44 }} onClick={() => setConfirming(confirming === a.id ? null : a.id)} aria-expanded={confirming === a.id}>
+                      Disconnect
+                    </button>
+                  )}
+                </span>
               </div>
+              {confirming === a.id && <DisconnectPanel accountId={a.id} email={a.google_email} onDone={() => setConfirming(null)} />}
               {!cals.length && <p className="quiet" style={{ margin: 0, padding: "12px 0", borderTop: "1px solid var(--rule)", fontSize: 14 }}>No calendars found yet. They appear after the next sync.</p>}
               {cals.map((raw) => {
                 const c = { ...raw, ...pending[raw.id] };
@@ -184,7 +193,7 @@ export function CalendarsSection() {
         ))}
       </dl>
 
-      {accounts.length ? <CalendarList /> : <Notice>No Google account connected yet. Hours works without one; connect one to see your events next to your tasks.</Notice>}
+      {accounts.length ? <CalendarList showDisconnect /> : <Notice>No Google account connected yet. Hours works without one; connect one to see your events next to your tasks.</Notice>}
 
       <ConnectGoogleButton label={accounts.length ? "Connect another Google account" : "Connect a Google account"} />
       <p className="quiet" style={{ margin: 0, fontSize: 13, maxWidth: "70ch", lineHeight: 1.45 }}>
@@ -192,5 +201,39 @@ export function CalendarsSection() {
         The switch beside each calendar shows or hides its events in Hours.
       </p>
     </>
+  );
+}
+
+/** Confirm step for disconnecting a Google account. Tasks are kept; its calendars leave Hours. */
+function DisconnectPanel({ accountId, email, onDone }: { accountId: string; email: string; onDone: () => void }) {
+  const [removeEvents, setRemoveEvents] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await disconnectGoogle(accountId, removeEvents);
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t disconnect the account.");
+      setBusy(false);
+    }
+  };
+  return (
+    <div role="group" aria-label={`Disconnect ${email}`} style={{ display: "flex", flexDirection: "column", gap: 12, padding: "16px 0", borderTop: "1px solid var(--rule)" }}>
+      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>
+        Hours will stop syncing with {email}, remove its calendars and events from Hours, and give up its access to your Google account. Your tasks stay in Hours; tasks that were on these calendars stay where they are.
+      </p>
+      <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, minHeight: 44, cursor: "pointer" }}>
+        <input type="checkbox" checked={removeEvents} onChange={(e) => setRemoveEvents(e.target.checked)} style={{ width: 18, height: 18 }} />
+        Also delete the events Hours added to these calendars in Google
+      </label>
+      {error && <p role="alert" style={{ margin: 0, fontSize: 14 }}>{error}</p>}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void go()}>{busy ? "Disconnecting…" : `Disconnect ${email}`}</button>
+        <button type="button" className="btn" disabled={busy} onClick={onDone}>Cancel</button>
+      </div>
+    </div>
   );
 }

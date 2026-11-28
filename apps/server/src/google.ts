@@ -6,7 +6,7 @@ import { asUser } from "./db.ts";
 import { serverWrite } from "./sync.ts";
 import { hasSecretKey, signToken, verifyToken } from "./crypto.ts";
 import { GoogleError, consentUrl, exchangeCode, googleConfigured, publicUrl, userEmail } from "./google-api.ts";
-import { channelBelongsTo, clearCalendarEvents, requestSync, resetCalendarSync, saveConnection, syncUser, userFromChannelToken } from "./google-sync.ts";
+import { channelBelongsTo, clearCalendarEvents, disconnectAccount, requestSync, resetCalendarSync, saveConnection, syncUser, userFromChannelToken } from "./google-sync.ts";
 
 const NOT_SET_UP = "Google isn't set up on this server.";
 const SYNC_MODES = new Set(["two_way", "from_google", "to_google", "off"]);
@@ -21,6 +21,14 @@ export function googleRoutes() {
     if (!hasSecretKey()) return c.json({ error: "SECRET_KEY isn't set on this server." }, 501);
     const state = signToken({ u: c.get("user").id, p: "google-connect" }, STATE_TTL_SECONDS);
     return c.json({ url: consentUrl(state) });
+  });
+
+  // Disconnect a Google account. ?remove_events=1 also deletes the events Hours created in Google.
+  r.delete("/google/accounts/:id", async (c) => {
+    const removeEvents = ["1", "true"].includes(c.req.query("remove_events") ?? "");
+    const result = await disconnectAccount(c.get("user").id, c.req.param("id"), { removeEvents });
+    if (!result) return c.json({ error: "That Google account isn't connected." }, 404);
+    return c.json({ ok: true, ...result });
   });
 
   r.patch("/calendars/:id", async (c) => {

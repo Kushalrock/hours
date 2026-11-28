@@ -28,6 +28,19 @@ export async function patchCalendar(id: string, fields: CalendarPatch): Promise<
   await sync.run();
 }
 
+/**
+ * Disconnect a Google account: the server revokes Hours' access and removes the account's calendars
+ * and events from Hours. Tasks stay. With `removeEvents`, events Hours created in Google are deleted too.
+ */
+export async function disconnectGoogle(accountId: string, removeEvents: boolean): Promise<{ calendars: number; events_removed_from_google: number }> {
+  const res = await api<{ calendars: number; events_removed_from_google: number }>(
+    `/google/accounts/${encodeURIComponent(accountId)}${removeEvents ? "?remove_events=1" : ""}`,
+    { method: "DELETE" },
+  );
+  await sync.run();
+  return res;
+}
+
 export const SYNC_MODES: { value: SyncMode; label: string; note: string }[] = [
   { value: "two_way", label: "Two-way", note: "Events come in; tasks you put on the calendar go out; changes flow both ways" },
   { value: "from_google", label: "From Google", note: "Events show in Hours; nothing is written back" },

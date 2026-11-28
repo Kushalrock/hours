@@ -8,7 +8,7 @@ import { createApp } from "./app.ts";
 import { createUser, removeUser } from "./accounts.ts";
 import { serverWrite } from "./sync.ts";
 import { getSecret } from "./crypto.ts";
-import { REFRESH_KIND, channelToken, saveConnection, syncUser } from "./google-sync.ts";
+import { REFRESH_KIND, accountsOf, channelToken, saveConnection, syncUser } from "./google-sync.ts";
 import { calendarRecordId, todayIn, type GEvent } from "./google-map.ts";
 
 let up = true;
@@ -214,5 +214,57 @@ d("google", () => {
     expect((await call(`/calendars/${calId}`, { method: "PATCH", token: tok, body: {} })).status).toBe(400);
     expect((await call(`/calendars/nope`, { method: "PATCH", token: tok, body: { visible: true } })).status).toBe(404);
     expect((await call(`/calendars/${calId}`, { method: "PATCH", body: { visible: true } })).status).toBe(401);
+  });
+
+  test("disconnect: revokes, removes Hours events on request, keeps tasks, clears references", async () => {
+    process.env.GOOGLE_CLIENT_ID = "client-id";
+    process.env.GOOGLE_CLIENT_SECRET = "client-secret";
+    const g = fakeGoogle();
+    const revoked: string[] = [];
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith("/revoke")) revoked.push(String(init?.body));
+      return g.handler(input, init);
+    }) as typeof fetch;
+
+    const accountId = await saveConnection(userId, { email: "two@example.com", accessToken: "fake-access", expiresIn: 3600, refreshToken: "refresh-two" });
+    const calId = calendarRecordId(accountId, "me@example.com");
+    const cat = newCategory({ name: "Disc", default_calendar: calId });
+    const task = newTask({ title: "Ship", date: "2026-11-27", start_time: "10:00", duration: 30, sync_to_calendar: "on", calendar: calId });
+    await serverWrite(userId, [
+      { entity: "category", id: cat.id, fields: cat },
+      { entity: "task", id: task.id, fields: task },
+    ]);
+    await syncUser(userId);
+    const pull = async () => (await call("/sync/pull?cursor=0", { token: tok })).json.records as any[];
+    const gid = (await pull()).find((r) => r.id === task.id).data.google_event_id as string;
+    expect(gid).toBeTruthy();
+
+    expect((await call(`/google/accounts/nope`, { method: "DELETE", token: tok })).status).toBe(404);
+    const r = await call(`/google/accounts/${accountId}?remove_events=1`, { method: "DELETE", token: tok });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ ok: true, events_removed_from_google: 1 });
+    expect(g.writes).toContain(`delete ${gid}`);
+    expect(revoked.some((b) => b.includes("refresh-two"))).toBe(true);
+    expect(await getSecret(userId, REFRESH_KIND, accountId)).toBeNull();
+
+    const recs = await pull();
+    expect(recs.find((x) => x.entity === "calendar_account" && x.id === accountId).deleted).toBe(true);
+    expect(recs.find((x) => x.entity === "calendar" && x.id === calId).deleted).toBe(true);
+    const t = recs.find((x) => x.id === task.id);
+    expect(t.deleted).toBe(false);
+    expect(t.data).toMatchObject({ google_event_id: null, calendar: null, start_time: "10:00" });
+    expect(recs.find((x) => x.id === cat.id).data.default_calendar).toBeNull();
+    const [left] = await asUser(userId, (tx) => tx`
+      SELECT (SELECT count(*) FROM google_accounts WHERE user_id = ${userId} AND account_id = ${accountId})::int AS a,
+             (SELECT count(*) FROM google_task_events WHERE user_id = ${userId} AND calendar_id = ${calId})::int AS l`);
+    expect(left).toEqual({ a: 0, l: 0 });
+
+    // Later syncs no longer see that account (other connected accounts carry on as normal).
+    expect((await accountsOf(userId)).some((a) => a.account_id === accountId)).toBe(false);
+
+    globalThis.fetch = realFetch;
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
   });
 });

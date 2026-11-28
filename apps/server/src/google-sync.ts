@@ -7,9 +7,9 @@ import {
 } from "@hours/shared";
 import { asUser, sql } from "./db.ts";
 import { serverWrite } from "./sync.ts";
-import { getSecret, hmac, putSecret, safeEqual } from "./crypto.ts";
+import { deleteSecret, getSecret, hmac, putSecret, safeEqual } from "./crypto.ts";
 import {
-  GoogleError, deleteEvent, googleConfigured, insertEvent, listCalendars, listEvents, patchEvent, refreshAccessToken, stopChannel,
+  GoogleError, deleteEvent, googleConfigured, insertEvent, listCalendars, listEvents, patchEvent, refreshAccessToken, revokeToken, stopChannel,
   watchEvents, webhookUrl, type GCalendar,
 } from "./google-api.ts";
 import {
@@ -493,6 +493,102 @@ export function syncUser(userId: string): Promise<void> {
   })();
   running.set(userId, p);
   return p;
+}
+
+// ---------- disconnect ----------
+
+export interface DisconnectResult {
+  calendars: number;
+  events_removed_from_google: number;
+}
+
+/**
+ * Disconnect one Google account: stop push channels, optionally delete the events Hours created in
+ * Google, revoke the sign-in, forget all server-side state, and soft-delete the account, its calendars
+ * and their mirrored events. Tasks are kept; references to the removed calendars are cleared.
+ * Runs in the user's sync queue so it never overlaps a sync.
+ */
+export async function disconnectAccount(userId: string, accountId: string, opts: { removeEvents?: boolean } = {}): Promise<DisconnectResult | null> {
+  // Wait for any sync in progress, then hold the queue so no new sync starts mid-way.
+  while (running.get(userId)) await running.get(userId);
+  let release!: () => void;
+  const hold = new Promise<void>((r) => (release = r));
+  running.set(userId, hold);
+  try {
+    const recs = await loadRecords(userId, ["calendar_account", "calendar", "event", "task", "project", "category", "settings"]);
+    const account = recs.calendar_account!.get(accountId);
+    if (!account || account.deleted) return null;
+    const calIds = new Set([...recs.calendar!.values()].filter((r) => r.data.account === accountId).map((r) => r.id));
+    const states = [...(await calStates(userId)).values()].filter((st) => st.account_id === accountId || calIds.has(st.calendar_id));
+    const accountLinks = (await links(userId)).filter((l) => calIds.has(l.calendar_id));
+    const refresh = await getSecret(userId, REFRESH_KIND, accountId);
+
+    // Google side: best effort. A revoked or expired sign-in must not block disconnecting.
+    let removed = 0;
+    let token: string | null = null;
+    try {
+      token = await accessToken(userId, accountId);
+    } catch (e) {
+      log("Could not sign in to Google while disconnecting", e);
+    }
+    if (token) {
+      for (const st of states) {
+        if (st.channel_id && st.channel_resource_id) await stopChannel(token, st.channel_id, st.channel_resource_id);
+      }
+      if (opts.removeEvents) {
+        for (const l of accountLinks) {
+          const cal = recs.calendar!.get(l.calendar_id);
+          const googleCal = cal ? String(cal.data.google_id) : null;
+          if (!googleCal) continue;
+          try {
+            await deleteEvent(token, googleCal, l.google_event_id);
+            removed++;
+          } catch (e) {
+            log("Could not remove an event Hours created", e);
+          }
+        }
+      }
+    }
+    if (refresh) await revokeToken(refresh);
+    accessCache.delete(`${userId}\n${accountId}`);
+
+    // Server-only state.
+    await deleteSecret(userId, REFRESH_KIND, accountId);
+    await asUser(userId, async (tx) => {
+      if (calIds.size) {
+        await tx`DELETE FROM google_task_events WHERE user_id = ${userId} AND calendar_id IN ${tx([...calIds])}`;
+        await tx`DELETE FROM google_calendar_state WHERE user_id = ${userId} AND calendar_id IN ${tx([...calIds])}`;
+      }
+      await tx`DELETE FROM google_calendar_state WHERE user_id = ${userId} AND account_id = ${accountId}`;
+      await tx`DELETE FROM google_accounts WHERE user_id = ${userId} AND account_id = ${accountId}`;
+    });
+
+    // Synced records.
+    const changes: Omit<Change, "hlc">[] = [{ entity: "calendar_account", id: accountId, fields: { deleted: true } }];
+    for (const id of calIds) changes.push({ entity: "calendar", id, fields: { deleted: true } });
+    for (const e of live(recs.event)) if (calIds.has(String(e.data.calendar))) changes.push({ entity: "event", id: e.id, fields: { deleted: true } });
+    const linkedTasks = new Set(accountLinks.map((l) => l.task_id));
+    for (const t of live(recs.task)) {
+      const f: Record<string, unknown> = {};
+      if (linkedTasks.has(t.id)) f.google_event_id = null;
+      if (t.data.calendar && calIds.has(String(t.data.calendar))) f.calendar = null;
+      if (Object.keys(f).length) changes.push({ entity: "task", id: t.id, fields: f });
+    }
+    for (const p of live(recs.project)) {
+      if (p.data.calendar_override && calIds.has(String(p.data.calendar_override))) changes.push({ entity: "project", id: p.id, fields: { calendar_override: null } });
+    }
+    for (const c of live(recs.category)) {
+      if (c.data.default_calendar && calIds.has(String(c.data.default_calendar))) changes.push({ entity: "category", id: c.id, fields: { default_calendar: null } });
+    }
+    for (const st of live(recs.settings)) {
+      if (st.data.default_calendar && calIds.has(String(st.data.default_calendar))) changes.push({ entity: "settings", id: st.id, fields: { default_calendar: null } });
+    }
+    await writeChanges(userId, changes);
+    return { calendars: calIds.size, events_removed_from_google: removed };
+  } finally {
+    running.delete(userId);
+    release();
+  }
 }
 
 const pending = new Map<string, ReturnType<typeof setTimeout>>();
