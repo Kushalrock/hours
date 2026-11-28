@@ -121,9 +121,14 @@ export interface Reminder extends SyncBase {
 }
 
 export interface MeetingLink extends SyncBase {
+  /** A single meeting. Empty when the link covers a whole series or a title. */
   google_event_id: string;
   calendar: string;
   project: string;
+  /** Google `recurringEventId`: links every meeting in the series, including moved ones and future weeks. */
+  series_id?: string | null;
+  /** Links every meeting on `calendar` with exactly this title (repeating meetings that aren't a Google series). */
+  match_title?: string | null;
 }
 
 /** Google event mirrored into Hours (read-only unless Hours created it). */
@@ -143,6 +148,13 @@ export interface CalendarEvent extends SyncBase {
   /** Exact start and end instants (ISO, UTC) of timed events. Each device shows them in its own time zone. */
   start_at?: string | null;
   end_at?: string | null;
+  /** Google `recurringEventId` for meetings that belong to a series. */
+  recurring_event_id?: string | null;
+  /**
+   * Your answer to the invitation: accepted meetings count as attended unless the daily review says
+   * otherwise; declined ones are hidden and never count. Null for events with no guests (your own).
+   */
+  response_status?: "accepted" | "declined" | "tentative" | "needsAction" | null;
 }
 
 export type HabitSchedule =
@@ -214,6 +226,10 @@ export interface Settings extends SyncBase {
   ai_privacy: "totals" | "titles" | "titles_notes";
   ai_models: { quick: string; planning: string; fallbacks: string[] };
   close_day_prompt: "every_evening" | "when_off" | "never";
+  /** Daily review notification time, `HH:MM` (default 23:00). */
+  review_time?: string;
+  /** When the daily review corrects a task's time, also move its Google event (two-way / to-Google calendars). */
+  review_updates_calendar?: boolean;
   /**
    * Time zone of the device you last actively used (IANA name). Tasks keep wall-clock times; this is
    * the zone they are written to Google in, so they follow you when you travel. Null until first set.
