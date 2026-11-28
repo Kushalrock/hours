@@ -140,11 +140,8 @@ function Conversation({ initial, onClose }: { initial: string; onClose: () => vo
 
   const patchTurn = (id: string, fn: (t: Turn) => Turn) => setTurns((ts) => ts.map((t) => (t.id === id ? fn(t) : t)));
 
-  const usageLine = usage
-    ? usage.limit != null
-      ? `${usage.used} of ${usage.limit} ${phone ? "today" : "requests used today"}`
-      : `${usage.used} ${usage.used === 1 ? "request" : "requests"} today`
-    : "";
+  // No request counter in the interface (the owner found it noise); the model name is enough.
+  const usageLine = "";
 
   const header = (
     <div

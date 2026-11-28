@@ -1,13 +1,13 @@
 import { DEFAULT_AI_MODEL } from "@hours/shared";
-// Settings › Assistant: on/off, provider and key, a model for each job, privacy level and usage.
+// Settings › Assistant: on/off, provider and key, a model for each job, privacy level.
 // The key field is write-only: the server never sends a stored key back, only whether one exists.
 // With the assistant off, only the switch and its one-line explanation render.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useIsPhone } from "../../app/ui.tsx";
 import {
-  OPENROUTER_BASE, deleteKey, getKey, getUsage, saveKey, testConnection,
-  type KeyInfo, type Provider, type Usage,
+  OPENROUTER_BASE, deleteKey, getKey, saveKey, testConnection,
+  type KeyInfo, type Provider,
 } from "../../data/assistant.ts";
 import { Group, Notice, RadioPills, Row, SectionHead, Toggle, saveSettings, useSettings } from "./parts.tsx";
 
@@ -48,7 +48,9 @@ function AssistantDetails({ phone }: { phone: boolean }) {
   const [key, setKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [usage, setUsage] = useState<Usage | null>(null);
+  // Some phone keyboards paste without an input event, so the box is read directly on Save/Test.
+  const keyRef = useRef<HTMLInputElement>(null);
+  const typedKey = () => (keyRef.current?.value ?? key).trim();
   const [testing, setTesting] = useState(false);
   const [fallbacks, setFallbacks] = useState(s.ai_models.fallbacks.join("\n"));
 
@@ -60,20 +62,24 @@ function AssistantDetails({ phone }: { phone: boolean }) {
         setBaseUrl(k.base_url || OPENROUTER_BASE);
       })
       .catch((e: Error) => setNote(e.message));
-    getUsage().then(setUsage).catch(() => {});
   }, []);
 
-  const dirty = !!info && (provider !== info.provider || baseUrl.trim().replace(/\/+$/, "") !== info.base_url || !!key.trim());
-
   const save = async () => {
+    const typed = typedKey();
+    const changed = !info || provider !== info.provider || baseUrl.trim().replace(/\/+$/, "") !== info.base_url;
+    if (!typed && !changed) {
+      setNote(info?.has_key ? "Nothing to save. Your key is already saved." : "Paste your OpenRouter key first.");
+      return;
+    }
     setSaving(true);
     setNote(null);
     try {
-      const k = await saveKey({ provider, base_url: baseUrl.trim(), ...(key.trim() ? { key: key.trim() } : {}) });
+      const k = await saveKey({ provider, base_url: baseUrl.trim(), ...(typed ? { key: typed } : {}) });
       setInfo(k);
       setBaseUrl(k.base_url);
       setKey("");
-      setNote("Saved.");
+      if (keyRef.current) keyRef.current.value = "";
+      setNote(typed ? "Saved. Your key is stored on your Hours server." : "Saved.");
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Couldn’t save.");
     } finally {
@@ -96,13 +102,17 @@ function AssistantDetails({ phone }: { phone: boolean }) {
     setNote(null);
     try {
       // A key typed but not saved yet: save it first so the test uses it.
-      if (key.trim()) {
-        const k = await saveKey({ provider, base_url: baseUrl.trim(), key: key.trim() });
+      const typed = typedKey();
+      if (typed) {
+        const k = await saveKey({ provider, base_url: baseUrl.trim(), key: typed });
         setInfo(k);
         setKey("");
+        if (keyRef.current) keyRef.current.value = "";
+      } else if (!info?.has_key) {
+        setNote("Paste your OpenRouter key first.");
+        return;
       }
       const r = await testConnection();
-      setUsage(r.usage);
       setNote(`Connected. ${r.model} answered.`);
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Couldn’t reach the provider.");
@@ -118,7 +128,6 @@ function AssistantDetails({ phone }: { phone: boolean }) {
     if (p === "openai_compatible" && baseUrl === OPENROUTER_BASE) setBaseUrl("");
   };
 
-  const pct = usage?.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
 
   return (
     <>
@@ -150,8 +159,14 @@ function AssistantDetails({ phone }: { phone: boolean }) {
               spellCheck={false}
               data-lpignore="true"
               data-1p-ignore="true"
-              style={{ WebkitTextSecurity: key ? "disc" : "none" } as React.CSSProperties}
+              ref={keyRef}
+              style={{ WebkitTextSecurity: "disc" } as React.CSSProperties}
               value={key}
+              onInput={(e) => setKey((e.target as HTMLInputElement).value)}
+              onPaste={(e) => {
+                const el = e.currentTarget;
+                setTimeout(() => setKey(el.value), 0);
+              }}
               placeholder={info?.has_key ? "Saved. Type a new key to replace it" : "Paste your key"}
               onChange={(e) => setKey(e.target.value)}
             />
@@ -159,15 +174,15 @@ function AssistantDetails({ phone }: { phone: boolean }) {
         </div>
         <span className="quiet" style={{ fontSize: 13 }}>Your key is stored encrypted on your Hours server and never included in exports.</span>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="btn primary" disabled={!dirty || saving} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={saving} onClick={() => void save()}>
             {saving ? "Saving…" : "Save"}
           </button>
           {info?.has_key && (
             <button type="button" className="btn" onClick={() => void remove()}>Remove key</button>
           )}
         </div>
-        {!dirty && !info?.has_key && (
-          <span className="quiet" style={{ fontSize: 13 }}>Paste your OpenRouter key to enable Save. Get one at openrouter.ai/keys.</span>
+        {!info?.has_key && (
+          <span className="quiet" style={{ fontSize: 13 }}>Paste your OpenRouter key, then Save. Get one at openrouter.ai/keys.</span>
         )}
       </Group>
 
@@ -226,29 +241,8 @@ function AssistantDetails({ phone }: { phone: boolean }) {
       </Group>
 
       <Group>
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: phone ? 0 : 280 }}>
-            <span style={{ fontSize: 15 }}>
-              {usage
-                ? usage.limit != null
-                  ? `${usage.used} of ${usage.limit} free requests used today`
-                  : `${usage.used} ${usage.used === 1 ? "request" : "requests"} today`
-                : "Usage today"}
-            </span>
-            {usage?.limit != null && (
-              <div
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={usage.limit}
-                aria-valuenow={usage.used}
-                aria-label="Free requests used today"
-                style={{ height: 4, width: phone ? "100%" : 280, borderRadius: 2, background: "var(--rule)", overflow: "hidden" }}
-              >
-                <div style={{ width: `${pct}%`, height: "100%", background: "var(--text)" }} />
-              </div>
-            )}
-          </div>
-          <button type="button" className="btn" disabled={testing || (!info?.has_key && !key.trim())} onClick={() => void test()}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "1rem" }}>
+          <button type="button" className="btn" disabled={testing} onClick={() => void test()}>
             {testing ? "Testing…" : key.trim() ? "Save and test" : "Test connection"}
           </button>
         </div>
