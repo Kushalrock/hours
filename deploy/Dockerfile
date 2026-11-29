@@ -21,13 +21,8 @@ COPY --from=build /app/apps/web/dist apps/web/dist
 COPY package.json ./
 RUN printf '#!/bin/sh\nexec bun /app/apps/server/src/cli.ts "$@"\n' > /usr/local/bin/hours && chmod +x /usr/local/bin/hours
 ENV NODE_ENV=production WEB_DIST=/app/apps/web/dist
-# Start as root only to give the bun user the mounted backups volume (a fresh named volume is
-# owned by root), then drop to bun for the server itself.
-RUN printf '#!/bin/sh
-set -e
-if [ -n "$BACKUP_DIR" ]; then mkdir -p "$BACKUP_DIR" && chown bun:bun "$BACKUP_DIR"; fi
-exec setpriv --reuid=bun --regid=bun --init-groups "$@"
-' > /usr/local/bin/start && chmod +x /usr/local/bin/start
+# Starts as root only to hand the backups volume to bun, then drops to bun (deploy/start.sh).
+COPY --chmod=755 deploy/start.sh /usr/local/bin/start
 EXPOSE 8787
 ENTRYPOINT ["/usr/local/bin/start"]
 CMD ["bun", "apps/server/src/index.ts"]
