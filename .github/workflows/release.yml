@@ -6,6 +6,8 @@
 #   Secrets:    ANDROID_KEYSTORE_BASE64  base64 of the release keystore (.jks)
 #               ANDROID_KEYSTORE_PASSWORD
 #               ANDROID_KEY_ALIAS        (optional, default "hours")
+#               TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (optional: the desktop
+#               updater key; without it the builds skip the auto-update bundles)
 # macOS and Windows builds are unsigned; see apps/desktop/README.md for what that means for installing.
 
 name: Release builds
@@ -32,6 +34,8 @@ jobs:
           - os: macos-latest
             args: "--target universal-apple-darwin"
     runs-on: ${{ matrix.os }}
+    env:
+      HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -44,6 +48,11 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri -> target
       - run: bun install --frozen-lockfile
+      - name: Skip the auto-update bundles when the updater key isn't set
+        if: env.HAS_UPDATER_KEY != 'true'
+        shell: bash
+        run: |
+          bun -e 'const f = "apps/desktop/src-tauri/tauri.conf.json"; const c = JSON.parse(await Bun.file(f).text()); c.bundle.createUpdaterArtifacts = false; await Bun.write(f, JSON.stringify(c, null, 2));'
       - uses: tauri-apps/tauri-action@v0
         with:
           projectPath: apps/desktop
@@ -55,6 +64,8 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
   android:
     runs-on: ubuntu-latest
