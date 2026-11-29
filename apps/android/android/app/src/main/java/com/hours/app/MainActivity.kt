@@ -33,7 +33,13 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(HoursNativePlugin::class.java)
         super.onCreate(savedInstanceState)
-        pendingHash = hashFor(intent)
+        // Reopened from recents (or recreated after the process was killed), Android hands back the
+        // intent that first launched the activity: a review notification would open the review again.
+        val relaunched = savedInstanceState != null ||
+            (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        pendingHash = if (relaunched) null else hashFor(intent)
+        // Consume the link so a later recreation does not see it either.
+        intent?.data = null
         val ambientOnLaunch = savedInstanceState == null && pendingHash == null && Ambient.prefs(this).startOnLaunch
         bridge.addWebViewListener(object : WebViewListener() {
             override fun onPageLoaded(webView: WebView?) {
@@ -74,6 +80,8 @@ class MainActivity : BridgeActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         hashFor(intent)?.let { if (pageLoaded) applyHash(it) else pendingHash = it }
+        intent.data = null
+        setIntent(intent)
     }
 
     /**

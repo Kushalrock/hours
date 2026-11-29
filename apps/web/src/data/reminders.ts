@@ -75,7 +75,9 @@ function closedDates(): string[] {
 
 /** Where a tapped notification leads: the daily review opens that day's review, the rest open Hours. */
 export function reminderPath(f: PlannedReminder): string | null {
-  return f.target_type === "review" ? `/close?date=${f.target}` : null;
+  if (f.target_type !== "review") return null;
+  // Reviewed already (on any device): a late or repeated notification does not reopen it.
+  return closedDates().includes(f.target) ? null : `/close?date=${f.target}`;
 }
 
 /** Client-side navigation from outside React (wouter follows pushState plus popstate). */

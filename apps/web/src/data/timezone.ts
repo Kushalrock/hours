@@ -10,6 +10,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { SETTINGS_ID, deviceTimeZone, localizeEvent, localizeTask, sameZone, type CalendarEvent, type Task } from "@hours/shared";
 import { store } from "./store.ts";
+import { followDefaultCalendar } from "./tasks.ts";
 
 const HOME_KEY = "hours.homeZone";
 const CHECK_MS = 60_000;
@@ -69,7 +70,8 @@ const WHEN = ["date", "start_time", "due_time"] as const;
  * New timed tasks get this device's zone. An explicit `time_zone` in the edit (the zone picker,
  * or choosing floating) is written as given.
  */
-function taskWriteHook(raw: Record<string, unknown> | undefined, view: Record<string, unknown> | undefined, fields: Record<string, unknown>) {
+function taskWriteHook(raw: Record<string, unknown> | undefined, view: Record<string, unknown> | undefined, input: Record<string, unknown>) {
+  const fields = followDefaultCalendar(raw, input);
   if ("time_zone" in fields) return fields;
   const touchesWhen = WHEN.some((k) => k in fields);
   if (!raw) {

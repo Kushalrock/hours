@@ -3,8 +3,8 @@
 // openDurationLog(habit). DurationLogHost renders that sheet once for the whole app.
 
 import { useEffect, useState } from "react";
-import { formatDuration, minutesOn, minutesTarget, today, type DateStr, type Habit, type HabitLog } from "@hours/shared";
-import { logHabitMinutes } from "../data/actions.ts";
+import { formatDuration, formatTime, minutesOn, minutesTarget, nowMinutes, timeFromMinutes, today, type DateStr, type Habit, type HabitLog } from "@hours/shared";
+import { logHabitMinutes, removeHabitLog } from "../data/actions.ts";
 import {
   cancelHabitTimer, closeDurationLog, elapsedMinutes, startHabitTimer, stopHabitTimer, useDurationSheet, useHabitTimer,
 } from "../data/habitTimer.ts";
@@ -147,6 +147,10 @@ export function DurationLogHost() {
   const day = today();
   const done = minutesOn(logs, h.id, day);
   const target = minutesTarget(h);
+  // Each log is one session (20 min this morning, 20 tonight); they add up to the day's minutes.
+  const sessions = logs
+    .filter((l) => l.habit === h.id && l.date === day && !l.deleted && (l.minutes ?? 0) > 0)
+    .sort((a, b) => (a.logged_at < b.logged_at ? -1 : 1));
   return (
     <>
       <div className="scrim" onClick={closeDurationLog} />
@@ -162,6 +166,27 @@ export function DurationLogHost() {
             <IconClose />
           </button>
         </div>
+        {sessions.length > 0 && (
+          <ul aria-label="Today's sessions" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+            {sessions.map((l) => (
+              <li key={l.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
+                <span>
+                  {formatDuration(l.minutes ?? 0)}{" "}
+                  <span className="quiet">
+                    {l.task ? "from a planned block" : `logged ${formatTime(timeFromMinutes(nowMinutes(new Date(l.logged_at))), true)}`}
+                  </span>
+                </span>
+                {/* A block's minutes go away by un-ticking the block, so its task stays consistent. */}
+                {!l.task && (
+                  <button type="button" className="link-btn" style={{ fontSize: 13, minHeight: 44 }} onClick={() => removeHabitLog(l.id)} aria-label={`Remove ${formatDuration(l.minutes ?? 0)} session`}>
+                    Remove
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {done > 0 && <span className="quiet" style={{ fontSize: 13, marginBottom: -8 }}>Another session adds to today.</span>}
         <MinutesPicker
           label={`How long ${h.name} took`}
           height={44}

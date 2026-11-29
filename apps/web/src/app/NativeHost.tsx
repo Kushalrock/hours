@@ -129,6 +129,12 @@ export function NativeHost() {
     const openClose = () => {
       const m = /^#close(?:-(\d{4}-\d{2}-\d{2}))?$/.exec(location.hash);
       if (m) {
+        // A review notification for a day that was already reviewed (here or on another device)
+        // just opens Hours. The review stays reachable from Today and Review to do it again.
+        if (m[1] && store.get("day_close", `close-${m[1]}`)) {
+          history.replaceState(null, "", location.pathname + location.search);
+          return;
+        }
         history.replaceState(null, "", m[1] ? `/close?date=${m[1]}` : "/close");
         dispatchEvent(new PopStateEvent("popstate"));
       }

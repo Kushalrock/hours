@@ -98,14 +98,23 @@ export function canReceiveTasks(c: Calendar | undefined): boolean {
   return !!c && (c.sync_mode === "two_way" || c.sync_mode === "to_google");
 }
 
-/** Which calendar? Task → project override → category default → user default. */
+/** Which calendar? Task → project override → category default → a calendar the category owns → user default. */
 export function targetCalendar(t: Task, ctx: SyncCtx): string | null {
   const p = t.project ? ctx.projects.get(t.project) : undefined;
   const catId = t.category ?? p?.category ?? null;
   const c = catId ? ctx.categories.get(catId) : undefined;
-  const candidates = [t.calendar, p?.calendar_override, c?.default_calendar, ctx.settings.default_calendar];
+  const candidates = [t.calendar, p?.calendar_override, c?.default_calendar];
   for (const id of candidates) if (id && canReceiveTasks(ctx.calendars.get(id))) return id;
-  return null;
+  // A category without a chosen default still owns calendars: use the first one that takes tasks,
+  // so a task in that category never falls through to the global default while its own calendar exists.
+  if (catId) {
+    const owned = [...ctx.calendars.values()]
+      .filter((cal) => cal.category === catId && !cal.deleted && canReceiveTasks(cal))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    if (owned[0]) return owned[0].id;
+  }
+  const fallback = ctx.settings.default_calendar;
+  return fallback && canReceiveTasks(ctx.calendars.get(fallback)) ? fallback : null;
 }
 
 /** Category of a task: its own, else its project's. */

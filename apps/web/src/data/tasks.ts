@@ -298,7 +298,7 @@ export function calendarStatus(t: Task): CalendarStatus {
   const cat = catId ? ctx.categories.get(catId) : undefined;
   const from =
     defId && proj?.calendar_override === defId ? `from the ${proj.name} project`
-    : defId && cat?.default_calendar === defId ? `from the ${cat.name} category`
+    : defId && cat && (cat.default_calendar === defId || ctx.calendars.get(defId)?.category === cat.id) ? `from the ${cat.name} category`
     : "your default in Settings";
   const defaultCalendar = defId ? { id: defId, name: ctx.calendars.get(defId)?.name ?? "Calendar", from } : null;
   if (!t.date || !t.start_time) {
@@ -321,6 +321,18 @@ export function calendarStatus(t: Task): CalendarStatus {
     calendars,
     defaultCalendar,
   };
+}
+
+/**
+ * A task whose stored calendar is just what its project or category already pointed to is following
+ * the default, even if that id was written on it. When its project or category changes, drop that
+ * id so the task moves to the new default. A calendar chosen on purpose (a different one) stays.
+ */
+export function followDefaultCalendar(raw: Record<string, unknown> | undefined, fields: Record<string, unknown>): Record<string, unknown> {
+  if (!raw || !raw.calendar || "calendar" in fields || !("project" in fields || "category" in fields)) return fields;
+  const before = raw as unknown as Task;
+  const oldDefault = targetCalendar({ ...before, calendar: null }, syncCtx());
+  return before.calendar === oldDefault ? { ...fields, calendar: null } : fields;
 }
 
 export function setCalendarSync(t: Task, v: TriState) {
