@@ -106,7 +106,11 @@ export async function putUpdateFile(c: Context) {
       return c.json({ error: "desktop.json is not a valid manifest." }, 400);
     }
   }
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, name), body);
+  try {
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, name), body);
+  } catch (e) {
+    return c.json({ error: `Can't write to ${dir}: ${(e as Error).message}` }, 500);
+  }
   return c.json({ ok: true, name, bytes: body.length });
 }
