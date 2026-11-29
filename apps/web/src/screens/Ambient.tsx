@@ -237,6 +237,7 @@ export function AmbientScreen() {
 
   return (
     <div
+      className="ambient-root"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       style={{

@@ -342,3 +342,9 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {
   .circle, .pill, .chip { transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
 }
+
+/* Ambient: still scrolls on a short window, but never shows a scrollbar on the always-on screen.
+   The page underneath is locked so its own scrollbar doesn't show at the edge either. */
+.ambient-root { scrollbar-width: none; }
+.ambient-root::-webkit-scrollbar { display: none; }
+html:has(.ambient-root), html:has(.ambient-root) body { overflow: hidden; }
