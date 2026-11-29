@@ -22,6 +22,7 @@ import { CommandBar } from "../components/CommandBar.tsx";
 import { ReminderHost } from "../components/ReminderHost.tsx";
 import { DurationLogHost } from "../components/DurationLog.tsx";
 import { NativeHost } from "./NativeHost.tsx";
+import { UpdateNotice } from "../components/UpdateNotice.tsx";
 import { useNeedsOnboarding } from "../data/onboarding.ts";
 import { ambientPrefs } from "../data/ambient.ts";
 
@@ -73,6 +74,7 @@ export function App() {
       <DurationLogHost />
       <StartupRedirects />
       <NativeHost />
+      <UpdateNotice />
     </>
   );
 }

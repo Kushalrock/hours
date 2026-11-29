@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 /// Service name under which secrets are stored in the OS keychain.
@@ -116,6 +117,58 @@ fn set_keep_awake(state: State<'_, KeepAwakeState>, on: bool) -> Result<(), Stri
     Ok(())
 }
 
+/// Where this app asks for updates: the Hours server the person signed in to.
+/// The server answers in the Tauri updater format (apps/server/src/updates.ts).
+fn update_endpoint(server: &str) -> Result<tauri::Url, String> {
+    let base = server.trim().trim_end_matches('/');
+    if !(base.starts_with("https://") || base.starts_with("http://localhost") || base.starts_with("http://127.0.0.1")) {
+        return Err("Updates need an https server.".into());
+    }
+    format!("{base}/api/updates/desktop/{{{{target}}}}-{{{{arch}}}}/{{{{current_version}}}}")
+        .parse()
+        .map_err(|e: url::ParseError| e.to_string())
+}
+
+#[derive(serde::Serialize)]
+struct UpdateInfo {
+    version: String,
+    notes: Option<String>,
+}
+
+/// Ask the server whether a newer Hours is available. Null when up to date.
+#[tauri::command]
+async fn check_update(app: AppHandle, server: String) -> Result<Option<UpdateInfo>, String> {
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![update_endpoint(&server)?])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(update.map(|u| UpdateInfo { version: u.version.clone(), notes: u.body.clone() }))
+}
+
+/// Download, verify (signature) and install the update, then restart into it.
+#[tauri::command]
+async fn install_update(app: AppHandle, server: String) -> Result<(), String> {
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![update_endpoint(&server)?])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
+        return Ok(());
+    };
+    let _ = app.save_window_state(state_flags());
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| e.to_string())?;
+    // Windows exits into the installer before this point; macOS and Linux restart here.
+    app.restart();
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let today = MenuItem::with_id(app, "today", "Show Today", true, None::<&str>)?;
     let ambient = MenuItem::with_id(app, "ambient", "Ambient mode", true, None::<&str>)?;
@@ -154,6 +207,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main(app)))
         .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(state_flags()).build())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // Off by default; the person turns it on from Settings through the bridge.
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![MINIMIZED_ARG])))
         .plugin(
@@ -174,7 +228,9 @@ pub fn run() {
             get_launch_at_startup,
             set_launch_at_startup,
             set_fullscreen,
-            set_keep_awake
+            set_keep_awake,
+            check_update,
+            install_update
         ])
         .manage(KeepAwakeState::default())
         .setup(|app| {

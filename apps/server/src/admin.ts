@@ -10,6 +10,7 @@ import { ENTITY_NAMES, type EntityName } from "@hours/shared";
 import { createUser, findUserByEmail, listUsers, removeUser, resetPassword } from "./accounts.ts";
 import { asUser } from "./db.ts";
 import { serverWrite } from "./sync.ts";
+import { putUpdateFile } from "./updates.ts";
 
 /**
  * Delete everything a user has stored but keep the account. Records are soft-deleted (not dropped)
@@ -67,6 +68,9 @@ export function adminRoutes() {
     failures.delete(who);
     await next();
   });
+
+  // Desktop app updates (scripts/publish-update.ts).
+  r.put("/admin/updates/:name", putUpdateFile);
 
   r.get("/admin/users", async (c) => {
     const users = await listUsers();

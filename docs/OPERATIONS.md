@@ -11,6 +11,7 @@ All commands run from the repo root (`path/to/hours`) unless noted.
 | --- | --- |
 | `~/.hours-admin.json` | Server URL + admin token for the account tool. Anyone with it can manage accounts. |
 | `~/.hours-deploy/state.json` | Dokploy ids, database password, `SECRET_KEY` (encrypts Google tokens and AI keys), admin token. Losing `SECRET_KEY` means everyone reconnects Google and re-enters AI keys. |
+| `~/.hours-signing/updater.key` + `updater.env` | Desktop update signing key and its password. Losing it means installed desktop apps stop accepting updates (reinstall by hand once with a new key). |
 | `~/.hours-signing/hours-release.jks` + `keystore.env` | Android release signing key and its password. Losing it means existing Android installs can't be updated. |
 
 `~` is `C:\Users\<you>` on Windows.
@@ -78,6 +79,27 @@ set -a; . ~/.hours-signing/keystore.env; set +a
 JAVA_HOME="$LOCALAPPDATA/mise/installs/java/temurin-21" ./gradlew --no-daemon --max-workers=2 assembleRelease
 # → apps/android/android/app/build/outputs/apk/release/app-release.apk
 ```
+
+For desktop auto-update, build Windows with the updater key in the environment (otherwise the
+build has no `.sig` and can't be published as an update):
+
+```sh
+set -a; . ~/.hours-signing/updater.env; set +a
+export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.hours-signing/updater.key)"
+```
+
+### Desktop auto-update
+
+Installed desktop apps ask the Hours server for updates 20 seconds after start and every 6 hours,
+then show "Hours x.y.z is ready · Restart to update". After a signed Windows build:
+
+```sh
+bun scripts/publish-update.ts --notes "What changed"
+```
+
+It uploads the installer and `desktop.json` to the server (admin token from `~/.hours-admin.json`;
+files land in `/backups/app-updates` on the volume). Every update needs a higher version than the
+installed one, so bump the version for each build you publish. Android updates are still by hand (install the new APK).
 
 Copy finished files into `releases/<version>/` (ignored by git). Bump the version first in
 `apps/desktop/src-tauri/tauri.conf.json` (`version`) and `apps/android/android/app/build.gradle`

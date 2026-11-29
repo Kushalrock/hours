@@ -247,6 +247,17 @@ export async function updateWidgets(snapshot: WidgetSnapshot): Promise<void> {
 
 // Desktop ----------------------------------------------------------------------------------
 
+/** Desktop: a newer Hours on the server, or null when up to date (or not the desktop app). */
+export async function checkDesktopUpdate(server: string): Promise<{ version: string; notes?: string | null } | null> {
+  if (shell() !== "tauri") return null;
+  return tauriInvoke<{ version: string; notes?: string | null } | null>("check_update", { server });
+}
+
+/** Desktop: download, verify and install the update, then restart into it. */
+export async function installDesktopUpdate(server: string): Promise<void> {
+  if (shell() === "tauri") await tauriInvoke("install_update", { server });
+}
+
 /** Launch at startup (desktop only, off by default). Returns null where not supported. */
 export async function getLaunchAtStartup(): Promise<boolean | null> {
   if (shell() !== "tauri") return null;
