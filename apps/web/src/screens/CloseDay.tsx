@@ -17,12 +17,13 @@ import {
   type DateStr, type Habit, type Placement, type Task, type TimeBlock, type TimePlan,
 } from "@hours/shared";
 import { useIsPhone, useUI } from "../app/ui.tsx";
-import { IconCheck, IconChevronLeft, IconPlus } from "../components/icons.tsx";
-import { MinutesPicker, parseMinutes } from "../components/DurationLog.tsx";
+import { IconChevronLeft, IconPlus } from "../components/icons.tsx";
+import { parseMinutes } from "../components/DurationLog.tsx";
 import { HowItWent } from "../components/HowItWent.tsx";
+import { HabitSessions } from "../components/HabitSessions.tsx";
 import { CommandResult, useCommand } from "../components/CommandResult.tsx";
 import { answeredRow, reviewCommand, useAiEnabled, type Proposal } from "../data/assistant.ts";
-import { logHabit, setHabitMinutes, settings, unlogHabit } from "../data/actions.ts";
+import { logHabit, settings, unlogHabit } from "../data/actions.ts";
 import { applyPlacements, moveToDay, proposeSlots } from "../data/planning.ts";
 import { store, useAll } from "../data/store.ts";
 import { addWork, closeDay, dayCloseId, moveTaskToTomorrow, removeEntry, setUntimedMinutes, untilFor, useDayTime } from "../data/time.ts";
@@ -622,22 +623,13 @@ function HabitRow({ id, day, cutoff, phone }: { id: string; day: DateStr; cutoff
   if (!h) return null;
   const pill = { height: phone ? 44 : 36 };
   if (h.kind === "duration") {
-    // Takes time: "how long?" sets the day's total; a logged day shows its minutes and stays editable.
+    // Takes time: one or more sessions, each with its length and start; any can be changed or removed.
     const mins = minutesOn(logs, h.id, day);
     const target = minutesTarget(h);
-    const met = mins >= target;
+    const meta = mins > 0 ? `${formatDuration(mins)} of ${formatDuration(target)}${mins >= target ? " · met" : ""}` : `${formatDuration(target)} a day`;
     return (
-      <Row title={h.name} meta={`${formatDuration(target)} a day`} phone={phone}>
-        {mins > 0 && (
-          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15 }}>
-            {formatDuration(mins)}
-            {met && <IconCheck size={16} aria-label="met" />}
-            <button type="button" className="link-btn" style={{ fontSize: 13, minHeight: 44, marginLeft: 8 }} onClick={() => setHabitMinutes(h, day, null)}>
-              Clear
-            </button>
-          </span>
-        )}
-        <MinutesPicker label={`How long ${h.name} took`} prompt={mins > 0 ? "Change" : "How long?"} selected={mins || null} height={pill.height} onPick={(m) => setHabitMinutes(h, day, m)} />
+      <Row title={h.name} meta={meta} phone={phone}>
+        <HabitSessions habit={h} day={day} height={pill.height} addPrompt="How long?" />
       </Row>
     );
   }

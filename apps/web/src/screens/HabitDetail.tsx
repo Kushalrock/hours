@@ -12,9 +12,10 @@ import { AppShell } from "../components/AppShell.tsx";
 import { HabitEditor, SwitchRow } from "../components/HabitEditor.tsx";
 import { IconChevronLeft, IconChevronRight, IconMore } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
-import { logHabitMinutes, unlogHabit } from "../data/actions.ts";
+import { unlogHabit } from "../data/actions.ts";
 import { DEFAULT_DAILY_TIME, habitRule, quickLog, setDailyReminder, setHabitReminderOn, toggleSlot, updateRule } from "../data/habits.ts";
-import { MinutesPicker, MinutesRing, TimerControl } from "../components/DurationLog.tsx";
+import { MinutesRing, TimerControl } from "../components/DurationLog.tsx";
+import { HabitSessions } from "../components/HabitSessions.tsx";
 import { nextFireFor, requestNotificationPermission, useNotificationPermission } from "../data/reminders.ts";
 import { useAll, useRecord } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -111,13 +112,8 @@ function DurationToday({ habit: h }: { habit: Habit }) {
           {formatDuration(mins)}{" "}
           {study ? <em className="quiet">of {formatDuration(target)}</em> : <span className="quiet">of {formatDuration(target)}</span>}
         </span>
-        {mins > 0 && (
-          <button type="button" className="link-btn" style={{ fontSize: 13, minHeight: 44 }} onClick={() => unlogHabit(h)}>
-            Undo last
-          </button>
-        )}
       </div>
-      <MinutesPicker label={`Log time for ${h.name}`} prompt="Add" height={44} onPick={(m) => logHabitMinutes(h, m, day)} />
+      <HabitSessions habit={h} day={day} addOpen />
       <TimerControl habit={h} />
       {nudge && <span style={{ fontSize: 12, color: "var(--quiet)" }}>{nudge}</span>}
     </section>

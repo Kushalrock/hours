@@ -180,3 +180,52 @@ export function setHabitMinutes(h: Habit, day: DateStr, minutes: number | null) 
     if (rest > 0) logHabitMinutes(h, rest, day);
   });
 }
+
+/** One session of a "takes time" habit: its log, minutes and when it ran (minutes past midnight). */
+export interface HabitSession {
+  id: string;
+  minutes: number;
+  /** Null when the time isn't known (a log without its own time entry). */
+  start: number | null;
+  end: number | null;
+  /** Logged by completing a planned block; change it through that block's task instead. */
+  fromTask: boolean;
+}
+
+/** The day's sessions for a "takes time" habit, earliest first. */
+export function habitSessions(habitId: string, day: DateStr): HabitSession[] {
+  return store
+    .all("habit_log")
+    .filter((l) => l.habit === habitId && l.date === day && (l.minutes ?? 0) > 0)
+    .map((l) => {
+      const e = store.get("time_entry", habitEntryId(l.id));
+      const start = e ? nowMinutes(new Date(e.start)) : null;
+      const end = e && e.end ? nowMinutes(new Date(e.end)) : null;
+      return { id: l.id, minutes: l.minutes ?? 0, start, end, fromTask: !!l.task, at: l.logged_at };
+    })
+    .sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || (a.at < b.at ? -1 : 1))
+    .map(({ at: _at, ...s }) => s);
+}
+
+/** Change a session's length and (optionally) when it started. Its time entry moves with it. */
+export function updateHabitSession(h: Habit, logId: string, day: DateStr, minutes: number, startMin: number | null) {
+  const log = store.get("habit_log", logId);
+  if (!log || log.task) return;
+  const m = Math.max(1, Math.round(minutes));
+  const entryId = habitEntryId(logId);
+  const entry = store.get("time_entry", entryId);
+  const keepStart = entry ? nowMinutes(new Date(entry.start)) : null;
+  const start = startMin ?? keepStart ?? placeHabitMinutes(habitEndMinute(day), m).start;
+  const span = { start: Math.max(0, Math.min(start, 24 * 60 - m)), end: 0 };
+  span.end = span.start + m;
+  store.batch(() => {
+    store.update("habit_log", logId, { minutes: m });
+    const fields = { start: isoAt(day, span.start), end: isoAt(day, span.end) };
+    if (entry) store.update("time_entry", entryId, fields);
+    else {
+      store.create("time_entry", newTimeEntry({
+        id: entryId, source: "added", reviewed: day < today(), task: null, project: null, category: h.category, label: h.name, ...fields,
+      }));
+    }
+  });
+}
