@@ -11,7 +11,7 @@ import { AppShell } from "../components/AppShell.tsx";
 import { AddBar } from "../components/AddBar.tsx";
 import { DayLine, type DayBlock, type DaySlot } from "../components/DayLine.tsx";
 import { HabitStrip } from "../components/HabitStrip.tsx";
-import { HabitTimeRows, useOpenTimeHabits } from "../components/HabitTimeRows.tsx";
+import { HabitTimeRows, useHabitSessionBlocks, useOpenTimeHabits } from "../components/HabitTimeRows.tsx";
 import { AllDayLine } from "../components/AllDayLine.tsx";
 import { useZone } from "../data/timezone.ts";
 import { SoftCircle } from "../components/SoftCircle.tsx";
@@ -51,6 +51,7 @@ export function TodayScreen() {
   const anytime = items.filter((i) => i.start == null);
   // "Takes time" habits not yet met today sit with the anytime tasks.
   const timeHabits = useOpenTimeHabits(day, filter);
+  const sessionBlocks = useHabitSessionBlocks(day, filter);
   const nextItem = timed.find((i) => !i.done && i.end! > nowMin);
   const doneTimed = timed.filter((i) => i.done);
   const evening = nowMin >= 18 * 60 && timed.every((i) => i.done || i.end! <= nowMin);
@@ -71,7 +72,10 @@ export function TodayScreen() {
     : !closed && nowMin >= minutesOf(reviewTimeOf(s)) ? day
     : null;
 
-  const blocks: DayBlock[] = timed.map((i) => ({ id: i.id, start: i.start!, end: i.end!, colour: colour(i.colour) }));
+  const blocks: DayBlock[] = [
+    ...timed.map((i) => ({ id: i.id, start: i.start!, end: i.end!, colour: colour(i.colour) })),
+    ...sessionBlocks.map((s) => ({ id: s.id, start: s.start, end: s.end, colour: colour(s.colour) })),
+  ];
   const slots: DaySlot[] = habits
     .filter((h) => !h.archived && h.kind === "slots")
     .flatMap((h) => {

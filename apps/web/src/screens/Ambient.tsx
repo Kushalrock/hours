@@ -23,6 +23,7 @@ import { useDay, markPastEvents, type AgendaItem } from "../data/day.ts";
 import { quickLog } from "../data/habits.ts";
 import { elapsedMinutes, startHabitTimer, stopHabitTimer, useHabitTimer } from "../data/habitTimer.ts";
 import { MinutesRing } from "../components/DurationLog.tsx";
+import { useHabitSessionBlocks } from "../components/HabitTimeRows.tsx";
 import { ACTION_LABELS, actOnReminder, useDueReminders } from "../data/reminders.ts";
 import { store, useAll, useRecord } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -183,6 +184,7 @@ export function AmbientScreen() {
   const sentence = daySentence(sentenceItems, nowMin, study);
   const doneLine = progressLine(sentenceItems, nowMin, study).split("  ·  ")[0] ?? "";
   const timed = items.filter((i) => i.start != null);
+  const sessionBlocks = useHabitSessionBlocks(day, "all");
   const nextItem = timed.find((i) => !i.done && i.end! > nowMin);
 
   // Leave with Escape (in fullscreen the browser uses the first Escape to leave fullscreen).
@@ -311,7 +313,7 @@ export function AmbientScreen() {
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: phone ? 20 : "2.5rem" }}>
-              {prefs.elements.dayLine && <AmbientDayLine items={timed} now={nowMin} colour={colour} study={study} />}
+              {prefs.elements.dayLine && <AmbientDayLine items={[...timed, ...sessionBlocks]} now={nowMin} colour={colour} study={study} />}
 
               <div
                 style={{
@@ -500,7 +502,7 @@ function CountTap({ h, logs, day, colour, study }: { h: Habit; logs: HabitLog[];
 }
 
 /** The day line at ambient size: hour marks, coloured blocks (past faded), and now. */
-function AmbientDayLine({ items, now, colour, study }: { items: AgendaItem[]; now: number; colour: Colour; study: boolean }) {
+function AmbientDayLine({ items, now, colour, study }: { items: Pick<AgendaItem, "id" | "start" | "end" | "colour">[]; now: number; colour: Colour; study: boolean }) {
   const from = 7 * 60;
   const to = 23 * 60;
   const pct = (m: number) => `${((Math.min(Math.max(m, from), to) - from) / (to - from)) * 100}%`;

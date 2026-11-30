@@ -8,9 +8,26 @@ import {
 } from "@hours/shared";
 import { openDurationLog, useHabitTimer } from "../data/habitTimer.ts";
 import { acceptHabitSlot, proposeHabitSlot } from "../data/planning.ts";
+import { habitSessions } from "../data/actions.ts";
 import { store, useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
 import { useUI } from "../app/ui.tsx";
+
+/** Logged "takes time" sessions on `day` with a known time, for the day line: id, start, end and category colour.
+ *  Sessions from a planned block are left out (the block's task is already on the line). */
+export function useHabitSessionBlocks(day: DateStr, filter: string): { id: string; start: number; end: number; colour: string | null }[] {
+  const habits = useAll("habit");
+  useAll("habit_log");
+  useAll("time_entry");
+  return habits
+    .filter((h) => h.kind === "duration" && (filter === "all" || h.category === filter))
+    .flatMap((h) => {
+      const colour = h.category ? (store.get("category", h.category)?.colour ?? null) : null;
+      return habitSessions(h.id, day)
+        .filter((s) => !s.fromTask && s.start != null && s.end != null && s.end > s.start)
+        .map((s) => ({ id: `habit-${s.id}`, start: s.start!, end: s.end!, colour }));
+    });
+}
 
 /** Unmet "takes time" habits scheduled on `day`, in habit order, matching the category filter. */
 export function useOpenTimeHabits(day: DateStr, filter: string): Habit[] {
