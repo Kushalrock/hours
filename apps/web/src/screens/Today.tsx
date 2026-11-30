@@ -80,7 +80,8 @@ export function TodayScreen() {
     .filter((h) => !h.archived && h.kind === "slots")
     .flatMap((h) => {
       const done = slotsLogged(logs, h.id, day);
-      return h.slots.map((s) => ({ id: `${h.id}-${s}`, at: minutesOf(s), done: done.has(s), label: h.name.toLowerCase() }));
+      const cat = h.category ? store.get("category", h.category) : undefined;
+      return h.slots.map((s) => ({ id: `${h.id}-${s}`, at: minutesOf(s), done: done.has(s), colour: cat ? colour(cat.colour) : undefined }));
     });
 
   const { zone, away } = useZone();

@@ -1,5 +1,6 @@
 // Day line: one thin rule across waking hours, coloured segments for timed items,
-// a dot for now, the past faded. Habit slots sit as small dots underneath.
+// a dot for now, the past faded. Habit slots sit underneath as small blobs in their category colour
+// (filled once done), without titles so they never crowd the hour labels.
 
 import { roman } from "@hours/shared";
 import { useTheme } from "../theme/theme.tsx";
@@ -17,7 +18,8 @@ export interface DaySlot {
   id: string;
   at: number;
   done: boolean;
-  label?: string;
+  /** Category colour; falls back to the text colour. */
+  colour?: string;
 }
 
 export function DayLine({
@@ -37,7 +39,7 @@ export function DayLine({
   compact?: boolean;
   showNow?: boolean;
 }) {
-  const { tokens, study, name } = useTheme();
+  const { tokens, study } = useTheme();
   const span = to - from;
   const pct = (m: number) => `${(Math.min(Math.max(m, from), to) - from) / span * 100}%`;
   const nowIn = now >= from && now <= to;
@@ -50,7 +52,6 @@ export function DayLine({
     return `${h12} ${h < 12 ? "am" : "pm"}`;
   };
   const top = compact ? 26 : 40;
-  const nextSlot = slots.find((s) => !s.done && s.at >= now);
   const label = (s: string) => `${s}`;
 
   return (
@@ -120,36 +121,26 @@ export function DayLine({
         </>
       )}
       {!compact &&
-        slots.map((s) => (
-          <div
-            key={s.id}
-            style={{
-              position: "absolute",
-              left: `calc(${pct(s.at)} - 3px)`,
-              top: 62,
-              width: 6,
-              height: 6,
-              borderRadius: "50%",
-              background: s.done ? (name === "paper" ? tokens.text : tokens.quiet) : "transparent",
-              border: s.done ? undefined : `1px solid ${tokens.text}`,
-            }}
-          />
-        ))}
-      {!compact && nextSlot?.label && (
-        <span
-          className={study ? "serif" : undefined}
-          style={{
-            position: "absolute",
-            left: `calc(${pct(nextSlot.at)} + 8px)`,
-            top: study ? 57 : 58,
-            fontSize: study ? 14 : 12,
-            fontStyle: study ? "italic" : undefined,
-            color: tokens.quiet,
-          }}
-        >
-          {nextSlot.label}
-        </span>
-      )}
+        slots.map((s) => {
+          const c = s.colour ?? tokens.text;
+          return (
+            <div
+              key={s.id}
+              style={{
+                position: "absolute",
+                left: `calc(${pct(s.at)} - 5px)`,
+                top: 58,
+                width: 10,
+                height: 10,
+                borderRadius: "50%",
+                boxSizing: "border-box",
+                background: s.done ? c : "transparent",
+                border: `2px solid ${c}`,
+                opacity: s.done && showNow && s.at <= now ? 0.45 : 1,
+              }}
+            />
+          );
+        })}
     </div>
   );
 }
