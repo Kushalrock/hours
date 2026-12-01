@@ -8,6 +8,7 @@ import {
   type CalendarEvent, type DateStr, type Task,
 } from "@hours/shared";
 import { settings } from "./actions.ts";
+import { inFilter } from "./filter.ts";
 import { store, useStoreVersion } from "./store.ts";
 
 export interface AgendaItem {
@@ -113,7 +114,8 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
 
   return items
     .filter((i) => {
-      if (filter !== "all" && i.category !== filter) return false;
+      const project = i.task ? i.task.project : i.event ? (linkFor(i.event, links)?.project ?? null) : null;
+      if (!inFilter(filter, i.category, project)) return false;
       if (weekend && i.category && categories.get(i.category)?.quiet_weekends) return false;
       return true;
     })
@@ -163,7 +165,7 @@ export function allDayEvents(day: DateStr, filter = "all"): AllDayItem[] {
     const cal = calendars.get(e.calendar);
     if (cal && !cal.visible) continue;
     const cat = eventCategory(e);
-    if (filter !== "all" && cat !== filter) continue;
+    if (!inFilter(filter, cat, linkFor(e, links)?.project ?? null)) continue;
     if (weekend && cat && categories.get(cat)?.quiet_weekends) continue;
     out.push({ id: e.id, title: e.title, colour: cat ? (categories.get(cat)?.colour ?? null) : null, position: eventDayPosition(e, day) });
   }

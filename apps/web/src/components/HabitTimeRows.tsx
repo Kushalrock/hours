@@ -9,6 +9,7 @@ import {
 import { openDurationLog, useHabitTimer } from "../data/habitTimer.ts";
 import { acceptHabitSlot, proposeHabitSlot } from "../data/planning.ts";
 import { habitSessions } from "../data/actions.ts";
+import { habitInFilter } from "../data/filter.ts";
 import { store, useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
 import { useUI } from "../app/ui.tsx";
@@ -20,7 +21,7 @@ export function useHabitSessionBlocks(day: DateStr, filter: string): { id: strin
   useAll("habit_log");
   useAll("time_entry");
   return habits
-    .filter((h) => h.kind === "duration" && (filter === "all" || h.category === filter))
+    .filter((h) => h.kind === "duration" && habitInFilter(filter, h))
     .flatMap((h) => {
       const colour = h.category ? (store.get("category", h.category)?.colour ?? null) : null;
       return habitSessions(h.id, day)
@@ -34,7 +35,7 @@ export function useOpenTimeHabits(day: DateStr, filter: string): Habit[] {
   const habits = useAll("habit");
   const logs = useAll("habit_log");
   return habits
-    .filter((h) => h.kind === "duration" && !h.archived && isScheduledOn(h, day) && !dayMet(h, logs, day) && (filter === "all" || h.category === filter))
+    .filter((h) => h.kind === "duration" && !h.archived && isScheduledOn(h, day) && !dayMet(h, logs, day) && habitInFilter(filter, h))
     .sort((a, b) => a.order - b.order);
 }
 

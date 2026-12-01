@@ -5,6 +5,7 @@ import { countOn, formatTime, isScheduledOn, minutesOn, minutesTarget, numberWor
 import { logHabit, unlogHabit } from "../data/actions.ts";
 import { openDurationLog, useHabitTimer } from "../data/habitTimer.ts";
 import { store, useAll } from "../data/store.ts";
+import { habitInFilter } from "../data/filter.ts";
 import { useTheme } from "../theme/theme.tsx";
 import { MinutesRing } from "./DurationLog.tsx";
 
@@ -33,7 +34,7 @@ export function HabitStrip({ compact = false, filter = "all" }: { compact?: bool
   const timer = useHabitTimer();
   const day = today();
   const list = habits
-    .filter((h) => !h.archived && isScheduledOn(h, day) && (filter === "all" || h.category === filter))
+    .filter((h) => !h.archived && isScheduledOn(h, day) && habitInFilter(filter, h))
     .sort((a, b) => a.order - b.order);
   if (!list.length) return null;
 

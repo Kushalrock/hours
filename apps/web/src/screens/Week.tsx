@@ -4,11 +4,12 @@
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
-  addDays, dayMet, dayName, formatTime, fromDateStr, hiddenWithProject, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
+  addDays, countOn, dayMet, dayName, formatDuration, formatTime, minutesOn, slotsLogged, fromDateStr, hiddenWithProject, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
   tasksThisWeek, timeFromMinutes, toDateStr, weekDays, weekSentence,
   type DateStr, type Placement, type Task, type WeekItem,
 } from "@hours/shared";
-import { AppShell } from "../components/AppShell.tsx";
+import { AppShell, FilterSelect } from "../components/AppShell.tsx";
+import { habitInFilter, inFilter } from "../data/filter.ts";
 import { AddBar } from "../components/AddBar.tsx";
 import { Proposals } from "../components/Proposals.tsx";
 import { SoftCircle } from "../components/SoftCircle.tsx";
@@ -77,6 +78,8 @@ export function WeekScreen() {
   const [addDay, setAddDay] = useState<DateStr | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [showPast, setShowPast] = useState(false);
+  // "Done only": just what was finished each day, to look back at a category or project.
+  const [doneOnly, setDoneOnly] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
 
@@ -92,7 +95,7 @@ export function WeekScreen() {
 
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const tray = tasksThisWeek(tasks, monday)
-    .filter((t) => !hiddenWithProject(t, projectMap) && (filter === "all" || taskCategory(t, projectMap) === filter))
+    .filter((t) => !hiddenWithProject(t, projectMap) && inFilter(filter, taskCategory(t, projectMap), t.project))
     .sort((a, b) => a.order - b.order);
 
   // Sentence and totals.
@@ -115,7 +118,7 @@ export function WeekScreen() {
   // A habit is on track when it met at least 70% of its scheduled days so far this week
   // ("X per week" habits: their target scaled to the days gone by).
   const elapsed = days.filter((d) => d < today);
-  const activeHabits = habits.filter((h) => !h.archived && (filter === "all" || h.category === filter));
+  const activeHabits = habits.filter((h) => !h.archived && habitInFilter(filter, h));
   const onTrack = activeHabits.filter((h) => {
     const met = elapsed.filter((d) => dayMet(h, logs, d)).length;
     if (h.schedule.type === "per_week") return met >= Math.floor((h.schedule.times * elapsed.length) / 7);
@@ -128,7 +131,13 @@ export function WeekScreen() {
     const r = proposeSlots(tray, { from: monday, to: sunday }, new Date());
     setPlan({ placed: r.placed, unplaced: r.unplaced.length });
   };
-  const ghosts = (d: DateStr) => (plan?.placed ?? []).filter((p) => p.date === d);
+  const ghosts = (d: DateStr) => (doneOnly ? [] : (plan?.placed ?? []).filter((p) => p.date === d));
+  const shown = (idx: number) => (doneOnly ? byDay[idx]!.filter((i) => i.done) : byDay[idx]!);
+  const doneToggle = (
+    <button type="button" className="pill" aria-pressed={doneOnly} onClick={() => setDoneOnly((d) => !d)} style={{ height: phone ? 40 : 36, flexShrink: 0 }}>
+      Done only
+    </button>
+  );
 
 
   // Drag and drop (desktop).
@@ -262,7 +271,12 @@ export function WeekScreen() {
           {sentenceEl}
         </div>
 
-        {tray.length > 0 && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <FilterSelect />
+          {doneToggle}
+        </div>
+
+        {tray.length > 0 && !doneOnly && (
           <div style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", alignItems: "center" }} aria-label="This week, no day yet">
             {tray.map((t) => (
               <button
@@ -285,7 +299,7 @@ export function WeekScreen() {
         {proposals}
 
         <section aria-label="Days" style={{ display: "flex", flexDirection: "column" }}>
-          {pastCount > 0 && (
+          {pastCount > 0 && !doneOnly && (
             <button
               type="button"
               onClick={() => setShowPast((s) => !s)}
@@ -299,12 +313,12 @@ export function WeekScreen() {
             </button>
           )}
           {days.map((d, idx) => {
-            if (idx < pastCount && !showPast) return null;
+            if (idx < pastCount && !showPast && !doneOnly) return null;
             return (
               <PhoneDay
                 key={d}
                 date={d}
-                items={byDay[idx]!}
+                items={shown(idx)}
                 ghosts={ghosts(d)}
                 isToday={d === today}
                 nowMin={nowMin}
@@ -374,7 +388,10 @@ export function WeekScreen() {
           {sentenceEl}
         </div>
         <div style={{ flex: "1 1 300px", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "1.25rem" }}>
-          <WeekNav offset={offset} setOffset={setOffset} />
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {doneToggle}
+            <WeekNav offset={offset} setOffset={setOffset} />
+          </div>
           <dl style={{ margin: 0, display: "flex", gap: "2.5rem", justifyContent: "flex-end", flexWrap: "wrap" }}>
             <Stat label="Planned">{hoursText(planned)}</Stat>
             <Stat label="Tasks">
@@ -437,7 +454,7 @@ export function WeekScreen() {
           <DayColumn
             key={d}
             date={d}
-            items={byDay[idx]!}
+            items={shown(idx)}
             ghosts={ghosts(d)}
             isToday={d === today}
             nowMin={nowMin}
@@ -576,6 +593,34 @@ function Ghost({ p, compact }: { p: Placement; compact?: boolean }) {
   );
 }
 
+/** What the day's habits came to, for days up to today: "Reading 40 min  ·  Gym ✓  ·  Water 3 of 8". Follows the filter. */
+function DayHabits({ date }: { date: DateStr }) {
+  const { filter } = useUI();
+  const { study } = useTheme();
+  const habits = useAll("habit");
+  const logs = useAll("habit_log");
+  if (date > toDateStr(new Date())) return null;
+  const parts = habits
+    .filter((h) => habitInFilter(filter, h) && logs.some((l) => l.habit === h.id && l.date === date))
+    .sort((a, b) => a.order - b.order)
+    .map((h) => {
+      if (h.kind === "duration") return `${h.name} ${formatDuration(minutesOn(logs, h.id, date))}`;
+      if (dayMet(h, logs, date)) return `${h.name} ✓`;
+      const n = h.kind === "slots" ? slotsLogged(logs, h.id, date).size : countOn(logs, h.id, date);
+      return `${h.name} ${n} of ${h.kind === "slots" ? h.slots.length : h.target}`;
+    });
+  if (!parts.length) return null;
+  return (
+    <span
+      aria-label={`Habits: ${parts.join(", ")}`}
+      className={study ? "serif" : undefined}
+      style={{ fontSize: study ? 14 : 13, fontStyle: study ? "italic" : undefined, color: "var(--quiet)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+    >
+      {parts.join("  ·  ")}
+    </span>
+  );
+}
+
 function dayMeta(items: AgendaItem[], isToday: boolean, nowMin: number): string {
   const parts = [hoursText(timedMinutes(items))];
   const meetings = items.filter((i) => i.kind === "event").length;
@@ -699,6 +744,7 @@ function DayColumn({
         >
           {dayMeta(items, isToday, nowMin)}
         </span>
+        <DayHabits date={date} />
         {past && (
           <Link href={`/close?date=${date}`} className="quiet" style={{ fontSize: 13 }}>
             Review this day
@@ -804,6 +850,9 @@ function PhoneDay({
           )}
         </div>
       ))}
+      <div style={{ paddingTop: 8 }}>
+        <DayHabits date={date} />
+      </div>
       {past && (
         <Link href={`/close?date=${date}`} className="quiet" style={{ fontSize: 13, padding: "10px 0", minHeight: 44, display: "flex", alignItems: "center" }}>
           Review this day

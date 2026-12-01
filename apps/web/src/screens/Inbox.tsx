@@ -14,6 +14,7 @@ import { useIsPhone, useUI } from "../app/ui.tsx";
 import { deleteTask, settings } from "../data/actions.ts";
 import { comingWeek, moveToDay, moveToInbox, moveToSomeday, moveToWeek, proposeSlots, taskDuration } from "../data/planning.ts";
 import { store, useAll, useStoreVersion } from "../data/store.ts";
+import { inFilter as passesFilter } from "../data/filter.ts";
 import { useTheme } from "../theme/theme.tsx";
 
 type Tab = "inbox" | "someday";
@@ -69,7 +70,7 @@ export function InboxScreen() {
 
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   // Open tasks left in a finished project are hidden with it.
-  const inFilter = (t: Task) => !hiddenWithProject(t, projectMap) && (filter === "all" || taskCategory(t, projectMap) === filter);
+  const inFilter = (t: Task) => !hiddenWithProject(t, projectMap) && passesFilter(filter, taskCategory(t, projectMap), t.project);
   const inbox = inboxTasks(tasks).filter(inFilter);
   const someday = somedayTasks(tasks).filter(inFilter);
   const list = tab === "inbox" ? inbox : someday;
