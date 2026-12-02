@@ -6,7 +6,7 @@
 
 import { useMemo } from "react";
 import {
-  actualBlocks, addDays, datesBetween, eventDays, isoAt, meetingCounts, minutesOf, newId, newTimeEntry, nowMinutes, plannedBlocks,
+  actualBlocks, addDays, datesBetween, eventDays, isoAt, meetingCounts, minutesOf, newId, newTask, newTimeEntry, nowMinutes, plannedBlocks,
   hiddenWithProject, isHiddenMeeting, linkFor, planEntryId, sumMinutes, taskCategory, timeFromMinutes, toDateStr, totals, unconfirmedBlocks,
   type DateStr, type DayTimeInput, type GroupBy, type ParsedAddedWork, type TimeBlock, type TimePlan, type TotalRow,
 } from "@hours/shared";
@@ -271,6 +271,35 @@ export function addWork(p: ParsedAddedWork, day: DateStr): string {
   return e.id;
 }
 
+/**
+ * Turn work logged after the fact (the review's "something else you did") into a finished task on
+ * the same day, at the same time and length, so it can take a project, notes and so on. The time
+ * entry stays, now linked to the task, so its minutes count toward it. Returns the task id.
+ */
+export function taskFromEntry(entryId: string): string | null {
+  const e = store.get("time_entry", entryId);
+  if (!e) return null;
+  if (e.task) return e.task;
+  const start = new Date(e.start);
+  const end = e.end ? new Date(e.end) : start;
+  const id = newId();
+  store.batch(() => {
+    store.create("task", newTask({
+      id,
+      title: e.label || "Work",
+      date: toDateStr(start),
+      start_time: timeFromMinutes(nowMinutes(start)),
+      duration: Math.max(5, Math.round((end.getTime() - start.getTime()) / 60000)),
+      project: e.project,
+      category: e.project ? null : e.category,
+      completed_at: end.toISOString(),
+    }));
+    // The entry follows the task from now on (project and category changes included).
+    store.update("time_entry", e.id, { task: id, project: null, category: null });
+  });
+  return id;
+}
+
 export function removeEntry(id: string) {
   store.remove("time_entry", id);
 }
@@ -289,3 +318,9 @@ export function closeDay(day: DateStr) {
 }
 
 export type { GroupBy, TotalRow, TimeBlock };
+
+/** Opening logged work turns it into a task first, so the task panel can give it a project. */
+export function openLogged(entryId: string, openTask: (id: string) => void) {
+  const id = taskFromEntry(entryId);
+  if (id) openTask(id);
+}
