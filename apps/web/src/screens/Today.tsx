@@ -29,7 +29,7 @@ export function TodayScreen() {
   const phone = useIsPhone();
   const day = toDateStr(now);
   const nowMin = nowMinutes(now);
-  const raw = useDay(day, filter);
+  const raw = useDay(day, filter, true);
   const items = useMemo(() => markPastEvents(raw, nowMin), [raw, nowMin]);
   const tomorrow = useDay(addDays(day, 1), filter);
   const allTasks = useAll("task");
@@ -42,7 +42,8 @@ export function TodayScreen() {
   useEffect(() => runCarryOver(day), [day, allTasks]);
 
   // A meeting that has ended is behind you for the sentence and progress, but not shown as done.
-  const sentenceItems: DayItem[] = items.map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done || !!i.past, kind: i.kind }));
+  // Work logged after the fact shows as done, but the sentence and progress are about the plan.
+  const sentenceItems: DayItem[] = items.filter((i) => !i.logged).map((i) => ({ id: i.id, title: i.title, start: i.start, category: i.colour, done: i.done || !!i.past, kind: i.kind }));
   setProperNouns([...store.all("project").map((p) => p.name), ...store.all("category").map((c) => c.name)]);
   const sentence = daySentence(sentenceItems, nowMin, study);
   const progress = progressLine(sentenceItems, nowMin, study);

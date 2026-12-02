@@ -49,7 +49,8 @@ function rangeLabel(days: DateStr[], short: boolean): string {
   return `${da} ${monthName(a, true)} – ${db} ${monthName(b, true)}`;
 }
 
-const timedMinutes = (items: AgendaItem[]) => items.reduce((n, i) => n + (i.start != null ? i.end! - i.start : 0), 0);
+/** Planned minutes: timed items, not work logged after the fact. */
+const timedMinutes = (items: AgendaItem[]) => items.reduce((n, i) => n + (i.start != null && !i.logged ? i.end! - i.start : 0), 0);
 
 function timeLabel(i: AgendaItem): string {
   if (i.start != null) return formatTime(timeFromMinutes(i.start));
@@ -88,7 +89,7 @@ export function WeekScreen() {
 
   const byDay = useMemo(
     () =>
-      days.map((d) => markPastEvents(buildDay(d, filter), d < today ? 24 * 60 : d === today ? nowMin : -1)),
+      days.map((d) => markPastEvents(buildDay(d, filter, { logged: true }), d < today ? 24 * 60 : d === today ? nowMin : -1)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [days, filter, v, today, nowMin],
   );
@@ -101,7 +102,7 @@ export function WeekScreen() {
   // Sentence and totals.
   const categories = store.map("category");
   const weekItems: WeekItem[] = byDay.flatMap((items, idx) =>
-    items.map((i) => ({
+    items.filter((i) => !i.logged).map((i) => ({
       date: days[idx]!,
       kind: i.kind,
       minutes: i.start != null ? i.end! - i.start : 0,
@@ -111,7 +112,7 @@ export function WeekScreen() {
   );
   const sentence = weekSentence(weekItems, days, study);
   const planned = byDay.reduce((n, items) => n + timedMinutes(items), 0);
-  const taskItems = byDay.flat().filter((i) => i.kind === "task");
+  const taskItems = byDay.flat().filter((i) => i.kind === "task" && !i.logged);
   const taskCount = taskItems.length + tray.length;
   const doneCount = taskItems.filter((i) => i.done).length;
 

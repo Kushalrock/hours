@@ -4,11 +4,12 @@
 import { useMemo } from "react";
 import {
   compareToday, eventCoversDay, eventDayPosition, eventSpanOn, hiddenWithProject, isFinished, isHiddenMeeting, isWeekend, linkFor,
-  meetingCounts, minutesOf, taskCategory,
+  habitLogOfEntry, meetingCounts, minutesOf, nowMinutes, taskCategory, toDateStr,
   type CalendarEvent, type DateStr, type Task,
 } from "@hours/shared";
 import { settings } from "./actions.ts";
 import { inFilter } from "./filter.ts";
+import { entryCategory } from "./projects.ts";
 import { store, useStoreVersion } from "./store.ts";
 
 export interface AgendaItem {
@@ -28,6 +29,9 @@ export interface AgendaItem {
   /** A meeting that has ended. Shown quietly; not "done" (only the daily review says it happened). */
   past?: boolean;
   carried: boolean;
+  /** Work logged after the fact (the daily review's "something else you did", or a timer without a
+   *  task). Shown as done so a look back finds it; never counted as planned. */
+  logged?: boolean;
   task?: Task;
   event?: CalendarEvent;
 }
@@ -44,7 +48,7 @@ export function eventCategory(e: CalendarEvent): string | null {
   return c?.id ?? null;
 }
 
-export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
+export function buildDay(day: DateStr, filter = "all", opts: { logged?: boolean } = {}): AgendaItem[] {
   const projects = store.map("project");
   const categories = store.map("category");
   const calendars = store.map("calendar");
@@ -112,9 +116,37 @@ export function buildDay(day: DateStr, filter = "all"): AgendaItem[] {
     });
   }
 
+  if (opts.logged) {
+    const tasks = store.map("task");
+    for (const e of store.all("time_entry")) {
+      if ((e.source !== "added" && e.source !== "timer") || e.task || !e.end || habitLogOfEntry(e.id)) continue;
+      const s = new Date(e.start);
+      if (toDateStr(s) !== day) continue;
+      const cat = entryCategory(e, projects, tasks);
+      const p = e.project && !isFinished(projects.get(e.project)) ? projects.get(e.project) : undefined;
+      const start = nowMinutes(s);
+      items.push({
+        id: e.id,
+        kind: "task",
+        title: e.label || p?.name || "Work",
+        start,
+        end: Math.max(start + 1, Math.min(24 * 60, start + Math.round((new Date(e.end).getTime() - s.getTime()) / 60000))),
+        due: null,
+        category: cat,
+        colour: cat ? (categories.get(cat)?.colour ?? null) : null,
+        project: e.project ?? null,
+        projectName: p?.name ?? null,
+        calendarName: null,
+        done: true,
+        carried: false,
+        logged: true,
+      });
+    }
+  }
+
   return items
     .filter((i) => {
-      const project = i.task ? i.task.project : i.event ? (linkFor(i.event, links)?.project ?? null) : null;
+      const project = i.logged ? i.project : i.task ? i.task.project : i.event ? (linkFor(i.event, links)?.project ?? null) : null;
       if (!inFilter(filter, i.category, project)) return false;
       if (weekend && i.category && categories.get(i.category)?.quiet_weekends) return false;
       return true;
@@ -137,10 +169,10 @@ export function markPastEvents(items: AgendaItem[], nowMin: number): AgendaItem[
   return items.map((i) => (i.kind === "event" && i.end != null && i.end <= nowMin ? { ...i, past: true } : i));
 }
 
-export function useDay(day: DateStr, filter = "all"): AgendaItem[] {
+export function useDay(day: DateStr, filter = "all", logged = false): AgendaItem[] {
   const v = useStoreVersion();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => buildDay(day, filter), [day, filter, v]);
+  return useMemo(() => buildDay(day, filter, { logged }), [day, filter, logged, v]);
 }
 
 export interface AllDayItem {
