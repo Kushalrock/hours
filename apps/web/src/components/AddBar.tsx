@@ -77,6 +77,13 @@ export function AddBar({
     void cmd.run(line);
   };
 
+  // The bar often sits at the bottom of the page; bring the answer into view as it changes.
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (cmd.state.status === "idle") return;
+    requestAnimationFrame(() => wrapRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }));
+  }, [cmd.state.status]);
+
   // Never lose what was typed: if the assistant fails, the line comes back into the bar.
   useEffect(() => {
     if (cmd.state.status === "error" && !text) setText(cmd.state.line);
@@ -114,7 +121,7 @@ export function AddBar({
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
   return (
-    <div className="addbar-wrap">
+    <div className="addbar-wrap" ref={wrapRef}>
     <label className="addbar">
       <span className="sr-only">{ai ? "Add a task or ask" : "Add a task"}</span>
       {preview && intent !== "add" && (

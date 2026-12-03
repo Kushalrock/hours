@@ -23,6 +23,8 @@ import { ReminderHost } from "../components/ReminderHost.tsx";
 import { DurationLogHost } from "../components/DurationLog.tsx";
 import { NativeHost } from "./NativeHost.tsx";
 import { UpdateNotice } from "../components/UpdateNotice.tsx";
+import { AssistantBubble } from "../components/AssistantBubble.tsx";
+import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
 import { useNeedsOnboarding } from "../data/onboarding.ts";
 import { ambientPrefs } from "../data/ambient.ts";
 
@@ -44,11 +46,12 @@ function StartupRedirects() {
 
 export function App() {
   const { status } = useAuth();
+  const [loc] = useLocation();
   if (status === "signed_out") return <SignInScreen />;
   if (status === "must_change") return <ChangePasswordScreen />;
   if (status === "loading") return null;
   return (
-    <>
+    <ErrorBoundary resetKey={loc}>
       <Switch>
         <Route path="/" component={TodayScreen} />
         <Route path="/week" component={WeekScreen} />
@@ -75,6 +78,7 @@ export function App() {
       <StartupRedirects />
       <NativeHost />
       <UpdateNotice />
-    </>
+      <AssistantBubble />
+    </ErrorBoundary>
   );
 }

@@ -260,6 +260,8 @@ export interface Settings extends SyncBase {
   ai_enabled: boolean;
   ai_privacy: "totals" | "titles" | "titles_notes";
   ai_models: { quick: string; planning: string; fallbacks: string[] };
+  /** Show the floating assistant button on every screen (when the assistant is on). Unset means on. */
+  ai_bubble?: boolean;
   close_day_prompt: "every_evening" | "when_off" | "never";
   /** Daily review notification time, `HH:MM` (default 23:00). */
   review_time?: string;

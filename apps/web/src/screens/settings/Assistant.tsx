@@ -186,6 +186,12 @@ function AssistantDetails({ phone }: { phone: boolean }) {
         )}
       </Group>
 
+      <Group label="Where it shows">
+        <Row title="Assistant button" hint="A round button at the side of every screen that opens the chat" last>
+          <Toggle checked={s.ai_bubble !== false} onChange={(v) => saveSettings({ ai_bubble: v })} label="Assistant button" />
+        </Row>
+      </Group>
+
       <Group label="Model for each job">
         <datalist id="ai-model-hints">
           {MODEL_HINTS.map((m) => <option key={m} value={m} />)}

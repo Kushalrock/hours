@@ -276,7 +276,8 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
 }
 
 /* Command results under the add bar: "Here's what I'll do" cards, a one-line reply, or a failure. */
-.addbar-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; }
+.addbar-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; scroll-margin-bottom: 24px; }
+body.has-bubble .addbar-wrap { scroll-margin-bottom: 84px; }
 .cmd-result { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .proposal.cmd-card { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
 .cmd-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 2px; }
@@ -322,6 +323,30 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
   z-index: 50;
 }
 
+/* ---------- Assistant button ---------- */
+
+.assistant-bubble {
+  position: fixed;
+  right: calc(24px + var(--sar));
+  bottom: calc(24px + var(--sab));
+  z-index: 30;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--text);
+  color: var(--ground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--text) 18%, transparent);
+}
+/* Room at the bottom so the button never covers the add bar or the last row. */
+body.has-bubble .page { padding-bottom: calc(96px + var(--sab)); }
+.assistant-bubble:hover { transform: translateY(-1px); }
+.assistant-bubble:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
 /* ---------- Phone ---------- */
 
 @media (max-width: 720px) {
@@ -333,6 +358,8 @@ select.input { appearance: none; background-image: none; cursor: pointer; }
   .topbar-tools .icon-btn { margin-right: -12px; }
   .topbar-tools .pill { display: none; }
   .addbar { height: 54px; padding: 0 6px 0 18px; }
+  .assistant-bubble { right: calc(16px + var(--sar)); bottom: calc(16px + var(--sab)); width: 48px; height: 48px; }
+  body.has-bubble .page { padding-bottom: calc(80px + var(--sab)); }
   .addbar input { font-size: 16px; }
   .kbd { display: none; }
   .panel { width: 100vw; border-left: none; padding: calc(1.5rem + var(--sat)) calc(1.25rem + var(--sar)) calc(1.5rem + var(--sab)) calc(1.25rem + var(--sal)); }
