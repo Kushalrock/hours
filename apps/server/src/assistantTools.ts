@@ -7,9 +7,9 @@
 // always allowed because totals are reported per category, project and habit.
 
 import {
-  addDays, countOn, dayMet, eventDays, eventLastDay, findFreeSlots, fuzzyScore, isHiddenMeeting, isScheduledOn, linkFor, minutesOf, minutesOn, slotsLogged, streak, taskState,
+  actualBlocks, addDays, buildPlans, countOn, datesBetween, plannedBlocks, totals, dayMet, eventDays, eventLastDay, findFreeSlots, fuzzyScore, isHiddenMeeting, isScheduledOn, linkFor, minutesOf, minutesOn, slotsLogged, streak, taskState,
   timeFromMinutes,
-  type BusyBlock, type Calendar, type CalendarEvent, type Category, type DateStr, type EntityName, type Habit,
+  type BusyBlock, type GroupBy, type TimeBlock, type Calendar, type CalendarEvent, type Category, type DateStr, type EntityName, type Habit,
   type HabitLog, type MeetingLink, type Project, type Settings, type Task, type TimeEntry,
 } from "@hours/shared";
 
@@ -91,6 +91,8 @@ export interface Proposal {
 
 export interface ToolCtx {
   data: Records;
+  /** The person's time zone, for reading time entries. */
+  tz?: string | null;
   privacy: Privacy;
   today: DateStr;
   /** Minutes after local midnight, for "nothing before now" today. */
@@ -359,50 +361,55 @@ export function findSlotsTool(ctx: ToolCtx, args: { range?: unknown; duration?: 
   };
 }
 
-function entryMinutes(e: TimeEntry): number {
-  if (!e.end) return 0;
-  return Math.max(0, (Date.parse(e.end) - Date.parse(e.start)) / 60000);
-}
-
+/**
+ * Hours by category, project or tag, counted with the same rules as the Review screen: meetings
+ * that happened, done tasks, review answers, timers and added work are actual; planned is the part
+ * of the plan that has already happened (the whole plan for a range in the future).
+ */
 export function getTotals(ctx: ToolCtx, args: { range?: unknown; group_by?: unknown }) {
   const { from, to } = parseRange(args.range, ctx.today);
-  const by = args.group_by === "project" || args.group_by === "tag" ? args.group_by : "category";
+  const by: GroupBy = args.group_by === "project" || args.group_by === "tag" ? args.group_by : "category";
   const { categories, projects } = lookups(ctx.data);
   const tasks = new Map(list<Task>(ctx.data, "task").map((t) => [t.id, t]));
-  const groups = new Map<string, { planned: number; actual: number }>();
-  const add = (keys: string[], kind: "planned" | "actual", min: number) => {
-    for (const k of keys.length ? keys : ["(none)"]) {
-      const g = groups.get(k) ?? { planned: 0, actual: 0 };
-      g[kind] += min;
-      groups.set(k, g);
-    }
-  };
-  const keysFor = (category: string | null, project: string | null, task: Task | undefined): string[] => {
-    if (by === "tag") return task?.tags ?? [];
-    if (by === "project") return project ? [projects.get(project)?.name ?? "(unknown)"] : [];
-    const c = category ?? (project ? projects.get(project)?.category ?? null : null);
-    return c ? [categories.get(c)?.name ?? "(unknown)"] : [];
-  };
-
-  for (const e of list<TimeEntry>(ctx.data, "time_entry")) {
-    const day = e.start.slice(0, 10);
-    if (day < from || day > to || e.skipped) continue;
-    const task = e.task ? tasks.get(e.task) : undefined;
-    const category = e.category ?? (task ? taskCat(task, projects) : null);
-    const project = e.project ?? task?.project ?? null;
-    add(keysFor(category, project, task), e.source === "planned" ? "planned" : "actual", entryMinutes(e));
+  const plans = buildPlans({
+    tasks: [...tasks.values()],
+    events: list<CalendarEvent>(ctx.data, "event"),
+    projects,
+    categories,
+    calendars: new Map(list<Calendar>(ctx.data, "calendar").map((c) => [c.id, c])),
+    links: list<MeetingLink>(ctx.data, "meeting_link"),
+    hidden: settingsOf(ctx.data),
+  }, from, to);
+  // Entries take their project and category from their task when they have none of their own.
+  const entries = list<TimeEntry>(ctx.data, "time_entry").map((e) => {
+    if (e.category) return e;
+    const t = e.task ? tasks.get(e.task) : undefined;
+    const project = e.project ?? t?.project ?? null;
+    const category = (project ? projects.get(project)?.category : null) ?? (t ? taskCat(t, projects) : null);
+    return { ...e, project, category };
+  });
+  const future = from > ctx.today;
+  const now = new Date();
+  const planned: TimeBlock[] = [];
+  const actual: TimeBlock[] = [];
+  for (const date of datesBetween(from, to)) {
+    const until = date < ctx.today ? null : date > ctx.today ? -1 : ctx.nowMinute;
+    const input = { date, plans: plans.get(date) ?? [], entries, until, now, timeZone: ctx.tz ?? undefined };
+    planned.push(...plannedBlocks(input, !future));
+    actual.push(...actualBlocks(input));
   }
-  // Timed tasks count as planned time.
-  for (const t of tasks.values()) {
-    if (!t.date || !t.start_time || t.date < from || t.date > to) continue;
-    add(keysFor(taskCat(t, projects), t.project, t), "planned", t.duration ?? 30);
-  }
+  const name = (key: string | null): string => {
+    if (by === "tag") return key ?? "(untagged)";
+    if (!key) return by === "project" ? "(no project)" : "(no category)";
+    return (by === "project" ? projects.get(key)?.name : categories.get(key)?.name) ?? "(unknown)";
+  };
   const hours = (m: number) => Math.round((m / 60) * 10) / 10;
   return {
     from,
     to,
     group_by: by,
-    groups: [...groups.entries()].map(([group, g]) => ({ group, planned_hours: hours(g.planned), actual_hours: hours(g.actual) })),
+    planned_counts: future ? "the whole plan" : "only the part of the plan that has already happened",
+    groups: totals(planned, actual, by).map((r) => ({ group: name(r.key), planned_hours: hours(r.planned), actual_hours: hours(r.actual) })),
   };
 }
 

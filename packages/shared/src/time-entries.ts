@@ -15,7 +15,8 @@
 //   "unconfirmed": shown (unconfirmedBlocks) but not added to totals.
 
 import type { CalendarEvent, DateStr, Project, TimeEntry } from "./types.ts";
-import { addDays, fromDateStr, numberWord, toDateStr } from "./time.ts";
+import { addDays, fromDateStr, minutesOf, numberWord, toDateStr } from "./time.ts";
+import { zonedParts } from "./events.ts";
 import type { SentenceSegment } from "./sentence.ts";
 
 export type TimeSource = TimeEntry["source"];
@@ -78,6 +79,8 @@ export interface DayTimeInput {
   until: number | null;
   /** Wall clock for running timers. */
   now?: Date;
+  /** Read entry times in this zone instead of the device's (the server, counting for a person). */
+  timeZone?: string;
 }
 
 /** Id of the stored correction for a planned block. Stable, so every device writes the same record. */
@@ -86,8 +89,12 @@ export function planEntryId(date: DateStr, ref: string): string {
 }
 
 /** Local date and minutes past midnight of an ISO datetime. */
-export function localPoint(iso: string): { date: DateStr; min: number } {
+export function localPoint(iso: string, timeZone?: string): { date: DateStr; min: number } {
   const d = new Date(iso);
+  if (timeZone) {
+    const p = zonedParts(d, timeZone);
+    return { date: p.date, min: minutesOf(p.time) };
+  }
   return { date: toDateStr(d), min: d.getHours() * 60 + d.getMinutes() };
 }
 
@@ -107,8 +114,8 @@ export function sumMinutes(blocks: TimeBlock[]): number {
 }
 
 /** Minutes of an entry measured on its start day; an entry crossing midnight runs past 1440. */
-function entrySpan(e: TimeEntry, now: Date | undefined): { date: DateStr; start: number; end: number; running: boolean } | null {
-  const s = localPoint(e.start);
+function entrySpan(e: TimeEntry, now: Date | undefined, timeZone?: string): { date: DateStr; start: number; end: number; running: boolean } | null {
+  const s = localPoint(e.start, timeZone);
   let endIso = e.end;
   let running = false;
   if (!endIso) {
@@ -174,7 +181,7 @@ function entriesOn(input: DayTimeInput) {
   const out: { e: TimeEntry; span: NonNullable<ReturnType<typeof entrySpan>> }[] = [];
   for (const e of input.entries) {
     if (e.deleted) continue;
-    const span = entrySpan(e, input.now);
+    const span = entrySpan(e, input.now, input.timeZone);
     if (span && span.date === input.date) out.push({ e, span });
   }
   return out;

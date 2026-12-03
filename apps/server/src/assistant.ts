@@ -164,6 +164,7 @@ export async function converse(opts: {
   };
   const toolCtx: ToolCtx = {
     data: opts.data,
+    tz: opts.ctx.tz,
     privacy: settings.ai_privacy,
     today: opts.ctx.today,
     nowMinute: opts.ctx.nowMinute,

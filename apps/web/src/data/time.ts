@@ -6,51 +6,24 @@
 
 import { useMemo } from "react";
 import {
-  actualBlocks, addDays, datesBetween, eventDays, isoAt, meetingCounts, minutesOf, newId, newTask, newTimeEntry, nowMinutes, plannedBlocks,
-  hiddenWithProject, isHiddenMeeting, linkFor, planEntryId, sumMinutes, taskCategory, timeFromMinutes, toDateStr, totals, unconfirmedBlocks,
+  actualBlocks, addDays, buildPlans, datesBetween, isoAt, newId, newTask, newTimeEntry, nowMinutes, plannedBlocks,
+  planEntryId, sumMinutes, taskCategory, timeFromMinutes, toDateStr, totals, unconfirmedBlocks,
   type DateStr, type DayTimeInput, type GroupBy, type ParsedAddedWork, type TimeBlock, type TimeEntry, type TimePlan, type TotalRow,
 } from "@hours/shared";
 import { store, useStoreVersion } from "./store.ts";
-import { eventCategory } from "./day.ts";
 import { settings, toggleDone } from "./actions.ts";
 
 /** Plans for each date in a range: scheduled tasks and timed meetings on visible calendars (not declined). */
 export function plansByDate(from: DateStr, to: DateStr): Map<DateStr, TimePlan[]> {
-  const out = new Map<DateStr, TimePlan[]>();
-  const push = (p: TimePlan) => (out.get(p.date) ?? out.set(p.date, []).get(p.date)!).push(p);
-  const projects = store.map("project");
-  const calendars = store.map("calendar");
-  // Open tasks left in a finished project are hidden with it; done ones keep their hours.
-  const tasks = store.all("task").filter((t) => t.date && t.date >= from && t.date <= to && t.start_time && !hiddenWithProject(t, projects));
-  const hoursEvents = new Set(tasks.map((t) => t.google_event_id).filter(Boolean));
-  for (const t of tasks) {
-    const start = minutesOf(t.start_time!);
-    push({
-      ref: t.id, kind: "task", title: t.title, date: t.date!, start, end: start + (t.duration ?? 30),
-      task: t.id, project: t.project, category: taskCategory(t, projects), tags: t.tags ?? [], done: !!t.completed_at,
-    });
-  }
-  const links = store.all("meeting_link");
-  const hidden = settings();
-  for (const e of store.all("event")) {
-    if (e.all_day || !e.start_time || !meetingCounts(e.response_status)) continue;
-    // Series hidden from Hours never count. Past meetings a finished project pinned keep counting.
-    if (isHiddenMeeting(e, hidden, links)) continue;
-    const cal = calendars.get(e.calendar);
-    if (cal && !cal.visible) continue;
-    // Events Hours created for a task are counted as the task.
-    if (e.owned_by_hours && hoursEvents.has(e.google_event_id)) continue;
-    const link = linkFor(e, links);
-    // An event running past midnight counts on each day it covers.
-    for (const { date, span } of eventDays(e, from, to)) {
-      if (!span) continue;
-      push({
-        ref: date === e.date ? e.id : `${e.id}@${date}`, kind: "event", title: e.title, date, start: span.start, end: span.end,
-        task: null, project: link && store.get("project", link.project) ? link.project : null, category: eventCategory(e), tags: [],
-      });
-    }
-  }
-  return out;
+  return buildPlans({
+    tasks: store.all("task"),
+    events: store.all("event"),
+    projects: store.map("project"),
+    categories: store.map("category"),
+    calendars: store.map("calendar"),
+    links: store.all("meeting_link"),
+    hidden: settings(),
+  }, from, to);
 }
 
 /** How much of `day` has happened: null for past days, minutes for today, -1 for future days. */

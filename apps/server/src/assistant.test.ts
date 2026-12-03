@@ -47,6 +47,24 @@ function ctx(privacy: ToolCtx["privacy"]): ToolCtx {
 }
 
 describe("tools", () => {
+  test("totals count meetings, done tasks and logged work like the Review screen", () => {
+    const xeno = { ...newProject({ name: "Xeno Internal", category: "cat-work" }), id: "p-xeno" };
+    const done = { ...slides, completed_at: "2026-11-30T05:00:00.000Z" };
+    const cal = { id: "c1", category: "cat-work", visible: true, deleted: false };
+    // Logged at 23:30 UTC on the 29th: the 30th in Asia/Kolkata. Turned into a task in Xeno.
+    const logged = { ...newTask({ title: "Work", date: "2026-11-30", project: "p-xeno" }), id: "t-logged" };
+    const entry = { id: "te1", source: "added", task: "t-logged", project: null, category: null, label: null, start: "2026-11-29T23:30:00.000Z", end: "2026-11-30T00:30:00.000Z", skipped: false, reviewed: true, deleted: false };
+    const c: ToolCtx = {
+      data: records({ category: [work], project: [xeno], calendar: [cal], task: [done, logged], event: [meeting], time_entry: [entry] } as unknown as Partial<Records>),
+      tz: "Asia/Kolkata", privacy: "titles", today: "2026-12-01", nowMinute: 9 * 60, proposals: [], drafts: [], allowProposals: true,
+    };
+    const out = runTool(c, "get_totals", { range: { from: "2026-11-30", to: "2026-11-30" }, group_by: "category" }) as { groups: { group: string; actual_hours: number; planned_hours: number }[] };
+    // Slides 1 h (done) + vendor call 1 h + logged 1 h.
+    expect(out.groups).toEqual([{ group: "Work", planned_hours: 2, actual_hours: 3 }]);
+    const byProject = runTool(c, "get_totals", { range: { from: "2026-11-30", to: "2026-11-30" }, group_by: "project" }) as { groups: { group: string; actual_hours: number }[] };
+    expect(byProject.groups.find((g) => g.group === "Xeno Internal")?.actual_hours).toBe(1);
+  });
+
   test("totals privacy hides titles and notes", () => {
     const out = JSON.stringify(runTool(ctx("totals"), "get_schedule", { range: { from: "2026-11-30", to: "2026-11-30" } }));
     expect(out).not.toContain("Finish Q4 slides");
