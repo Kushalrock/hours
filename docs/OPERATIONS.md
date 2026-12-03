@@ -1,7 +1,7 @@
 # Running Hours
 
 Everyday operations for the server owner: accounts, data, deploys and app builds.
-Live server: https://hours.example.com (Dokploy at https://dokploy.reposignal.com, project "Hours").
+Live server: https://hours.example.com (Dokploy at https://dokploy.example.com, project "Hours").
 
 All commands run from the repo root (`path/to/hours`) unless noted.
 
@@ -45,7 +45,7 @@ The tool needs `HOURS_ADMIN_TOKEN` set on the server (it is) and `~/.hours-admin
 Commit your changes first (the deploy uploads the committed code), then:
 
 ```sh
-DOKPLOY_URL=https://dokploy.reposignal.com \
+DOKPLOY_URL=https://dokploy.example.com \
 DOKPLOY_TOKEN=<dokploy api token> \
 HOURS_DOMAIN=hours.example.com \
 GOOGLE_CLIENT_JSON="/path/to/oauth-client.json" \
