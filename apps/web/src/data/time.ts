@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import {
   actualBlocks, addDays, datesBetween, eventDays, isoAt, meetingCounts, minutesOf, newId, newTask, newTimeEntry, nowMinutes, plannedBlocks,
   hiddenWithProject, isHiddenMeeting, linkFor, planEntryId, sumMinutes, taskCategory, timeFromMinutes, toDateStr, totals, unconfirmedBlocks,
-  type DateStr, type DayTimeInput, type GroupBy, type ParsedAddedWork, type TimeBlock, type TimePlan, type TotalRow,
+  type DateStr, type DayTimeInput, type GroupBy, type ParsedAddedWork, type TimeBlock, type TimeEntry, type TimePlan, type TotalRow,
 } from "@hours/shared";
 import { store, useStoreVersion } from "./store.ts";
 import { eventCategory } from "./day.ts";
@@ -61,11 +61,28 @@ export function untilFor(day: DateStr, now = new Date()): number | null {
   return nowMinutes(now);
 }
 
-export function dayInput(day: DateStr, now = new Date(), plans?: TimePlan[]): DayTimeInput {
+/**
+ * Time entries with their project and category filled in from their task (and the project's
+ * category) when the entry has none of its own. Work logged in the review and then turned into a
+ * task keeps those on the task, so changing the task's project moves its hours too.
+ */
+function resolvedEntries(): TimeEntry[] {
+  const projects = store.map("project");
+  const tasks = store.map("task");
+  return store.all("time_entry").map((e) => {
+    if (e.category) return e;
+    const t = e.task ? tasks.get(e.task) : undefined;
+    const project = e.project ?? t?.project ?? null;
+    const category = (project ? projects.get(project)?.category : null) ?? (t ? taskCategory(t, projects) : null);
+    return project === e.project && !category ? e : { ...e, project, category };
+  });
+}
+
+export function dayInput(day: DateStr, now = new Date(), plans?: TimePlan[], entries?: TimeEntry[]): DayTimeInput {
   return {
     date: day,
     plans: plans ?? plansByDate(day, day).get(day) ?? [],
-    entries: store.all("time_entry"),
+    entries: entries ?? resolvedEntries(),
     until: untilFor(day, now),
     now,
   };
@@ -95,8 +112,9 @@ export interface RangeTime {
 
 export function rangeTime(from: DateStr, to: DateStr, now = new Date()): RangeTime {
   const plans = plansByDate(from, to);
+  const entries = resolvedEntries();
   const days = datesBetween(from, to).map((date) => {
-    const input = dayInput(date, now, plans.get(date) ?? []);
+    const input = dayInput(date, now, plans.get(date) ?? [], entries);
     return {
       date, planned: plannedBlocks(input), plannedSoFar: plannedBlocks(input, true), actual: actualBlocks(input), unconfirmed: unconfirmedBlocks(input),
     };
