@@ -142,6 +142,7 @@ export interface MeetingLink extends SyncBase {
   /** A single meeting. Empty when the link covers a whole series or a title. */
   google_event_id: string;
   calendar: string;
+  /** The project. Empty on a single-meeting link that keeps this one meeting out of its series' project. */
   project: string;
   /** Google `recurringEventId`: links every meeting in the series, including moved ones and future weeks. */
   series_id?: string | null;

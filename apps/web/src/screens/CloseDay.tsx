@@ -8,6 +8,7 @@
 // min"): the answers show as cards to confirm, and confirmed rows fold away (a phone moves on to the
 // next card when a whole section is answered). With it off the bar is not shown.
 
+import { MeetingProject } from "../components/MeetingProject.tsx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
@@ -427,9 +428,12 @@ function whereOf(p: { project: string | null; category: string | null }, fallbac
 }
 
 function PlanRow({ plan, phone }: { plan: TimePlan; phone: boolean }) {
+  // Meetings also ask which project they were for ("<id>@<date>" refs are later days of a long meeting).
+  const event = plan.kind === "event" ? store.get("event", plan.ref.split("@")[0]!) : undefined;
   return (
     <Row title={plan.title} meta={[whereOf(plan, plan.kind === "event" ? "Meeting" : ""), span(plan.start, plan.end)].filter(Boolean).join(" · ")} phone={phone}>
       <HowItWent plan={plan} big={phone} />
+      {event && <MeetingProject event={event} compact />}
     </Row>
   );
 }

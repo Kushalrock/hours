@@ -3,15 +3,16 @@
 
 import {
   SETTINGS_ID, activeRange, addDays, canReceiveTasks, dayName, finishTaskPatch, formatDuration, formatTime, fromDateStr, linkFor, linkKind,
-  isHiddenMeeting, mondayOf, monthName, newCategory, newId, newProject, nothingHappening, sameTitle, taskCategory, toDateStr, ulidDate, withHiddenSeries,
+  isHiddenMeeting, mondayOf, monthName, newCategory, newId, newProject, nothingHappening, sameTitle, sumMinutes, taskCategory, toDateStr, ulidDate, withHiddenSeries,
   withHiddenTitle,
   type Calendar, type CalendarEvent, type Category, type DateStr, type FinishTaskChoice, type MeetingLink, type Project, type Task,
-  type TimeEntry,
+  type TimeBlock, type TimeEntry,
 } from "@hours/shared";
 import { settings } from "./actions.ts";
 import { api } from "./api.ts";
 import { sync } from "./sync.ts";
 import { store } from "./store.ts";
+import { cachedRangeTime, scopeTotals, type TimeScope } from "./time.ts";
 
 /* ---------- Words ---------- */
 
@@ -149,49 +150,45 @@ export function entryProject(e: TimeEntry, tasks: Map<string, Task>): string | n
 const entryDay = (e: TimeEntry) => toDateStr(new Date(e.start));
 
 export interface TimeTotals {
-  /** Actual minutes (timer and added). */
+  /** Actual minutes: done tasks, meetings, review answers, timers and added work. */
   actual: number;
-  /** Planned minutes (planned blocks that were not skipped). */
+  /** The week's whole plan. */
   planned: number;
+  /** The part of the plan that has already happened. */
+  plannedSoFar: number;
 }
 
-/** Actual and planned minutes for entries starting in the week beginning `monday`. */
-export function weekTotals(entries: TimeEntry[], monday: DateStr, now = new Date()): TimeTotals {
-  const end = addDays(monday, 7);
-  const out = { actual: 0, planned: 0 };
-  for (const e of entries) {
-    const d = entryDay(e);
-    if (d < monday || d >= end) continue;
-    if (isPlanned(e)) out.planned += entryMinutes(e, now);
-    else out.actual += entryMinutes(e, now);
-  }
-  return out;
+/** Hours of a project or category in the week beginning `monday`, counted like Review. */
+export function weekTotals(scope: TimeScope, monday: DateStr, now = new Date()): TimeTotals {
+  return scopeTotals(scope, monday, addDays(monday, 6), now);
 }
 
 /** Actual minutes per week for the last `n` weeks, oldest first, ending with the week of `day`. */
-export function lastWeeks(entries: TimeEntry[], day: DateStr, n = 4, now = new Date()): { monday: DateStr; minutes: number }[] {
+export function lastWeeks(scope: TimeScope, day: DateStr, n = 4, now = new Date()): { monday: DateStr; minutes: number }[] {
   const thisMonday = mondayOf(day);
+  const from = addDays(thisMonday, -7 * (n - 1));
+  const r = cachedRangeTime(from, addDays(thisMonday, 6), now);
   return Array.from({ length: n }, (_, i) => {
     const monday = addDays(thisMonday, -7 * (n - 1 - i));
-    return { monday, minutes: weekTotals(entries, monday, now).actual };
+    const end = addDays(monday, 6);
+    const days = r.days.filter((d) => d.date >= monday && d.date <= end);
+    const keep = (b: TimeBlock) => ("project" in scope ? b.project === scope.project : b.category === scope.category);
+    return { monday, minutes: sumMinutes(days.flatMap((d) => d.actual).filter(keep)) };
   });
 }
 
-export function totalActual(entries: TimeEntry[], now = new Date()): number {
-  return entries.filter((e) => !isPlanned(e)).reduce((s, e) => s + entryMinutes(e, now), 0);
+/** Actual minutes of a project ever (from its first activity up to `to`, today by default). */
+export function totalActual(projectId: string, to?: DateStr, now = new Date()): number {
+  const today = toDateStr(now);
+  const end = to && to < today ? to : today;
+  const first = [ulidDate(projectId), ...projectActivity(projectId, today)].filter(Boolean).sort()[0] ?? end;
+  return first > end ? 0 : scopeTotals({ project: projectId }, first, end, now).actual;
 }
 
 /** Time entries that belong to a project (directly or through their task). */
 export function projectEntries(projectId: string): TimeEntry[] {
   const tasks = store.map("task");
   return store.all("time_entry").filter((e) => entryProject(e, tasks) === projectId);
-}
-
-/** Time entries that belong to a category (directly, through a project, or through a task). */
-export function categoryEntries(categoryId: string): TimeEntry[] {
-  const tasks = store.map("task");
-  const projects = store.map("project");
-  return store.all("time_entry").filter((e) => entryCategory(e, projects, tasks) === categoryId);
 }
 
 /* ---------- Summaries ---------- */
@@ -209,7 +206,7 @@ export interface ProjectSummary {
 export function projectSummary(p: Project, day: DateStr, now = new Date()): ProjectSummary {
   const tasks = store.all("task").filter((t) => t.project === p.id);
   const done = tasks.filter((t) => t.completed_at).length;
-  const wk = weekTotals(projectEntries(p.id), mondayOf(day), now);
+  const wk = weekTotals({ project: p.id }, mondayOf(day), now);
   return { project: p, open: tasks.length - done, done, total: tasks.length, weekMinutes: wk.actual, plannedMinutes: wk.planned };
 }
 
@@ -413,6 +410,16 @@ export function linkMeeting(e: CalendarEvent, projectId: string, scope: LinkScop
 }
 
 /** Remove a link. For a series or title link this unlinks every meeting it covered. */
+/** Keep one meeting out of any project, even when its series or title is linked to one. */
+export function unlinkOneMeeting(e: CalendarEvent) {
+  const links = store.all("meeting_link");
+  store.batch(() => {
+    for (const l of links.filter((l) => linkKind(l) === "single" && l.google_event_id === e.google_event_id)) store.remove("meeting_link", l.id);
+    const wide = linkFor(e, store.all("meeting_link"));
+    if (wide) store.create("meeting_link", { id: newId(), deleted: false, google_event_id: e.google_event_id, calendar: e.calendar, project: "" });
+  });
+}
+
 export function unlinkMeeting(linkId: string) {
   store.remove("meeting_link", linkId);
 }
@@ -543,7 +550,7 @@ export function finishedInfo(p: Project): FinishedInfo {
     project: p,
     category: p.category ? store.get("category", p.category) : undefined,
     finishedOn,
-    minutes: totalActual(projectEntries(p.id)),
+    minutes: totalActual(p.id, finishedOn ?? undefined),
     range: activeRange([ulidDate(p.id), ...past, finishedOn]),
   };
 }

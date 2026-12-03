@@ -16,11 +16,12 @@ import { useIsPhone, useUI } from "../app/ui.tsx";
 import { settings } from "../data/actions.ts";
 import { eventCategory } from "../data/day.ts";
 import {
-  CATEGORY_PALETTE, WEEKDAY_SHORT, calendarLabel, cap, categoryCalendar, categoryCalendars, categoryEntries,
-  categorySyncs, compareWhen, entryMinutes, entryProject, isPlanned, eventProject, eventWhen, hoursLabel, lastWeeks, linkMeeting, linkScopes, plural, projectSummary,
+  CATEGORY_PALETTE, WEEKDAY_SHORT, calendarLabel, cap, categoryCalendar, categoryCalendars,
+  categorySyncs, compareWhen, eventProject, eventWhen, hoursLabel, lastWeeks, linkMeeting, linkScopes, plural, projectSummary,
   projectsIn, setCalendarCategory, spell, taskDestination, updateCategory, upcomingEvents, weekTotals, workingHoursLabel,
 } from "../data/projects.ts";
 import { store, useAll, useRecord } from "../data/store.ts";
+import { scopeByProject } from "../data/time.ts";
 import { useTheme } from "../theme/theme.tsx";
 
 export function CategoryDetailScreen() {
@@ -60,19 +61,11 @@ export function CategoryDetailScreen() {
     .all("event")
     .filter((e) => e.date >= monday && e.date < weekEnd && !e.all_day && eventCategory(e) === category.id).length;
 
-  // Time this week, split by project.
-  const entries = categoryEntries(category.id);
-  const week = weekTotals(entries, monday, now);
-  const weeks = lastWeeks(entries, day, 4, now);
-  const taskMap = store.map("task");
-  const byProject = new Map<string | null, number>();
-  for (const e of entries) {
-    if (isPlanned(e)) continue;
-    const d = toDateStr(new Date(e.start));
-    if (d < monday || d >= weekEnd) continue;
-    const pid = entryProject(e, taskMap);
-    byProject.set(pid, (byProject.get(pid) ?? 0) + entryMinutes(e, now));
-  }
+  // Time this week, split by project, counted like Review.
+  const scope = { category: category.id };
+  const week = weekTotals(scope, monday, now);
+  const weeks = lastWeeks(scope, day, 4, now);
+  const byProject = scopeByProject(scope, monday, addDays(monday, 6), now);
   const split = [...byProject.entries()]
     .filter(([, m]) => m > 0)
     .map(([pid, m]) => ({ name: pid ? (store.get("project", pid)?.name ?? "Other") : "No project", minutes: m, project: pid }))

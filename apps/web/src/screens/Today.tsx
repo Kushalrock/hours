@@ -57,7 +57,7 @@ export function TodayScreen() {
   const nextItem = timed.find((i) => !i.done && i.end! > nowMin);
   const doneTimed = timed.filter((i) => i.done);
   const evening = nowMin >= 18 * 60 && timed.every((i) => i.done || i.end! <= nowMin);
-  const openItem = (i: AgendaItem) => (i.logged ? openLogged(i.id, openTask) : i.task ? openTask(i.task.id) : i.event && (i.past || i.start! <= nowMin) ? openMeeting({ id: i.event.id, date: day }) : undefined);
+  const openItem = (i: AgendaItem) => (i.logged ? openLogged(i.id, openTask) : i.task ? openTask(i.task.id) : i.event ? openMeeting({ id: i.event.id, date: day }) : undefined);
   const collapseDone = phone || doneTimed.length >= 4 || evening;
   const weekCount = tasksThisWeek(allTasks, day).length;
   const carried = items.filter((i) => i.carried && !i.done).length;
@@ -311,7 +311,7 @@ export function AgendaRow({ item: i, next, phone, onOpen }: { item: AgendaItem; 
     <div
       onClick={onOpen}
       style={{
-        cursor: i.task || i.past || i.logged ? "pointer" : undefined,
+        cursor: i.task || i.event || i.logged ? "pointer" : undefined,
         display: "grid",
         gridTemplateColumns: `${phone ? 50 : 64}px minmax(0, 1fr) 44px`,
         alignItems: "center",

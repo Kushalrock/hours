@@ -11,6 +11,7 @@ import { projectsIn, relinkFromFinished, reopenProject, sortedCategories } from 
 import { planFor } from "../data/time.ts";
 import { store, useStoreVersion } from "../data/store.ts";
 import { HowItWent } from "./HowItWent.tsx";
+import { MeetingProject } from "./MeetingProject.tsx";
 import { IconClose } from "./icons.tsx";
 
 export function MeetingSheet() {
@@ -56,6 +57,7 @@ export function MeetingSheet() {
           </button>
         </div>
         <FinishedLink event={event} date={meeting.date} />
+        <MeetingProject event={event} />
         {plan && started ? (
           <>
             <span className="label" style={{ fontSize: 12 }}>How it went</span>

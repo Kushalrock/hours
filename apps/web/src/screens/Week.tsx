@@ -653,7 +653,7 @@ function DayColumn({
   const { colour, study } = useTheme();
   const { openMeeting } = useUI();
   const past = date < toDateStr(new Date());
-  const open = (i: AgendaItem) => (i.logged ? openLogged(i.id, onOpen) : i.task ? onOpen(i.task.id) : i.event && i.past ? openMeeting({ id: i.event.id, date }) : undefined);
+  const open = (i: AgendaItem) => (i.logged ? openLogged(i.id, onOpen) : i.task ? onOpen(i.task.id) : i.event ? openMeeting({ id: i.event.id, date }) : undefined);
 
   // Planned minutes per category colour, for the bar under the column.
   const bars = new Map<string, number>();
@@ -711,7 +711,7 @@ function DayColumn({
                 display: "flex",
                 gap: 8,
                 alignItems: "flex-start",
-                cursor: r.i.task || r.i.past || r.i.logged ? "pointer" : undefined,
+                cursor: r.i.task || r.i.event || r.i.logged ? "pointer" : undefined,
                 opacity: dragging && dragging === r.i.task?.id ? 0.5 : 1,
               }}
             >
@@ -776,7 +776,7 @@ function PhoneDay({
   const { study } = useTheme();
   const { openMeeting } = useUI();
   const past = date < toDateStr(new Date());
-  const open = (i: AgendaItem) => (i.logged ? openLogged(i.id, onOpen) : i.task ? onOpen(i.task.id) : i.event && i.past ? openMeeting({ id: i.event.id, date }) : undefined);
+  const open = (i: AgendaItem) => (i.logged ? openLogged(i.id, onOpen) : i.task ? onOpen(i.task.id) : i.event ? openMeeting({ id: i.event.id, date }) : undefined);
   const meta = isToday ? `Today  ·  ${dayMeta(items, true, nowMin).split("  ·  ").slice(1).join("") || hoursText(timedMinutes(items))}` : items.length ? hoursText(timedMinutes(items)) : "Free";
   return (
     <div
@@ -823,7 +823,7 @@ function PhoneDay({
             alignItems: "center",
             fontSize: 15,
             borderTop: idx === 0 ? undefined : "1px solid var(--rule)",
-            cursor: i.task || i.past || i.logged ? "pointer" : undefined,
+            cursor: i.task || i.event || i.logged ? "pointer" : undefined,
             minHeight: 44,
           }}
         >

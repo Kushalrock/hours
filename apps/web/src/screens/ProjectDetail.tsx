@@ -15,7 +15,7 @@ import { FinishProjectDialog } from "../components/FinishProject.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import {
   WHEN_LABEL, cadenceLabel, calendarLabel, cap, categoryCalendar, categorySyncs, compareWhen, count, eventSort,
-  eventWhen, hoursLabel, isLinked, lastWeeks, linkMeeting, linkScopes, lowerFirst, plural, projectCalendar, projectEntries, projectMeetings,
+  eventWhen, hoursLabel, isLinked, lastWeeks, linkMeeting, linkScopes, lowerFirst, plural, projectCalendar, projectMeetings,
   projectSyncs, reopenProject, shortDate, sortedCategories, spell, taskCalendars, taskDestination, totalActual, unlinkMeeting, updateProject,
   upcomingEvents, weekTotals, whenGroup, type WhenGroup,
 } from "../data/projects.ts";
@@ -64,19 +64,22 @@ export function ProjectDetailScreen() {
   const open = tasks.length - done.length;
   const next = GROUPS.flatMap((g) => grouped.get(g) ?? [])[0];
 
-  const entries = projectEntries(project.id);
-  const week = weekTotals(entries, mondayOf(day), now);
-  const weeks = lastWeeks(entries, day, 4, now);
-  const total = totalActual(entries, now);
+  // Hours are counted like Review: done tasks, linked meetings, review answers, timers and added work.
+  const week = weekTotals({ project: project.id }, mondayOf(day), now);
+  const weeks = lastWeeks({ project: project.id }, day, 4, now);
+  const total = totalActual(project.id, undefined, now);
 
-  // Summary sentence: open and done, what is next, and the hours this week against the plan.
+  // Summary sentence: open and done, what is next, and the hours this week against the plan so far.
   const hoursSentence = (() => {
-    if (week.actual <= 0) return week.planned > 0 ? ` ${cap(spell(Math.round(week.planned / 60)))} ${plural(Math.round(week.planned / 60), "hour")} planned here this week.` : "";
+    if (week.actual <= 0) {
+      const ph = Math.round(week.planned / 60);
+      return week.planned > 0 ? ` ${ph >= 1 ? `${cap(spell(ph))} ${plural(ph, "hour")}` : "Under an hour"} planned here this week.` : "";
+    }
     const h = Math.round(week.actual / 60);
     const amount = h >= 1 ? `${cap(spell(h))} ${plural(h, "hour")}` : "Under an hour";
     let compare = "";
-    if (week.planned > 0) {
-      const diff = Math.round((week.actual - week.planned) / 60);
+    if (week.plannedSoFar > 0) {
+      const diff = Math.round((week.actual - week.plannedSoFar) / 60);
       compare = diff > 0 ? `, ${spell(diff)} more than planned` : diff < 0 ? `, ${spell(-diff)} fewer than planned` : ", as planned";
     }
     return ` ${amount} went here this week${compare}.`;

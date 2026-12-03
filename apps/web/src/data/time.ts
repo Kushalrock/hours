@@ -101,6 +101,55 @@ export function rangeTime(from: DateStr, to: DateStr, now = new Date()): RangeTi
   };
 }
 
+// Recent ranges, so screens that ask for several weeks (and every project on Projects) count once.
+const rangeCache = new Map<string, RangeTime>();
+
+/** rangeTime, reused while the store and the minute stay the same. */
+export function cachedRangeTime(from: DateStr, to: DateStr, now = new Date()): RangeTime {
+  const key = `${from}|${to}|${store.version}|${Math.floor(now.getTime() / 60000)}`;
+  const hit = rangeCache.get(key);
+  if (hit) return hit;
+  if (rangeCache.size > 40) rangeCache.clear();
+  const r = rangeTime(from, to, now);
+  rangeCache.set(key, r);
+  return r;
+}
+
+/** A project or a category, for its own hours. */
+export type TimeScope = { project: string } | { category: string };
+
+const inScope = (scope: TimeScope) => (b: TimeBlock) => ("project" in scope ? b.project === scope.project : b.category === scope.category);
+
+export interface ScopeTotals {
+  /** What happened: done tasks, meetings, review answers, timers and added work. */
+  actual: number;
+  /** The whole plan for the range. */
+  planned: number;
+  /** The part of the plan that has already happened, to compare with `actual`. */
+  plannedSoFar: number;
+}
+
+/** Hours of a project or category over a range, counted exactly like Review. */
+export function scopeTotals(scope: TimeScope, from: DateStr, to: DateStr, now = new Date()): ScopeTotals {
+  const r = cachedRangeTime(from, to, now);
+  const keep = inScope(scope);
+  return {
+    actual: sumMinutes(r.actual.filter(keep)),
+    planned: sumMinutes(r.planned.filter(keep)),
+    plannedSoFar: sumMinutes(r.plannedSoFar.filter(keep)),
+  };
+}
+
+/** Actual minutes of a project or category per project over a range (null for no project). */
+export function scopeByProject(scope: TimeScope, from: DateStr, to: DateStr, now = new Date()): Map<string | null, number> {
+  const out = new Map<string | null, number>();
+  for (const b of cachedRangeTime(from, to, now).actual.filter(inScope(scope))) {
+    if (b.skipped) continue;
+    out.set(b.project, (out.get(b.project) ?? 0) + sumMinutes([b]));
+  }
+  return out;
+}
+
 /** Planned vs actual minutes over a range, grouped. Planned counts only what has already happened. */
 export function totalsForRange(from: DateStr, to: DateStr, groupBy: GroupBy, childBy?: GroupBy, now = new Date()) {
   const r = rangeTime(from, to, now);
