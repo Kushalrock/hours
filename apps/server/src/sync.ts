@@ -94,12 +94,14 @@ export async function pull(userId: string, cursor: number, limit = PULL_LIMIT): 
 
 /** All live records for a user, grouped by entity (export, assistant tools). */
 export async function allRecords(userId: string, includeDeleted = false): Promise<Record<EntityName, Record<string, unknown>[]>> {
-  return asUser(userId, async (tx) => {
+  return asUser(userId, tx => readRecords(tx, userId, includeDeleted));
+}
+
+export async function readRecords(tx: Tx, userId: string, includeDeleted = false): Promise<Record<EntityName, Record<string, unknown>[]>> {
     const rows = includeDeleted
       ? await tx`SELECT entity, id, data FROM records WHERE user_id = ${userId}`
       : await tx`SELECT entity, id, data FROM records WHERE user_id = ${userId} AND deleted = FALSE`;
     const out = Object.fromEntries(ENTITY_NAMES.map((e) => [e, [] as Record<string, unknown>[]])) as Record<EntityName, Record<string, unknown>[]>;
     for (const r of rows) out[r.entity as EntityName]?.push({ ...r.data, id: r.id });
     return out;
-  });
 }

@@ -4,3 +4,5 @@
 *.docx binary
 *.woff binary
 *.woff2 binary
+design/brief/*.pdf export-ignore
+design/brief/*.docx export-ignore

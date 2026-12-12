@@ -8,3 +8,9 @@ apps/desktop/src-tauri/gen
 **/*.log
 .env
 deploy/.env
+deploy/backups
+deploy/.hours-env.*
+releases
+**/*.jks
+**/*.keystore
+**/client_secret*.json

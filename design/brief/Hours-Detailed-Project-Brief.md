@@ -3,7 +3,7 @@ title: "Hours — Detailed Project Brief"
 date: "27 November 2026"
 ---
 
-Hours is a calm, editorial, self-hosted task, calendar and habit manager for macOS, Windows, web and Android. This brief is the full specification for building it. Live version: local design package
+Hours is a calm, editorial, self-hosted task, calendar and habit manager for macOS, Windows, web and Android. This brief is the full specification for building it.
 
 # Summary and vision
 
@@ -300,7 +300,7 @@ A tablet can be a dedicated, always-on Hours display, the same as desktop ambien
 
 # Screens and navigation
 
-Main navigation is Today, Week, Inbox, Projects, Habits and Review, with Settings and the assistant one step away. Every screen is in `designs/` in this package and on the design canvas: local design package
+Main navigation is Today, Week, Inbox, Projects, Habits and Review, with Settings and the assistant one step away. Every screen is in `designs/` in this package.
 
 | Screen | Purpose | Designs (file in designs/) |
 | --- | --- | --- |

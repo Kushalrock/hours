@@ -1,9 +1,9 @@
 # Running Hours
 
 Everyday operations for the server owner: accounts, data, deploys and app builds.
-Live server: https://hours.example.com (Dokploy at https://dokploy.example.com, project "Hours").
+For a new installation, start with [Self-hosting](SELF_HOSTING.md). To connect an external application, see the [MCP guide](MCP.md).
 
-All commands run from the repo root (`path/to/hours`) unless noted.
+All commands run from the repo root unless noted.
 
 ## Secrets kept outside the repo (back these up)
 
@@ -34,7 +34,7 @@ bun scripts/hours-admin.ts remove friend@example.com          # deletes the acco
 - Without the tool: Dokploy › Hours › hours app › Terminal, then `hours user add friend@example.com` (same for
   `reset-password`, `list`, `remove`).
 
-The tool needs `HOURS_ADMIN_TOKEN` set on the server (it is) and `~/.hours-admin.json` locally:
+The tool needs `HOURS_ADMIN_TOKEN` set on the server and `~/.hours-admin.json` locally:
 
 ```json
 { "server": "https://hours.example.com", "token": "<HOURS_ADMIN_TOKEN>" }
@@ -42,11 +42,11 @@ The tool needs `HOURS_ADMIN_TOKEN` set on the server (it is) and `~/.hours-admin
 
 ## Deploying a new server version
 
-Commit your changes first (the deploy uploads the committed code), then:
+Set YOUR_DOKPLOY_TOKEN in your shell and commit the revision to deploy. The deployment script uploads committed code.
 
 ```sh
 DOKPLOY_URL=https://dokploy.example.com \
-DOKPLOY_TOKEN=<dokploy api token> \
+DOKPLOY_TOKEN="$YOUR_DOKPLOY_TOKEN" \
 HOURS_DOMAIN=hours.example.com \
 GOOGLE_CLIENT_JSON="/path/to/oauth-client.json" \
 bun scripts/deploy-dokploy.ts
@@ -60,7 +60,7 @@ Public pages for Google's OAuth branding: `/about`, `/privacy`, `/terms`.
 
 ## Building the apps
 
-### On this Windows machine
+### Local Windows and Android builds
 
 Set the server the apps fill in at sign-in, build the web app, then each shell:
 
@@ -76,7 +76,7 @@ cd apps/web && VITE_DEFAULT_SERVER=https://hours.example.com bunx vite build
 cd ../android && bunx cap sync android
 cd android
 set -a; . ~/.hours-signing/keystore.env; set +a
-JAVA_HOME="$LOCALAPPDATA/mise/installs/java/temurin-21" ./gradlew --no-daemon --max-workers=2 assembleRelease
+./gradlew --no-daemon --max-workers=2 assembleRelease
 # → apps/android/android/app/build/outputs/apk/release/app-release.apk
 ```
 

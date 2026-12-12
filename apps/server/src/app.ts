@@ -14,6 +14,7 @@ import { legalRoutes } from "./legal.ts";
 import { updateRoutes } from "./updates.ts";
 import { googlePublicRoutes, googleRoutes } from "./google.ts";
 import { assistantRoutes } from "./assistant.ts";
+import { mcpEndpoint, mcpSettings } from "./mcp.ts";
 import { remindersRoutes } from "./reminders.ts";
 
 export type Env = { Variables: { user: User; session: SessionRow } };
@@ -156,6 +157,8 @@ export function createApp(opts: { webDist?: string; corsOrigins?: string[] } = {
     return c.json(await pull(c.get("user").id, cursor));
   });
 
+  app.route("/mcp", mcpEndpoint());
+  authed.route("/mcp", mcpSettings());
   authed.route("/", exportRoutes());
   authed.route("/", googleRoutes());
   api.route("/", googlePublicRoutes());

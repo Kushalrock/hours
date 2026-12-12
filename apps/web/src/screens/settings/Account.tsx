@@ -1,3 +1,4 @@
+import { McpSettings } from "./McpSettings.tsx";
 // Settings › Account: email, password, signed-in devices, sign out and delete account.
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -176,6 +177,7 @@ export function AccountSection() {
         </Row>
         <ChangePassword />
       </Group>
+      <McpSettings />
       <Group label="Signed-in devices">
         <Devices />
       </Group>

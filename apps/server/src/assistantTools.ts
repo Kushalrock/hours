@@ -271,7 +271,7 @@ function taskForEvent(data: Records, e: CalendarEvent): Task | undefined {
   return list<Task>(data, "task").find((t) => !t.deleted && t.google_event_id === e.google_event_id);
 }
 
-function busyBlocks(data: Records, from: DateStr, to: DateStr): BusyBlock[] {
+export function busyBlocks(data: Records, from: DateStr, to: DateStr): BusyBlock[] {
   const out: BusyBlock[] = [];
   for (const t of list<Task>(data, "task")) {
     if (!t.date || !t.start_time || t.completed_at || t.date < from || t.date > to) continue;
@@ -366,7 +366,7 @@ export function findSlotsTool(ctx: ToolCtx, args: { range?: unknown; duration?: 
  * that happened, done tasks, review answers, timers and added work are actual; planned is the part
  * of the plan that has already happened (the whole plan for a range in the future).
  */
-export function getTotals(ctx: ToolCtx, args: { range?: unknown; group_by?: unknown }) {
+export function getTotals(ctx: ToolCtx, args: { range?: unknown; group_by?: unknown }, includeMinutes = false) {
   const { from, to } = parseRange(args.range, ctx.today);
   const by: GroupBy = args.group_by === "project" || args.group_by === "tag" ? args.group_by : "category";
   const { categories, projects } = lookups(ctx.data);
@@ -409,7 +409,7 @@ export function getTotals(ctx: ToolCtx, args: { range?: unknown; group_by?: unkn
     to,
     group_by: by,
     planned_counts: future ? "the whole plan" : "only the part of the plan that has already happened",
-    groups: totals(planned, actual, by).map((r) => ({ group: name(r.key), planned_hours: hours(r.planned), actual_hours: hours(r.actual) })),
+    groups: totals(planned, actual, by).map((r) => ({ group: name(r.key), planned_hours: hours(r.planned), actual_hours: hours(r.actual), ...(includeMinutes ? { planned_minutes: r.planned, actual_minutes: r.actual } : {}) })),
   };
 }
 

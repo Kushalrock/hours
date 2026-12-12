@@ -24,7 +24,7 @@ export async function wipeUserData(userId: string): Promise<{ records: number }>
   for (let i = 0; i < changes.length; i += 1000) await serverWrite(userId, changes.slice(i, i + 1000));
   await asUser(userId, async (tx) => {
     await tx`DELETE FROM secrets WHERE user_id = ${userId}`;
-    for (const table of ["google_task_events", "google_calendar_state", "google_accounts", "assistant_usage"]) {
+    for (const table of ["google_task_events", "google_calendar_state", "google_accounts", "assistant_usage", "mcp_connections"]) {
       const [exists] = await tx`SELECT to_regclass(${"public." + table}) AS t`;
       if (exists?.t) await tx.unsafe(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
     }

@@ -1,7 +1,8 @@
 [package]
 name = "hours"
-version = "0.1.3"
+version = "0.2.0"
 description = "Hours desktop shell"
+license = "GPL-3.0-only"
 edition = "2021"
 publish = false
 

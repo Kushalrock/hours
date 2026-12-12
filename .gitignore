@@ -13,3 +13,18 @@ apps/android/android/.gradle/
 apps/android/android/build/
 apps/android/android/app/src/main/assets/public/
 releases/
+
+# Local deployment, backups, and signing material
+deploy/backups/
+.hours-admin.json
+.hours-deploy/
+.hours-signing/
+*.jks
+*.keystore
+*.p12
+*.pfx
+client_secret*.json
+updater.key
+updater.env
+keystore.env
+deploy/.hours-env.*
