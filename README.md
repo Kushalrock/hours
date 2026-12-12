@@ -23,6 +23,10 @@ The screenshots use fictional records in the web app.
 
 </details>
 
+## Download the apps
+
+Get the Windows installer, universal macOS disk image, or signed Android APK from the [latest GitHub release](https://github.com/Kushalrock/hours/releases/latest). Enter your own Hours server URL when you sign in.
+
 ## Install on your server
 
 Download and extract the source, or clone this repository. On a Linux server with Docker Compose v2 and OpenSSL, point a domain to the server, allow inbound TCP ports 80 and 443, and run this from the Hours folder. Replace the hostname and email with yours.

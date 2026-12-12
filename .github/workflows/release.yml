@@ -1,76 +1,134 @@
-# Builds Hours for Windows, macOS (Apple Silicon and Intel) and Android, and attaches them to a
-# draft GitHub release. Run it by pushing a tag like v0.1.0, or from the Actions tab.
-#
-# Repository settings needed (Settings > Secrets and variables > Actions):
-#   Variables:  HOURS_DEFAULT_SERVER   e.g. https://hours.example.com (filled in at sign-in)
-#   Secrets:    ANDROID_KEYSTORE_BASE64  base64 of the release keystore (.jks)
-#               ANDROID_KEYSTORE_PASSWORD
-#               ANDROID_KEY_ALIAS        (optional, default "hours")
-#               TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (optional: the desktop
-#               updater key; without it the builds skip the auto-update bundles)
-# macOS and Windows builds are unsigned; see apps/desktop/README.md for what that means for installing.
-
 name: Release builds
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag, such as v0.2.0"
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 env:
-  VITE_DEFAULT_SERVER: ${{ vars.HOURS_DEFAULT_SERVER }}
+  # Public installers prompt for the user's own Hours server.
+  VITE_DEFAULT_SERVER: ""
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.revision.outputs.commit }}
+    steps:
+      - name: Validate tag
+        id: version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate tagged source
+        id: revision
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          jq -e --arg version "$VERSION" '.version == $version' apps/desktop/src-tauri/tauri.conf.json
+          grep -Fq "versionName \"$VERSION\"" apps/android/android/app/build.gradle
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   desktop:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            args: ""
+            args: --bundles nsis,msi
           - os: macos-latest
-            args: "--target universal-apple-darwin"
+            args: --target universal-apple-darwin --bundles dmg
     runs-on: ${{ matrix.os }}
     env:
-      HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+      VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.9"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri -> target
       - run: bun install --frozen-lockfile
-      - name: Skip the auto-update bundles when the updater key isn't set
-        if: env.HAS_UPDATER_KEY != 'true'
+      - name: Build installers
+        shell: bash
+        env:
+          BUILD_ARGS: ${{ matrix.args }}
+        run: |
+          read -r -a args <<< "$BUILD_ARGS"
+          bun run --cwd apps/desktop build "${args[@]}" --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Collect Windows installers
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bundle = 'apps/desktop/src-tauri/target/release/bundle'
+          New-Item -ItemType Directory installers | Out-Null
+          $files = @(
+            @{ path = "$bundle/nsis/*.exe"; name = "Hours-$env:VERSION-windows-x64-setup.exe" },
+            @{ path = "$bundle/msi/*.msi"; name = "Hours-$env:VERSION-windows-x64.msi" }
+          )
+          foreach ($file in $files) {
+            $installer = @(Get-ChildItem -Path $file.path -File)
+            if ($installer.Count -ne 1) { throw "Expected one installer at $($file.path)" }
+            Copy-Item -LiteralPath $installer[0].FullName -Destination "installers/$($file.name)"
+          }
+      - name: Collect macOS disk image
+        if: runner.os == 'macOS'
         shell: bash
         run: |
-          bun -e 'const f = "apps/desktop/src-tauri/tauri.conf.json"; const c = JSON.parse(await Bun.file(f).text()); c.bundle.createUpdaterArtifacts = false; await Bun.write(f, JSON.stringify(c, null, 2));'
-      - uses: tauri-apps/tauri-action@v0
+          bundle=apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+          shopt -s nullglob
+          files=("$bundle"/dmg/*.dmg)
+          [[ ${#files[@]} -eq 1 ]]
+          hdiutil verify "${files[0]}"
+          mkdir installers
+          cp "${files[0]}" "installers/Hours-$VERSION-macos-universal.dmg"
+      - uses: actions/upload-artifact@v4
         with:
-          projectPath: apps/desktop
-          tauriScript: bunx tauri
-          args: ${{ matrix.args }}
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
-          releaseName: Hours ${{ github.ref_type == 'tag' && github.ref_name || format('build {0}', github.run_number) }}
-          releaseDraft: true
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          name: installers-${{ runner.os }}
+          path: installers/
+          if-no-files-found: error
 
   android:
+    needs: prepare
     runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.9"
@@ -79,27 +137,72 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: bun install --frozen-lockfile
-      - name: Build the web app and copy it into the Android project
-        run: |
-          bun run --cwd apps/web build
-          cd apps/android && bunx cap sync android
-      - name: Build a signed release APK
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build and copy web assets
+        run: bun run --cwd apps/android sync
+      - name: Build signed APK
         working-directory: apps/android/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           HOURS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           HOURS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HOURS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hours-release.jks"
-            export HOURS_KEYSTORE_FILE="$RUNNER_TEMP/hours-release.jks"
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$HOURS_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Configure the Android release signing secrets first."
+            exit 1
           fi
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
-          mv app/build/outputs/apk/release/app-release*.apk "$RUNNER_TEMP/Hours-android.apk"
-      - uses: softprops/action-gh-release@v2
+          umask 077
+          export HOURS_KEYSTORE_FILE="$RUNNER_TEMP/hours-release.jks"
+          trap 'rm -f "$HOURS_KEYSTORE_FILE"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$HOURS_KEYSTORE_FILE"
+          bash ./gradlew --no-daemon assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -F "versionName='$VERSION'"
+          mkdir -p "$GITHUB_WORKSPACE/installers"
+          cp "$apk" "$GITHUB_WORKSPACE/installers/Hours-$VERSION-android.apk"
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
-          name: Hours ${{ github.ref_type == 'tag' && github.ref_name || format('build {0}', github.run_number) }}
-          draft: true
-          files: ${{ runner.temp }}/Hours-android.apk
+          name: installers-Android
+          path: installers/
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, desktop, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      COMMIT: ${{ needs.prepare.outputs.commit }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: installers
+      - name: Validate and publish assets
+        working-directory: installers
+        run: |
+          [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" == "$COMMIT" ]]
+          files=(
+            "Hours-$VERSION-windows-x64-setup.exe"
+            "Hours-$VERSION-windows-x64.msi"
+            "Hours-$VERSION-macos-universal.dmg"
+            "Hours-$VERSION-android.apk"
+          )
+          for file in "${files[@]}"; do [[ -s "$file" ]]; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          if gh release view "$TAG" --json isDraft --jq .isDraft > "$RUNNER_TEMP/hours-release-draft"; then
+            gh release upload "$TAG" "${files[@]}" SHA256SUMS.txt --clobber
+            if grep -Fxq true "$RUNNER_TEMP/hours-release-draft"; then
+              gh release edit "$TAG" --draft=false
+            fi
+          else
+            gh release create "$TAG" "${files[@]}" SHA256SUMS.txt --verify-tag --title "Hours $TAG" --generate-notes
+          fi

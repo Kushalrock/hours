@@ -109,17 +109,13 @@ Make sure `apps/android/capacitor.config.json` has no `server.url` (that is only
 
 ### With GitHub Actions (Windows, macOS, Android)
 
-`.github/workflows/release.yml` builds all three and attaches them to a draft GitHub release.
+`.github/workflows/release.yml` builds Windows x64 EXE and MSI installers, a universal macOS DMG, and a signed Android APK. It publishes the four files and their SHA-256 checksums after all builds succeed. Users enter their own Hours server URL at sign-in.
 
-1. In the repo: Settings › Secrets and variables › Actions
-   - Variable `HOURS_DEFAULT_SERVER` = `https://hours.example.com`
-   - Secret `ANDROID_KEYSTORE_BASE64` = output of `base64 -w0 ~/.hours-signing/hours-release.jks`
-   - Secret `ANDROID_KEYSTORE_PASSWORD` = the password in `~/.hours-signing/keystore.env`
-2. Run it: push a tag (`git tag v0.1.1 && git push origin v0.1.1`) or Actions › Release builds › Run workflow.
-3. Download from the draft release on GitHub, then publish it.
+1. In **Settings → Secrets and variables → Actions**, configure `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Set `ANDROID_KEY_ALIAS` if the alias differs from `hours` and `ANDROID_KEY_PASSWORD` if the key has a separate password. Keep the same Android signing key across releases so Android accepts upgrades.
+2. Commit the version changes on `main`. Create and push a matching version tag, or use **Actions → Release builds → Run workflow** on `main` and enter an existing tag to build that revision again.
+3. Check the release assets. If a release for the tag already exists, the workflow adds the installers to it and preserves the release notes.
 
-Windows and macOS builds are not code-signed: Windows SmartScreen shows a warning (More info › Run anyway);
-on macOS right-click the app › Open the first time.
+Windows and macOS installers ship without platform signing and notarization. Windows SmartScreen may show a warning. On macOS, use the Open Anyway option in Privacy & Security if Gatekeeper blocks the first launch.
 
 ## Testing on the tablet against a local server
 
