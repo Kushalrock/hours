@@ -463,17 +463,21 @@ async function pushTasks(userId: string, recs: Records, accounts: AccountRow[], 
 
 const SYNC_ENTITIES = ["calendar", "task", "project", "category", "settings", "event"];
 
-async function runSync(userId: string) {
+/** False when an account could not be signed in to or a calendar could not be read. */
+async function runSync(userId: string): Promise<boolean> {
+  const relist = relistNext.delete(userId);
   const accounts = await accountsOf(userId);
-  if (!accounts.length) return;
+  if (!accounts.length) return true;
+  let ok = true;
   const tokens = new Map<string, string>();
   for (const acc of accounts) {
     try {
       const token = await accessToken(userId, acc.account_id);
       tokens.set(acc.account_id, token);
       const checked = acc.calendars_checked_at ? new Date(acc.calendars_checked_at).getTime() : 0;
-      if (Date.now() - checked > CALENDAR_LIST_EVERY_MS) await refreshCalendarList(userId, acc.account_id, token);
+      if (relist || Date.now() - checked > CALENDAR_LIST_EVERY_MS) await refreshCalendarList(userId, acc.account_id, token);
     } catch (e) {
+      ok = false;
       log(`Could not sign in to Google for ${acc.email}`, e);
     }
   }
@@ -498,6 +502,7 @@ async function runSync(userId: string) {
       try {
         await pullCalendar(userId, cal, st, token, acc.time_zone, recs, linkRows, settings);
       } catch (e) {
+        ok = false;
         log("Could not read events for a calendar", e);
       }
     }
@@ -506,13 +511,21 @@ async function runSync(userId: string) {
 
   recs = await loadRecords(userId, SYNC_ENTITIES);
   await pushTasks(userId, recs, fresh, tokens);
+  return ok;
 }
 
-const running = new Map<string, Promise<void>>();
+const running = new Map<string, Promise<boolean>>();
 const again = new Set<string>();
+/** Users whose next run also reads the list of calendars, not only their events. */
+const relistNext = new Set<string>();
 
-/** Sync one user now. Concurrent calls for the same user coalesce into one follow-up run. */
-export function syncUser(userId: string): Promise<void> {
+/**
+ * Sync one user now. Concurrent calls for the same user coalesce into one follow-up run. Resolves
+ * to whether the last run reached every calendar. `relist` also looks for new calendars, which is
+ * otherwise done once an hour.
+ */
+export function syncUser(userId: string, opts: { relist?: boolean } = {}): Promise<boolean> {
+  if (opts.relist) relistNext.add(userId);
   const cur = running.get(userId);
   if (cur) {
     again.add(userId);
@@ -520,12 +533,15 @@ export function syncUser(userId: string): Promise<void> {
   }
   const p = (async () => {
     try {
+      let ok: boolean;
       do {
         again.delete(userId);
-        await runSync(userId);
+        ok = await runSync(userId);
       } while (again.has(userId));
+      return ok;
     } catch (e) {
       log("Sync failed", e);
+      return false;
     } finally {
       running.delete(userId);
     }
@@ -550,8 +566,8 @@ export interface DisconnectResult {
 export async function disconnectAccount(userId: string, accountId: string, opts: { removeEvents?: boolean } = {}): Promise<DisconnectResult | null> {
   // Wait for any sync in progress, then hold the queue so no new sync starts mid-way.
   while (running.get(userId)) await running.get(userId);
-  let release!: () => void;
-  const hold = new Promise<void>((r) => (release = r));
+  let release!: (ok: boolean) => void;
+  const hold = new Promise<boolean>((r) => (release = r));
   running.set(userId, hold);
   try {
     const recs = await loadRecords(userId, ["calendar_account", "calendar", "event", "task", "project", "category", "settings"]);
@@ -626,7 +642,7 @@ export async function disconnectAccount(userId: string, accountId: string, opts:
     return { calendars: calIds.size, events_removed_from_google: removed };
   } finally {
     running.delete(userId);
-    release();
+    release(true);
   }
 }
 

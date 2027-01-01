@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Calendar, SyncMode } from "@hours/shared";
 import { useIsPhone } from "../../app/ui.tsx";
 import { store, useAll } from "../../data/store.ts";
-import { sync } from "../../data/sync.ts";
+import { refreshAll } from "../../data/refresh.ts";
 import { useTheme } from "../../theme/theme.tsx";
 import { SYNC_MODES, connectGoogle, disconnectGoogle, patchCalendar, type CalendarPatch } from "./google.ts";
 import { Notice, SectionHead, Segmented, Toggle, agoText, saveSettings, selectStyle, useSettings, useSyncState } from "./parts.tsx";
@@ -173,7 +173,7 @@ export function CalendarsSection() {
           <span className="quiet" style={{ fontSize: 14 }}>
             {status === "syncing" ? "Syncing…" : status === "offline" ? "Offline" : agoText(lastSynced)}
             &nbsp;·&nbsp;
-            <button type="button" className="link-btn" style={{ color: "var(--text)", minHeight: 44 }} onClick={() => void sync.run()}>Sync now</button>
+            <button type="button" className="link-btn" style={{ color: "var(--text)", minHeight: 44 }} onClick={() => void refreshAll()}>Sync now</button>
           </span>
         }
       />

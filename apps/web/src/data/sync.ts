@@ -10,7 +10,7 @@ type Status = "idle" | "syncing" | "offline" | "error";
 class SyncEngine {
   status: Status = "idle";
   lastSynced: Date | null = null;
-  private running = false;
+  private running: Promise<void> | null = null;
   private again = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private interval: ReturnType<typeof setInterval> | null = null;
@@ -44,6 +44,8 @@ class SyncEngine {
     document.removeEventListener("visibilitychange", this.onWake);
     if (this.interval) clearInterval(this.interval);
     if (this.timer) clearTimeout(this.timer);
+    // The next account waits for its own first sync.
+    this.lastSynced = null;
   }
 
   private onWake = () => {
@@ -55,12 +57,28 @@ class SyncEngine {
     this.timer = setTimeout(() => void this.run(), 400);
   }
 
-  async run(): Promise<void> {
+  /** Sync now. Resolves once everything is up to date; a call during a sync adds one more round. */
+  run(): Promise<void> {
     if (this.running) {
       this.again = true;
-      return;
+      return this.running;
     }
-    this.running = true;
+    this.running = (async () => {
+      do {
+        this.again = false;
+        await this.once();
+      } while (this.again);
+    })().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async once(): Promise<void> {
+    if (!store.loaded) return;
+    // Answers that arrive after signing out belong to the account that asked, so they are dropped.
+    const session = store.session;
+    const gone = () => store.session !== session;
     this.set("syncing");
     try {
       // Push in batches.
@@ -68,29 +86,27 @@ class SyncEngine {
         const batch = store.takeOutbox();
         if (!batch.length) break;
         const res = await api<PushResponse>("/sync/push", { body: { changes: batch } });
+        if (gone()) return;
         store.ackOutbox(batch.length);
         store.noteConflicts(res.overwritten);
       }
       // Pull until caught up.
       for (;;) {
         const res = await api<PullResponse>(`/sync/pull?cursor=${store.meta.cursor}`);
+        if (gone()) return;
         store.applyRemote(res.records);
         store.setCursor(res.cursor);
         if (!res.more) break;
       }
       await store.flush();
+      if (gone()) return;
       this.lastSynced = new Date();
       this.set("idle");
     } catch (e) {
+      if (gone()) return;
       if (e instanceof ApiError && e.status === 401) this.onSignedOut?.();
       else if (e instanceof ApiError && e.status === 403 && e.body.must_change_password) this.onMustChangePassword?.();
       this.set(e instanceof ApiError && e.status === 0 ? "offline" : "error");
-    } finally {
-      this.running = false;
-      if (this.again) {
-        this.again = false;
-        void this.run();
-      }
     }
   }
 }

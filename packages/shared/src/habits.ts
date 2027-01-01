@@ -3,6 +3,7 @@
 import { decodeTime } from "ulid";
 import type { DateStr, Habit, HabitLog } from "./types.ts";
 import { addDays, fromDateStr, mondayOf, toDateStr } from "./time.ts";
+import { habitOn, isPausedOn, weekTarget } from "./breaks.ts";
 
 /**
  * Local date the habit was created, read from the time in its ULID id. Null for ids that are not
@@ -52,15 +53,16 @@ export function minutesTarget(h: Pick<Habit, "target">): number {
 export function progressOn(h: Habit, logs: HabitLog[], day: DateStr): { done: number; target: number; met: boolean; partial: boolean } {
   let done: number;
   let target: number;
+  const asked = habitOn(h, day);
   if (h.kind === "slots") {
     done = slotsLogged(logs, h.id, day).size;
-    target = h.slots.length;
+    target = asked.slots.length;
   } else if (h.kind === "duration") {
     done = minutesOn(logs, h.id, day);
-    target = minutesTarget(h);
+    target = minutesTarget(asked);
   } else {
     done = countOn(logs, h.id, day);
-    target = h.target;
+    target = asked.target;
   }
   const met = dayMet(h, logs, day);
   return { done, target, met, partial: !met && done > 0 };
@@ -70,41 +72,51 @@ export function slotsLogged(logs: HabitLog[], habit: string, day: DateStr): Set<
   return new Set(logsOn(logs, habit, day).map((l) => l.slot).filter((s): s is string => !!s));
 }
 
-/** Scheduled on `day` and already existing then (see existedOn). */
+/** Scheduled on `day`, already existing then (see existedOn) and not paused. */
 export function isScheduledOn(h: Habit, day: DateStr): boolean {
-  if (!existedOn(h, day)) return false;
-  if (h.schedule.type === "weekdays") return h.schedule.days.includes(fromDateStr(day).getDay());
+  if (!existedOn(h, day) || isPausedOn(h, day)) return false;
+  const schedule = habitOn(h, day).schedule;
+  if (schedule.type === "weekdays") return schedule.days.includes(fromDateStr(day).getDay());
   return true;
 }
 
 /**
  * Whether the day's target is reached. "Takes time" habits need at least `target` minutes; less is
- * partial progress, which never extends a streak.
+ * partial progress, which never extends a streak. During a lighter spell the lighter target counts.
  */
 export function dayMet(h: Habit, logs: HabitLog[], day: DateStr): boolean {
-  if (h.kind === "duration") return minutesOn(logs, h.id, day) >= minutesTarget(h);
+  const asked = habitOn(h, day);
+  if (h.kind === "duration") return minutesOn(logs, h.id, day) >= minutesTarget(asked);
   if (h.kind === "slots") {
     const done = slotsLogged(logs, h.id, day);
-    return h.slots.length > 0 && h.slots.every((s) => done.has(s));
+    return asked.slots.length > 0 && asked.slots.every((s) => done.has(s));
   }
-  return countOn(logs, h.id, day) >= h.target;
+  return countOn(logs, h.id, day) >= asked.target;
 }
 
-/** Current streak in days (or weeks for "X per week" habits). Today counts only if already met. */
+/** Days in the week starting `monday` on which the habit was met, against what that week asked. */
+export function weekMet(h: Habit, logs: HabitLog[], monday: DateStr): boolean {
+  let days = 0;
+  for (let i = 0; i < 7; i++) if (dayMet(h, logs, addDays(monday, i))) days++;
+  return days >= weekTarget(h, monday).times;
+}
+
+/**
+ * Current streak in days (or weeks for "X per week" habits). Today counts only if already met.
+ * Paused days (and weeks a pause touches) never break it, and count when met anyway.
+ */
 export function streak(h: Habit, logs: HabitLog[], today: DateStr): number {
   if (h.schedule.type === "per_week") {
-    const times = h.schedule.times;
     let n = 0;
     let monday = mondayOf(today);
-    const weekMet = (m: DateStr) => {
-      let days = 0;
-      for (let i = 0; i < 7; i++) if (dayMet(h, logs, addDays(m, i))) days++;
-      return days >= times;
-    };
-    if (weekMet(monday)) n++;
+    if (weekMet(h, logs, monday)) n++;
     monday = addDays(monday, -7);
     const start = habitStartDate(h);
-    while ((!start || addDays(monday, 6) >= start) && weekMet(monday) && n < 520) { n++; monday = addDays(monday, -7); }
+    for (let guard = 0; guard < 520 && (!start || addDays(monday, 6) >= start); guard++) {
+      if (weekMet(h, logs, monday)) n++;
+      else if (!weekTarget(h, monday).paused) break;
+      monday = addDays(monday, -7);
+    }
     return n;
   }
   let n = 0;
@@ -114,7 +126,11 @@ export function streak(h: Habit, logs: HabitLog[], today: DateStr): number {
   const start = habitStartDate(h);
   for (let guard = 0; guard < 3650; guard++) {
     if (start && d < start) break;
-    if (!isScheduledOn(h, d)) { d = addDays(d, -1); continue; }
+    if (!isScheduledOn(h, d)) {
+      if (isPausedOn(h, d) && dayMet(h, logs, d)) n++;
+      d = addDays(d, -1);
+      continue;
+    }
     if (!dayMet(h, logs, d)) break;
     n++;
     d = addDays(d, -1);

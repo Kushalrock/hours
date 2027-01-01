@@ -244,6 +244,33 @@ d("google", () => {
     expect((await call(`/calendars/${calId}`, { method: "PATCH", body: { visible: true } })).status).toBe(401);
   });
 
+  test("sync now reads Google at once, finds new calendars and says when it could not", async () => {
+    expect((await call("/google/sync", { method: "POST" })).status).toBe(401);
+    expect((await call("/google/sync", { method: "POST", token: tok })).json).toEqual({ status: "not_connected" });
+    process.env.GOOGLE_CLIENT_ID = "client-id";
+    process.env.GOOGLE_CLIENT_SECRET = "client-secret";
+    const list = [{ id: "me@example.com", summary: "Me", accessRole: "owner", primary: true, timeZone: "UTC" }, { id: "new@example.com", summary: "New one", accessRole: "reader" }];
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
+      String(input).includes("/users/me/calendarList") ? new Response(JSON.stringify({ items: list })) : google.handler(input, init)) as typeof fetch;
+    const names = async () => ((await call("/sync/pull?cursor=0", { token: tok })).json.records as any[]).filter((r) => r.entity === "calendar" && !r.deleted).map((r) => r.data.name);
+    try {
+      expect(await names()).not.toContain("New one");
+      expect((await call("/google/sync", { method: "POST", token: tok })).json).toEqual({ status: "done" });
+      expect(await names()).toContain("New one");
+      globalThis.fetch = (async () => new Response("{}", { status: 503 })) as unknown as typeof fetch;
+      expect((await call("/google/sync", { method: "POST", token: tok })).json).toEqual({ status: "failed" });
+      // Back to one calendar for the tests that follow.
+      list.pop();
+      globalThis.fetch = google.handler as typeof fetch;
+      await call("/google/sync", { method: "POST", token: tok });
+      expect(await names()).not.toContain("New one");
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.GOOGLE_CLIENT_ID;
+      delete process.env.GOOGLE_CLIENT_SECRET;
+    }
+  });
+
   test("disconnect: revokes, removes Hours events on request, keeps tasks, clears references", async () => {
     process.env.GOOGLE_CLIENT_ID = "client-id";
     process.env.GOOGLE_CLIENT_SECRET = "client-secret";

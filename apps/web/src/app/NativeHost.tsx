@@ -3,7 +3,7 @@
 
 import { useEffect } from "react";
 import {
-  countOn, dayName, minutesOn, minutesTarget, daySentence, formatTime, isScheduledOn, nowMinutes, slotsLogged, timeFromMinutes, toDateStr,
+  countOn, dayName, minutesOn, minutesTarget, daySentence, formatTime, habitOn, isScheduledOn, nowMinutes, slotsLogged, timeFromMinutes, toDateStr,
   type DayItem,
 } from "@hours/shared";
 import {
@@ -69,6 +69,7 @@ function widgetSnapshot(colour: (c: string | null | undefined) => string): Widge
       .all("habit")
       .filter((h) => !h.archived && isScheduledOn(h, day))
       .sort((a, b) => a.order - b.order)
+      .map((h) => habitOn(h, day))
       .map((h) => {
         const tint = h.category ? colour(store.get("category", h.category)?.colour) : undefined;
         if (h.kind === "duration") {

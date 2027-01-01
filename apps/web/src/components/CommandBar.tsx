@@ -13,6 +13,7 @@ import { useAll } from "../data/store.ts";
 import { whenLabel } from "../data/tasks.ts";
 import { useTheme } from "../theme/theme.tsx";
 import { pauseNotifications, resumeNotifications, usePausedUntil } from "../data/devicePrefs.ts";
+import { breatherNow, endBreather, openBreather } from "../data/breather.ts";
 import { Chips } from "./Chips.tsx";
 import { IconSearch } from "./icons.tsx";
 import { QuickAddHost, openQuickAdd } from "./QuickAddSheet.tsx";
@@ -66,6 +67,7 @@ function CommandDialog() {
   useAll("settings");
   const ai = settings().ai_enabled;
   const paused = usePausedUntil();
+  const breather = !!breatherNow();
   const cmd = useCommand();
 
   const close = () => setCommandOpen(false);
@@ -98,10 +100,12 @@ function CommandDialog() {
       paused
         ? { label: "Resume notifications on this device", aliases: ["notifications", "unpause", "resume"], run: () => { resumeNotifications(); close(); } }
         : { label: "Pause notifications on this device", aliases: ["notifications", "pause", "mute", "silence"], run: () => { pauseNotifications("forever"); close(); } },
+      { label: breather ? "Change your breather" : "Take a breather", aliases: ["breather", "travel", "vacation", "away", "pause"], run: () => { close(); openBreather(); } },
+      ...(breather ? [{ label: "I’m back", aliases: ["back", "breather"], hint: "Ends the breather", run: () => { endBreather(); close(); } }] : []),
       { label: "Sign out", aliases: ["signout", "logout"], run: () => { close(); void signOut(); } },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused]);
+  }, [paused, breather]);
 
   const text = q.trim();
   const slash = text.startsWith("/");

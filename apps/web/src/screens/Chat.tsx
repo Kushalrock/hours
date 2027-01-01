@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { addDays, isDone, toDateStr, type Task } from "@hours/shared";
+import { addDays, isDone, isTaskPaused, toDateStr, type Task } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
 import { FindTime } from "../components/FindTime.tsx";
 import { IconArrowLeft, IconArrowRight, IconPlus } from "../components/icons.tsx";
@@ -78,7 +78,7 @@ function FindTimeRoute({ params, onClose }: { params: URLSearchParams; onClose: 
   const [chosen] = useState<Task[]>(() =>
     ids.length
       ? ids.map((id) => store.get("task", id)).filter((t): t is Task => !!t)
-      : store.all("task").filter((t) => t.date === date && !t.start_time && !isDone(t)),
+      : store.all("task").filter((t) => t.date === date && !t.start_time && !isDone(t) && !isTaskPaused(t)),
   );
   return <FindTime date={date} tasks={chosen} ask={params.get("q") ?? undefined} onClose={onClose} />;
 }

@@ -1,7 +1,7 @@
 // Habits on Today: name, progress and a row of dots. One tap logs; tapping a filled dot undoes it.
 // "Takes time" habits show a ring filled by minutes; a tap opens "How long?" (quick picks or timer).
 
-import { countOn, formatTime, isScheduledOn, minutesOn, minutesTarget, numberWord, slotsLogged, streak, today, type Habit } from "@hours/shared";
+import { countOn, formatTime, habitOn, isScheduledOn, minutesOn, minutesTarget, numberWord, slotsLogged, streak, today, type Habit } from "@hours/shared";
 import { logHabit, unlogHabit } from "../data/actions.ts";
 import { openDurationLog, useHabitTimer } from "../data/habitTimer.ts";
 import { store, useAll } from "../data/store.ts";
@@ -19,7 +19,7 @@ export function logNext(h: Habit) {
     openDurationLog(h);
   } else if (h.kind === "slots") {
     const done = slotsLogged(store.all("habit_log"), h.id, day);
-    const next = h.slots.find((s) => !done.has(s));
+    const next = habitOn(h, day).slots.find((s) => !done.has(s));
     if (next) logHabit(h, next);
   } else {
     logHabit(h);
@@ -40,7 +40,8 @@ export function HabitStrip({ compact = false, filter = "all" }: { compact?: bool
 
   return (
     <div aria-label="Habits" style={{ display: "flex", flexWrap: "wrap", gap: compact ? 8 : "2.5rem" }}>
-      {list.map((h) => {
+      {list.map((stored) => {
+        const h = habitOn(stored, day);
         const count = countOn(logs, h.id, day);
         const done = slotsLogged(logs, h.id, day);
         const dots =
@@ -48,7 +49,7 @@ export function HabitStrip({ compact = false, filter = "all" }: { compact?: bool
             ? h.slots.map((s) => done.has(s))
             : Array.from({ length: Math.max(1, Math.min(h.target, 12)) }, (_, i) => i < count);
         const nextSlot = h.kind === "slots" ? h.slots.find((s) => !done.has(s)) : undefined;
-        const s = streak(h, logs, day);
+        const s = streak(stored, logs, day);
         const cat = h.category ? store.get("category", h.category) : undefined;
         const fill = cat ? colour(cat.colour) : tokens.text;
 

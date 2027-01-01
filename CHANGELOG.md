@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Take a breather: pause habits and recurring tasks, or set lighter habit targets, with or without an end date. Streaks hold, reminders stay quiet, and paused tasks leave Google Calendar. When it ends, recurring tasks return on their next usual day.
+- A breather can start, or start and end, in the past. Streaks broken on those days are put back.
+- Pause or lighten one habit, or pause one recurring task, from its own page.
+- The day line on Today and Ambient follows your answers: “Didn’t attend” clears a meeting, and “Different time” moves, lengthens or shortens it. Google Calendar is not changed.
+- On touch screens, pull down from the top of a page to sync with the server and read every Google calendar at once. Sync now in Settings does the same.
+- Signing in to another account without reloading the page no longer hides that account’s data.
+- The day line on Today no longer shows set-time habits on days they are not scheduled.
+
 ## 0.2.0 · 2026-12-12
 
 - Connect other applications through MCP to read schedules, free slots, time totals, habits, and tasks. Approve proposed task creation, scheduling, and time entries in Settings → Account.

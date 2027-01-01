@@ -10,7 +10,7 @@ import { setBrightness, setImmersive, setKeepAwake, shell } from "../native/brid
 import { useLocation } from "wouter";
 import {
   SETTINGS_ID, THEMES, categoryColour, countOn, daySentence, formatDuration, minutesOn, minutesTarget, formatLongDate, formatLongDateStudy, formatTime,
-  isScheduledOn, nowMinutes, numberWord, progressLine, roman, slotsLogged, timeFromMinutes, toDateStr,
+  habitOn, isScheduledOn, nowMinutes, numberWord, progressLine, roman, slotsLogged, timeFromMinutes, toDateStr,
   type DayItem, type Habit, type HabitLog, type PlannedReminder, type ThemeName,
 } from "@hours/shared";
 import { AddBar } from "../components/AddBar.tsx";
@@ -26,6 +26,7 @@ import { MinutesRing } from "../components/DurationLog.tsx";
 import { useHabitSessionBlocks } from "../components/HabitTimeRows.tsx";
 import { ACTION_LABELS, actOnReminder, useDueReminders } from "../data/reminders.ts";
 import { store, useAll, useRecord } from "../data/store.ts";
+import { asItHappened } from "../data/time.ts";
 import { useTheme } from "../theme/theme.tsx";
 
 type Colour = (c: string | null | undefined) => string;
@@ -313,7 +314,7 @@ export function AmbientScreen() {
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: phone ? 20 : "2.5rem" }}>
-              {prefs.elements.dayLine && <AmbientDayLine items={[...timed, ...sessionBlocks]} now={nowMin} colour={colour} study={study} />}
+              {prefs.elements.dayLine && <AmbientDayLine items={[...asItHappened(timed, day), ...sessionBlocks]} now={nowMin} colour={colour} study={study} />}
 
               <div
                 style={{
@@ -432,7 +433,7 @@ function AmbientHabits({ colour, study }: { colour: Colour; study: boolean }) {
   useAll("category");
   const { now } = useUI();
   const day = toDateStr(now);
-  const list = habits.filter((h) => !h.archived && isScheduledOn(h, day)).sort((a, b) => a.order - b.order);
+  const list = habits.filter((h) => !h.archived && isScheduledOn(h, day)).sort((a, b) => a.order - b.order).map((h) => habitOn(h, day));
   if (!list.length) return null;
   return (
     <div aria-label="Habits" style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem 2rem" }}>

@@ -2,7 +2,7 @@
 // Logging itself lives in actions.ts (logHabit / unlogHabit).
 
 import {
-  DEFAULT_INTERVAL, DEFAULT_WINDOW, newHabit, newId, slotsLogged, today,
+  DEFAULT_INTERVAL, DEFAULT_WINDOW, habitOn, newHabit, newId, slotsLogged, today,
   type Habit, type ReminderRule,
 } from "@hours/shared";
 import { logHabit, unlogHabit } from "./actions.ts";
@@ -68,7 +68,7 @@ export function quickLog(h: Habit) {
   }
   if (h.kind === "slots") {
     const done = slotsLogged(store.all("habit_log"), h.id, today());
-    const next = h.slots.find((s) => !done.has(s));
+    const next = habitOn(h, today()).slots.find((s) => !done.has(s));
     if (next) logHabit(h, next);
     return;
   }

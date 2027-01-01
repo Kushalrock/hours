@@ -3,7 +3,7 @@
 import { useAuth } from "../../app/auth.tsx";
 import { useUI } from "../../app/ui.tsx";
 import { store, useStoreVersion } from "../../data/store.ts";
-import { sync } from "../../data/sync.ts";
+import { refreshAll } from "../../data/refresh.ts";
 import pkg from "../../../package.json";
 import { Group, Row, SectionHead, agoText, useSyncState } from "./parts.tsx";
 
@@ -32,7 +32,7 @@ export function ServerSection() {
           <span className="quiet" style={{ fontSize: 14 }}>
             {agoText(lastSynced, now)}
             &nbsp;·&nbsp;
-            <button type="button" className="link-btn" style={{ color: "var(--text)", minHeight: 44 }} onClick={() => void sync.run()}>Sync now</button>
+            <button type="button" className="link-btn" style={{ color: "var(--text)", minHeight: 44 }} onClick={() => void refreshAll()}>Sync now</button>
           </span>
         </Row>
         <Row title="Waiting to send" hint="Changes made on this device not yet on the server" last>

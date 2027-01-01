@@ -12,6 +12,8 @@
 }
 
 html, body, #root { margin: 0; min-height: 100%; }
+/* Pulling down syncs (PullToSync), so the browser must not reload the page as well. */
+html { overscroll-behavior-y: contain; }
 
 body {
   background: var(--ground);
@@ -322,6 +324,11 @@ body.has-bubble .addbar-wrap { scroll-margin-bottom: 84px; }
   border-radius: 24px;
   z-index: 50;
 }
+
+/* ---------- Pull down to sync ---------- */
+
+.pull-sync { position: fixed; top: calc(8px + var(--sat)); left: 0; right: 0; z-index: 35; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.pull-sync span { padding: 8px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); font-size: 14px; text-align: center; }
 
 /* ---------- Assistant button ---------- */
 

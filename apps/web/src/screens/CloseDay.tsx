@@ -12,7 +12,7 @@ import { MeetingProject } from "../components/MeetingProject.tsx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
-  addDays, countOn, dayName, habitLogOfEntry, minutesOn, minutesTarget, formatDuration, formatLongDate, formatLongDateStudy, formatTime, fromDateStr, isScheduledOn,
+  addDays, countOn, dayName, habitLogOfEntry, minutesOn, minutesTarget, formatDuration, formatLongDate, formatLongDateStudy, formatTime, fromDateStr, habitOn, isScheduledOn, isTaskPaused,
   minutesOf, nowMinutes, parseAddedWork, reviewHabits, reviewTimeOf, slotsLogged, sumMinutes, taskCategory, timeFromMinutes,
   toDateStr, totals, untimedDone, untimedMinutes,
   type DateStr, type Habit, type Placement, type Task, type TimeBlock, type TimePlan,
@@ -84,7 +84,7 @@ export function CloseDayScreen() {
   // c. Tasks finished without a time on this day.
   const untimedIds = useSeen(untimedDone(tasks, day, entries, true).map((t) => t.id));
   // d. Anytime and by-deadline tasks still open.
-  const anytimeIds = useSeen(tasks.filter((t) => t.date === day && !t.start_time && !t.completed_at).map((t) => t.id));
+  const anytimeIds = useSeen(tasks.filter((t) => t.date === day && !t.start_time && !t.completed_at && !isTaskPaused(t)).map((t) => t.id));
   // e. Habits: today only those whose time has come by the review time; an earlier day shows every
   // habit scheduled then, so logs can be corrected. Never days before a habit existed.
   const habitIds = useSeen(
@@ -622,9 +622,10 @@ function Reschedule({ task: t, day, timed }: { task: Task; day: DateStr; timed?:
 }
 
 function HabitRow({ id, day, cutoff, phone }: { id: string; day: DateStr; cutoff: number; phone: boolean }) {
-  const h = store.get("habit", id) as Habit | undefined;
+  const stored = store.get("habit", id) as Habit | undefined;
   const logs = store.all("habit_log");
-  if (!h) return null;
+  if (!stored) return null;
+  const h = habitOn(stored, day);
   const pill = { height: phone ? 44 : 36 };
   if (h.kind === "duration") {
     // Takes time: one or more sessions, each with its length and start; any can be changed or removed.

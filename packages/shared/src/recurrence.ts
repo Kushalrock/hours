@@ -51,6 +51,9 @@ export function nextTaskFields(t: Task, completedOn: DateStr): Partial<Task> | n
     sync_to_calendar: t.sync_to_calendar,
     calendar: t.calendar,
     recurrence: t.recurrence,
+    // Breaks still to come or under way follow the task; ones already over are done with.
+    ...(t.breaks?.length ? { breaks: t.breaks.filter((b) => b.to == null || b.to >= completedOn) } : {}),
+    ...(t.breather_choice ? { breather_choice: t.breather_choice } : {}),
   };
 }
 
