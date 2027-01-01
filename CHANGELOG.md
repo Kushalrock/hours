@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 · 2027-01-02
 
 - Take a breather: pause habits and recurring tasks, or set lighter habit targets, with or without an end date. Streaks hold, reminders stay quiet, and paused tasks leave Google Calendar. When it ends, recurring tasks return on their next usual day.
 - A breather can start, or start and end, in the past. Streaks broken on those days are put back.
