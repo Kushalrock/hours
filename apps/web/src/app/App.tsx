@@ -21,6 +21,8 @@ import { MeetingSheet } from "../components/MeetingSheet.tsx";
 import { CommandBar } from "../components/CommandBar.tsx";
 import { ReminderHost } from "../components/ReminderHost.tsx";
 import { DurationLogHost } from "../components/DurationLog.tsx";
+import { BreatherHost } from "../components/BreatherSheet.tsx";
+import { PullToSync } from "../components/PullToSync.tsx";
 import { NativeHost } from "./NativeHost.tsx";
 import { UpdateNotice } from "../components/UpdateNotice.tsx";
 import { AssistantBubble } from "../components/AssistantBubble.tsx";
@@ -75,6 +77,8 @@ export function App() {
       <CommandBar />
       <ReminderHost />
       <DurationLogHost />
+      <BreatherHost />
+      <PullToSync />
       <StartupRedirects />
       <NativeHost />
       <UpdateNotice />

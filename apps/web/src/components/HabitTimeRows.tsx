@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import {
-  dayMet, formatDuration, formatTime, isScheduledOn, minutesOn, minutesTarget, timeFromMinutes, type DateStr, type Habit, type Placement,
+  dayMet, formatDuration, formatTime, habitOn, isScheduledOn, minutesOn, minutesTarget, timeFromMinutes, type DateStr, type Habit, type Placement,
 } from "@hours/shared";
 import { openDurationLog, useHabitTimer } from "../data/habitTimer.ts";
 import { acceptHabitSlot, proposeHabitSlot } from "../data/planning.ts";
@@ -57,7 +57,7 @@ function HabitTimeRow({ habit: h, day, phone }: { habit: Habit; day: DateStr; ph
   const timer = useHabitTimer();
   const [proposal, setProposal] = useState<Placement | null | "none">(null);
   const done = minutesOn(logs, h.id, day);
-  const target = minutesTarget(h);
+  const target = minutesTarget(habitOn(h, day));
   const cat = h.category ? store.get("category", h.category) : undefined;
   const planned = tasks.find((t) => t.habit === h.id && t.date === day && t.start_time && !t.completed_at);
   const running = timer?.habit === h.id;

@@ -19,15 +19,18 @@ interface Meta {
   outbox: Change[];
 }
 
+const emptyData = () => new Map<EntityName, Map<string, AnyRec>>(ENTITY_NAMES.map((e) => [e, new Map()]));
+const newMeta = (): Meta => ({ cursor: 0, clock: null, node: newId().slice(-8).toLowerCase(), outbox: [] });
+
 export class Store {
-  private data = new Map<EntityName, Map<string, AnyRec>>(ENTITY_NAMES.map((e) => [e, new Map()]));
+  private data = emptyData();
   private clocks = new Map<string, Record<string, HLC>>();
   private cache = new Map<EntityName, AnyRec[]>();
   private listeners = new Set<Listener>();
   private db: IDBPDatabase | null = null;
   private dirty = new Set<string>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-  meta: Meta = { cursor: 0, clock: null, node: newId().slice(-8).toLowerCase(), outbox: [] };
+  meta: Meta = newMeta();
   clock = new Clock(this.meta.node);
   loaded = false;
   /** Called after each local change so the sync engine can push soon. */
@@ -35,8 +38,12 @@ export class Store {
   /** Fields a newer change from another device overwrote: `${entity}:${id}` → field names. */
   conflicts = new Map<string, string[]>();
   version = 0;
+  /** Goes up each time the store is closed, so work begun for one account never lands in the next. */
+  session = 0;
+  private closing: Promise<void> = Promise.resolve();
 
   async open(userId: string) {
+    await this.closing;
     this.db = await openDB(`hours-${userId}`, 1, {
       upgrade(db) {
         db.createObjectStore("records");
@@ -58,9 +65,30 @@ export class Store {
     this.emit(ENTITY_NAMES);
   }
 
-  close() {
-    this.db?.close();
+  /**
+   * Save what is pending and forget everything in memory, including the sync position, so another
+   * account can be opened without reloading the page. Listeners are not told: the next open() does
+   * that, and until then no screen should redraw from an empty store.
+   */
+  close(): Promise<void> {
+    const db = this.db;
+    const saved = this.flush().catch(() => undefined);
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
     this.db = null;
+    this.data = emptyData();
+    this.clocks = new Map();
+    this.dirty = new Set();
+    this.conflicts = new Map();
+    this.meta = newMeta();
+    this.clock = new Clock(this.meta.node);
+    this.loaded = false;
+    this.cache.clear();
+    this.transformed.clear();
+    this.version++;
+    this.session++;
+    this.closing = saved.then(() => db?.close());
+    return this.closing;
   }
 
   subscribe = (l: Listener) => {
@@ -272,22 +300,24 @@ export class Store {
   async flush() {
     this.flushTimer = null;
     if (!this.db) return;
+    // Held here because close() swaps these out while a write is still under way.
+    const { data, clocks, meta } = this;
     const keys = [...this.dirty];
     this.dirty.clear();
     const tx = this.db.transaction(["records", "meta"], "readwrite");
     const recs = tx.objectStore("records");
     for (const k of keys) {
       const [entity, id] = k.split(/:(.*)/s) as [EntityName, string];
-      const rec = this.data.get(entity)?.get(id);
-      if (rec) await recs.put({ entity, rec, clocks: this.clocks.get(k) ?? {} }, k);
+      const rec = data.get(entity)?.get(id);
+      if (rec) await recs.put({ entity, rec, clocks: clocks.get(k) ?? {} }, k);
     }
-    await tx.objectStore("meta").put(this.meta, "meta");
+    await tx.objectStore("meta").put(meta, "meta");
     await tx.done;
   }
 
   /** Remove the local copy (sign-out). */
   async wipe(userId: string) {
-    this.close();
+    await this.close();
     await new Promise<void>((resolve) => {
       const req = indexedDB.deleteDatabase(`hours-${userId}`);
       req.onsuccess = req.onerror = req.onblocked = () => resolve();

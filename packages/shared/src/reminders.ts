@@ -23,7 +23,8 @@
 
 import type { CalendarEvent, DateStr, DayClose, Habit, HabitLog, MeetingLink, Reminder, Settings, Task, TimeStr } from "./types.ts";
 import { addDays, formatTime, fromDateStr, minutesOf, mondayOf, toDateStr } from "./time.ts";
-import { countOn, dayMet, isScheduledOn, minutesOn, minutesTarget, slotsLogged } from "./habits.ts";
+import { countOn, dayMet, isScheduledOn, minutesOn, minutesTarget, slotsLogged, weekMet } from "./habits.ts";
+import { habitOn, isPausedOn, isTaskPaused } from "./breaks.ts";
 import { eventSpanOn, instantOf } from "./events.ts";
 import { isHiddenMeeting, type HiddenMeetings } from "./lifecycle.ts";
 
@@ -220,10 +221,7 @@ function lastLogMs(logs: HabitLog[], habit: string, day: DateStr): number | null
 
 function weekTargetMet(h: Habit, logs: HabitLog[], day: DateStr): boolean {
   if (h.schedule.type !== "per_week") return false;
-  const monday = mondayOf(day);
-  let n = 0;
-  for (let i = 0; i < 7; i++) if (dayMet(h, logs, addDays(monday, i))) n++;
-  return n >= h.schedule.times;
+  return weekMet(h, logs, mondayOf(day));
 }
 
 function daysInRange(from: number, to: number, timeZone?: string): DateStr[] {
@@ -245,7 +243,7 @@ function taskAnchor(t: Task, timeZone?: string): number | null {
 }
 
 function planTask(r: ReminderRule, t: Task, input: PlanInput): PlannedReminder[] {
-  if (t.completed_at) return [];
+  if (t.completed_at || isTaskPaused(t)) return [];
   let first: number | null = null;
   if (r.kind === "relative") {
     const anchor = taskAnchor(t, input.timeZone);
@@ -261,7 +259,9 @@ function planTask(r: ReminderRule, t: Task, input: PlanInput): PlannedReminder[]
     for (let at = first + every; at <= input.to && times.length < MAX_FIRES; at += every) times.push(at);
   }
   const when = t.start_time ? `Starts at ${formatTime(t.start_time, true)}` : t.due_time ? `Due by ${formatTime(t.due_time, true)}` : "";
-  return times.map((at) => ({
+  // An earlier occurrence left open does not nag through a pause either.
+  const awake = t.recurrence && t.breaks?.length ? times.filter((at) => !isPausedOn(t, dateOf(at, input.timeZone))) : times;
+  return awake.map((at) => ({
     key: `${r.id}:${at}`,
     reminder: r.id,
     target_type: "task" as const,
@@ -277,7 +277,8 @@ function planTask(r: ReminderRule, t: Task, input: PlanInput): PlannedReminder[]
 function counterBody(h: Habit, logs: HabitLog[], day: DateStr, at: number): string {
   const last = lastLogMs(logs, h.id, day);
   const count = countOn(logs, h.id, day);
-  const progress = h.target > 1 ? `${count} of ${h.target} so far` : "";
+  const target = habitOn(h, day).target;
+  const progress = target > 1 ? `${count} of ${target} so far` : "";
   if (last != null && last < at) return `${cap(durationWords((at - last) / MIN))} since you last logged ${h.name.toLowerCase()}`;
   return progress || `Nothing logged yet today`;
 }
@@ -330,7 +331,7 @@ function planSlots(r: ReminderRule, h: Habit, input: PlanInput): PlannedReminder
     if (!isScheduledOn(h, day)) continue;
     if (weekTargetMet(h, input.logs, day)) continue;
     const done = slotsLogged(input.logs, h.id, day);
-    for (const slot of h.slots) {
+    for (const slot of habitOn(h, day).slots) {
       if (done.has(slot)) continue;
       const base = localMs(day, minutesOf(slot), input.timeZone);
       const times = follow ? [base, base + follow * MIN] : [base];
@@ -355,7 +356,7 @@ function planSlots(r: ReminderRule, h: Habit, input: PlanInput): PlannedReminder
 
 function durationBody(h: Habit, logs: HabitLog[], day: DateStr): string {
   const done = minutesOn(logs, h.id, day);
-  const target = minutesTarget(h);
+  const target = minutesTarget(habitOn(h, day));
   return done > 0 ? `${done} of ${target} minutes so far` : `${target} minutes today`;
 }
 
@@ -449,15 +450,16 @@ function sampleFor(r: ReminderRule, input: PlanInput, tasks: Map<string, Task>, 
   const key = `${r.id}:${until}`;
   if (r.target_type === "task") {
     const t = tasks.get(r.target);
-    if (!t || t.completed_at) return undefined;
+    if (!t || t.completed_at || isTaskPaused(t) || (t.recurrence && isPausedOn(t, dateOf(until, input.timeZone)))) return undefined;
     return { key, reminder: r.id, target_type: "task", target: t.id, at: until, slot: null, title: t.title, body: "Snoozed reminder", actions: ["done", "snooze"] };
   }
   const h = habits.get(r.target);
   if (!h) return undefined;
   const day = dateOf(until, input.timeZone);
+  if (isPausedOn(h, day)) return undefined;
   if (h.kind === "slots") {
     const done = slotsLogged(input.logs, h.id, day);
-    const slot = h.slots.find((s) => !done.has(s) && localMs(day, minutesOf(s), input.timeZone) <= until) ?? null;
+    const slot = habitOn(h, day).slots.find((s) => !done.has(s) && localMs(day, minutesOf(s), input.timeZone) <= until) ?? null;
     if (!slot) return undefined;
     return { key, reminder: r.id, target_type: "habit", target: h.id, at: until, slot, title: h.name, body: `${h.name} is not logged yet`, actions: ["took_it", "snooze"] };
   }
@@ -478,11 +480,13 @@ export function stillDue(f: PlannedReminder, tasks: Task[], habits: Habit[], log
   if (f.target_type === "review") return !closed.includes(f.target);
   if (f.target_type === "task") {
     const t = tasks.find((x) => x.id === f.target);
-    return !!t && !t.deleted && !t.completed_at;
+    return !!t && !t.deleted && !t.completed_at && !isTaskPaused(t) && !(t.recurrence && isPausedOn(t, dateOf(f.at, timeZone)));
   }
   const h = habits.find((x) => x.id === f.target);
   if (!h || h.deleted || h.archived) return false;
   const day = dateOf(f.at, timeZone);
+  if (isPausedOn(h, day)) return false;
+  if (f.slot && !habitOn(h, day).slots.includes(f.slot)) return false;
   if (f.slot) return !slotsLogged(logs, h.id, day).has(f.slot);
   if (dayMet(h, logs, day)) return false;
   // "Takes time" habits: still due until the day's minutes are met, even after a partial log.

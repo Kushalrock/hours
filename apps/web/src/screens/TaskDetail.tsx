@@ -6,13 +6,14 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useLocation } from "wouter";
 import {
-  describeRecurrence, formatDuration, formatTime, instantOf, sameZone, zoneCity, zonedParts, taskCategory, today, type Priority, type Reminder, type Subtask, type Task,
+  describeBreak, describeRecurrence, formatDuration, formatTime, instantOf, isPausedOn, sameZone, zoneCity, zonedParts, taskCategory, today, type Priority, type Reminder, type Subtask, type Task,
   type TimeEntry,
 } from "@hours/shared";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { SoftCircle } from "../components/SoftCircle.tsx";
 import { IconChevronDown, IconClose, IconMore, IconPause, IconPlay } from "../components/icons.tsx";
 import { deleteTask, toggleDone, updateTask } from "../data/actions.ts";
+import { breakFor, openBreather, resumeItem } from "../data/breather.ts";
 import { store, useAll, useRecord, useStoreVersion } from "../data/store.ts";
 import {
   addAbsoluteReminder, addRelativeReminder, addStep, afterDoneRule, calendarStatus, clockText, deleteStep,
@@ -237,7 +238,7 @@ function TaskBody({ task: t, phone, onClose }: { task: Task; phone: boolean; onC
           </button>
         )}
         <button type="button" className={`fpill${t.recurrence ? "" : " add"}`} aria-expanded={editor === "repeat"} onClick={() => toggle("repeat")}>
-          {t.recurrence ? describeRecurrence(t.recurrence) : "+ Repeat"}
+          {t.recurrence ? `${describeRecurrence(t.recurrence)}${isPausedOn(t, today()) ? ", paused" : ""}` : "+ Repeat"}
         </button>
       </div>
 
@@ -550,6 +551,22 @@ function RepeatEditor({ t, onSkipped }: { t: Task; onSkipped: (id: string | null
             Skip this one
           </button>
         </div>
+      )}
+      {t.recurrence && t.date && !t.completed_at && <PauseRow t={t} />}
+    </div>
+  );
+}
+
+/** Pause a recurring task, or bring it back. */
+function PauseRow({ t }: { t: Task }) {
+  const b = breakFor(t);
+  return (
+    <div className="picker-row" style={{ justifyContent: "space-between" }}>
+      <span className="quiet" style={{ fontSize: 14 }}>{b ? `Paused ${describeBreak(b, today())}` : "Stop it repeating for a while"}</span>
+      {b ? (
+        <button type="button" className="pill" onClick={() => resumeItem({ type: "task", id: t.id })}>{b.from > today() ? "Call it off" : "Resume"}</button>
+      ) : (
+        <button type="button" className="pill" onClick={() => openBreather({ type: "task", id: t.id })}>Pause</button>
       )}
     </div>
   );

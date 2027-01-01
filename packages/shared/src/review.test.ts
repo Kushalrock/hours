@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ulid } from "ulid";
-import { currentAnswer, defaultAnswer, reviewHabits, storedAnswer, untimedDone, untimedMinutes } from "./review.ts";
+import { currentAnswer, defaultAnswer, happenedSpan, reviewHabits, storedAnswer, untimedDone, untimedMinutes } from "./review.ts";
 import { existedOn, habitStartDate, isScheduledOn, streak } from "./habits.ts";
 import { dayState } from "./habitView.ts";
 import { localMs, planReminders, reviewPlan, stillDue, type PlanInput } from "./reminders.ts";
@@ -159,5 +159,26 @@ describe("untimed done tasks", () => {
     expect(untimedDone(tasks, DAY, [added])).toEqual([]);
     expect(untimedDone(tasks, DAY, [added], true).length).toBe(1);
     expect(untimedMinutes("a", DAY, [added])).toBe(30);
+  });
+});
+
+describe("when a block really took place", () => {
+  const plan = { date: DAY, start: 600, end: 660 };
+  const answer = (start: number, end: number, skipped = false) =>
+    ({ ...newTimeEntry({ id: planEntryId(DAY, "m1"), source: "planned", start: isoAt(DAY, start), end: isoAt(DAY, end), skipped }), updated_at: "" }) as TimeEntry;
+
+  test("follows the plan until answered, and when attended", () => {
+    expect(happenedSpan(plan, undefined)).toEqual({ start: 600, end: 660 });
+    expect(happenedSpan(plan, answer(600, 660))).toEqual({ start: 600, end: 660 });
+    expect(happenedSpan(plan, { ...answer(700, 760), deleted: true })).toEqual({ start: 600, end: 660 });
+  });
+  test("moves, lengthens or shortens with a different time, also past midnight", () => {
+    expect(happenedSpan(plan, answer(630, 750))).toEqual({ start: 630, end: 750 });
+    expect(happenedSpan(plan, answer(600, 620))).toEqual({ start: 600, end: 620 });
+    expect(happenedSpan(plan, answer(1380, 1500))).toEqual({ start: 1380, end: 1500 });
+  });
+  test("is gone when it did not happen, unless it has since been moved", () => {
+    expect(happenedSpan(plan, answer(600, 660, true))).toBeNull();
+    expect(happenedSpan({ ...plan, start: 900, end: 960 }, answer(600, 660, true))).toEqual({ start: 900, end: 960 });
   });
 });

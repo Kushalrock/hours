@@ -4,7 +4,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useParams } from "wouter";
 import {
-  addDays, bestStreak, countOn, describeSchedule, describeTarget, formatDuration, formatTime, fromDateStr, minutesOn, minutesTarget,
+  addDays, bestStreak, breakDates, countOn, describeBreak, describeSchedule, describeTarget, formatDuration, formatTime, fromDateStr, habitOn, minutesOn, minutesTarget,
   monthCells, monthName, numberWord, slotsLogged, streak, today, toDateStr, toTimeStr,
   type Habit, type MonthCell, type ReminderRule,
 } from "@hours/shared";
@@ -13,6 +13,7 @@ import { HabitEditor, SwitchRow } from "../components/HabitEditor.tsx";
 import { IconChevronLeft, IconChevronRight, IconMore } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { unlogHabit } from "../data/actions.ts";
+import { breakFor, openBreather, removeHabitBreak, resumeItem } from "../data/breather.ts";
 import { DEFAULT_DAILY_TIME, habitRule, quickLog, setDailyReminder, setHabitReminderOn, toggleSlot, updateRule } from "../data/habits.ts";
 import { MinutesRing, TimerControl } from "../components/DurationLog.tsx";
 import { HabitSessions } from "../components/HabitSessions.tsx";
@@ -56,6 +57,7 @@ export function HabitDetailScreen() {
           </button>
         </div>
         <Header habit={habit} />
+        <BreakRow habit={habit} />
         <TodaySection habit={habit} />
         <MonthSection habit={habit} />
         <ReminderSection habit={habit} />
@@ -79,6 +81,29 @@ function Header({ habit: h }: { habit: Habit }) {
         {meta}
         {h.archived && "  ·  archived"}
       </p>
+    </div>
+  );
+}
+
+/** Pause this habit on its own, or see and end what is on or planned for it. */
+function BreakRow({ habit: h }: { habit: Habit }) {
+  const { now } = useUI();
+  const { study } = useTheme();
+  const day = today(now);
+  if (h.archived) return null;
+  const b = breakFor(h, day);
+  const e = habitOn(h, day);
+  const asked = b?.mode === "lighter" && b.from <= day ? `  ·  ${[describeTarget(e, study), describeSchedule(e, study)].join(", ")}` : "";
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 44 }}>
+      <span className="quiet" style={{ fontSize: 14, whiteSpace: "pre-wrap" }}>
+        {b ? `${b.mode === "pause" ? "Paused" : "Lighter"} ${describeBreak(b, day)}${asked}` : ""}
+      </span>
+      {b ? (
+        <button type="button" className="pill" style={{ height: 44 }} onClick={() => resumeItem({ type: "habit", id: h.id }, day)}>{b.from > day ? "Call it off" : b.mode === "pause" ? "Resume" : "Back to usual"}</button>
+      ) : (
+        <button type="button" className="pill" style={{ height: 44 }} onClick={() => openBreather({ type: "habit", id: h.id })}>Pause</button>
+      )}
     </div>
   );
 }
@@ -121,8 +146,10 @@ function DurationToday({ habit: h }: { habit: Habit }) {
 }
 
 function TodaySection({ habit: h }: { habit: Habit }) {
-  if (h.kind === "duration") return <DurationToday habit={h} />;
-  return <CountToday habit={h} />;
+  const { now } = useUI();
+  const e = habitOn(h, today(now));
+  if (e.kind === "duration") return <DurationToday habit={e} />;
+  return <CountToday habit={e} />;
 }
 
 function CountToday({ habit: h }: { habit: Habit }) {
@@ -212,10 +239,12 @@ function MonthSection({ habit: h }: { habit: Habit }) {
   const unit = (n: number) => (weeks ? (n === 1 ? "week" : "weeks") : n === 1 ? "day" : "days");
   const streakLine = s > 0 ? `${study ? cap(numberWord(s)) : s} ${unit(s)} in a row` : study ? "Not yet begun" : "No streak yet";
   const metCount = cells.filter((c) => c?.state === "met").length;
-  const pastCount = cells.filter((c) => c && c.state !== "future").length;
+  const pastCount = cells.filter((c) => c && c.state !== "future" && c.state !== "paused").length;
   const d0 = fromDateStr(month);
   const first = toDateStr(new Date(d0.getFullYear(), d0.getMonth(), 1));
   const label = `${monthName(month)} ${d0.getFullYear()}`;
+  const last = toDateStr(new Date(d0.getFullYear(), d0.getMonth() + 1, 0));
+  const over = (h.breaks ?? []).filter((b): b is typeof b & { to: string } => b.to != null && b.to < day && b.to >= first && b.from <= last).sort((a, b) => a.from.localeCompare(b.from));
   const t0 = fromDateStr(day);
   const atCurrent = first === toDateStr(new Date(t0.getFullYear(), t0.getMonth(), 1));
 
@@ -239,6 +268,9 @@ function MonthSection({ habit: h }: { habit: Habit }) {
         <p style={{ margin: 0, fontSize: 12, color: "var(--quiet)", display: "flex", gap: 14, alignItems: "center" }}>
           <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: fill }} />met</span>
           <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", border: `1.5px solid ${fill}` }} />partly</span>
+          {cells.some((c) => c?.state === "paused") && (
+            <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", border: "1px solid var(--border)" }} />paused</span>
+          )}
           <span>{label}</span>
         </p>
         <span style={{ display: "flex" }}>
@@ -250,6 +282,12 @@ function MonthSection({ habit: h }: { habit: Habit }) {
           </button>
         </span>
       </div>
+      {over.map((b) => (
+        <div key={b.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 44, fontSize: 13 }}>
+          <span className="quiet">{b.mode === "pause" ? "Paused" : "Lighter"} {breakDates(b, day)}</span>
+          <button type="button" className="link-btn" style={{ minHeight: 44 }} aria-label={`Remove ${breakDates(b, day)}`} onClick={() => removeHabitBreak(h.id, b.id)}>Remove</button>
+        </div>
+      ))}
     </section>
   );
 }
@@ -265,6 +303,7 @@ function cellStyle(c: MonthCell | null, fill: string): CSSProperties {
     case "met": return { ...base, ...ring, background: fill, color: "var(--ground)", fontWeight: 500 };
     case "partly": return { ...base, ...ring, border: `1.5px solid ${fill}`, color: "var(--text)" };
     case "future": return { ...base, border: "1px dashed var(--border)" };
+    case "paused": return { ...base, ...ring, border: "1px solid var(--border)" };
     case "off": return { ...base, ...ring, opacity: 0.6 };
     default: return { ...base, ...ring, color: c.today ? "var(--text)" : "var(--quiet)" };
   }

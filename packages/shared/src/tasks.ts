@@ -1,5 +1,6 @@
 // Task states, ordering, carry-over and calendar resolution.
 
+import { isTaskPaused } from "./breaks.ts";
 import type { Calendar, Category, DateStr, Project, Settings, Task } from "./types.ts";
 import { minutesOf, mondayOf } from "./time.ts";
 
@@ -84,7 +85,7 @@ type SyncCtx = {
 
 /** Should this task sync to Google? Task → project → category → user setting. Only timed tasks. */
 export function shouldSync(t: Task, ctx: SyncCtx): boolean {
-  if (!t.date || !t.start_time) return false;
+  if (!t.date || !t.start_time || isTaskPaused(t)) return false;
   if (t.sync_to_calendar !== "inherit") return t.sync_to_calendar === "on";
   const p = t.project ? ctx.projects.get(t.project) : undefined;
   if (p && p.sync_tasks !== "inherit") return p.sync_tasks === "on";

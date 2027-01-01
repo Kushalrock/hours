@@ -7,6 +7,7 @@
 // - Different time: a correction with the new start and end.
 // Work done on a task without a time gets an "added" entry with the same kind of id.
 
+import { habitOn } from "./breaks.ts";
 import type { DateStr, Habit, HabitLog, Reminder, Task, TimeEntry, TimeStr } from "./types.ts";
 import { countOn, dayMet, isScheduledOn, minutesOn, minutesTarget, slotsLogged } from "./habits.ts";
 import { minutesOf, toDateStr } from "./time.ts";
@@ -25,6 +26,21 @@ export function storedAnswer(plan: Pick<TimePlan, "date" | "ref" | "start" | "en
   const end = e.end ? Math.round((Date.parse(e.end) - Date.parse(e.start)) / 60000) + s.min : plan.end;
   const start = s.date === plan.date ? s.min : plan.start;
   return { answer: start === plan.start && end === plan.end ? "yes" : "moved", start, end };
+}
+
+/**
+ * When a planned block really took place, for drawing the day: the corrected time if there is one,
+ * null if it did not happen, otherwise the plan. A "didn't" was about the time planned then, so
+ * something since moved to another time shows again. `entry` is the block's stored answer, if any.
+ */
+export function happenedSpan(plan: Pick<TimePlan, "date" | "start" | "end">, entry: TimeEntry | undefined): { start: number; end: number } | null {
+  const planned = { start: plan.start, end: plan.end };
+  if (!entry || entry.deleted || entry.source !== "planned" || !entry.end) return planned;
+  const s = localPoint(entry.start);
+  if (s.date !== plan.date) return planned;
+  const span = { start: s.min, end: s.min + Math.round((Date.parse(entry.end) - Date.parse(entry.start)) / 60000) };
+  if (!entry.skipped) return span;
+  return span.start === plan.start && span.end === plan.end ? null : planned;
 }
 
 /**
@@ -70,17 +86,17 @@ export function reviewHabits(
       if (h.deleted || h.archived || !isScheduledOn(h, day)) continue;
       const minutes = minutesOn(logs, h.id, day);
       if (h.schedule.type === "per_week" && minutes === 0) continue;
-      out.push({ habit: h, kind: "duration", minutes, target: minutesTarget(h), met: dayMet(h, logs, day) });
+      out.push({ habit: h, kind: "duration", minutes, target: minutesTarget(habitOn(h, day)), met: dayMet(h, logs, day) });
       continue;
     }
     if (h.deleted || h.archived || h.schedule.type === "per_week" || !isScheduledOn(h, day) || dayMet(h, logs, day)) continue;
     if (h.kind === "counter") {
       const windows = reminders.filter((r) => !r.deleted && r.target_type === "habit" && r.target === h.id && r.kind === "interval");
       if (windows.length && windows.every((r) => r.window_start != null && minutesOf(r.window_start) > cutoff)) continue;
-      out.push({ habit: h, kind: "counter", count: countOn(logs, h.id, day), target: h.target });
+      out.push({ habit: h, kind: "counter", count: countOn(logs, h.id, day), target: habitOn(h, day).target });
     } else {
       const done = slotsLogged(logs, h.id, day);
-      const slots = h.slots.filter((s) => !done.has(s) && minutesOf(s) <= cutoff);
+      const slots = habitOn(h, day).slots.filter((s) => !done.has(s) && minutesOf(s) <= cutoff);
       if (slots.length) out.push({ habit: h, kind: "slots", slots });
     }
   }

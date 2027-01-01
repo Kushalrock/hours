@@ -3,7 +3,7 @@
 // openDurationLog(habit). DurationLogHost renders that sheet once for the whole app.
 
 import { useEffect, useState } from "react";
-import { formatDuration, minutesOn, minutesTarget, today, type DateStr, type Habit, type HabitLog } from "@hours/shared";
+import { formatDuration, habitOn, minutesOn, minutesTarget, today, type DateStr, type Habit, type HabitLog } from "@hours/shared";
 import { HabitSessions } from "./HabitSessions.tsx";
 import {
   cancelHabitTimer, closeDurationLog, elapsedMinutes, startHabitTimer, stopHabitTimer, useDurationSheet, useHabitTimer,
@@ -27,7 +27,7 @@ export function parseMinutes(s: string): number | null {
 /** "20 min" for a habit not started today, "10 of 20 min" once something is logged. */
 export function minutesLabel(h: Habit, logs: HabitLog[], day: DateStr): string {
   const done = minutesOn(logs, h.id, day);
-  const target = minutesTarget(h);
+  const target = minutesTarget(habitOn(h, day));
   return done > 0 ? `${done} of ${target} min` : `${target} min`;
 }
 
@@ -146,7 +146,7 @@ export function DurationLogHost() {
   if (!id || !h) return null;
   const day = today();
   const done = minutesOn(logs, h.id, day);
-  const target = minutesTarget(h);
+  const target = minutesTarget(habitOn(h, day));
   return (
     <>
       <div className="scrim" onClick={closeDurationLog} />

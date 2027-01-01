@@ -3,15 +3,17 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import {
-  countOn, dayMet, describeSchedule, describeTarget, formatTime, isScheduledOn, minutesOn, minutesTarget, numberWord, slotsLogged, streak, today,
-  type Habit, type HabitLog,
+  countOn, dayMet, describeBreak, describeRecurrence, describeSchedule, describeTarget, formatTime, habitOn, isPausedOn, isScheduledOn, minutesOn, minutesTarget, numberWord, slotsLogged, streak, today,
+  type Habit, type HabitLog, type Task,
 } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
+import { BreatherLine } from "../components/BreatherSheet.tsx";
 import { HabitEditor } from "../components/HabitEditor.tsx";
 import { MinutesRing } from "../components/DurationLog.tsx";
 import { IconCheck, IconChevronDown, IconChevronRight, IconPlus } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { unlogHabit } from "../data/actions.ts";
+import { breakFor, breatherNow, breatherTasks, endBreather, openBreather, pausedTasks, resumeItem } from "../data/breather.ts";
 import { moveHabit, quickLog, setArchived } from "../data/habits.ts";
 import { store, useAll } from "../data/store.ts";
 import { useTheme } from "../theme/theme.tsx";
@@ -30,6 +32,8 @@ export function HabitsScreen() {
   const habits = useAll("habit");
   const logs = useAll("habit_log");
   useAll("category");
+  useAll("task");
+  useAll("settings");
   const [editing, setEditing] = useState<Habit | "new" | null>(null);
   const [reorder, setReorder] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -37,13 +41,19 @@ export function HabitsScreen() {
 
   const active = habits.filter((h) => !h.archived).sort((a, b) => a.order - b.order);
   const archived = habits.filter((h) => h.archived).sort((a, b) => a.order - b.order);
+  // Paused habits move to their own section, except while reordering.
+  const shown = reorder ? active : active.filter((h) => !isPausedOn(h, day));
+  const paused = active.filter((h) => isPausedOn(h, day));
+  const pausedRepeats = pausedTasks(day);
+  const resting = (breatherNow(day)?.from ?? "9999") <= day;
+  const canRest = active.length > 0 || breatherTasks().length > 0;
   const dueToday = active.filter((h) => isScheduledOn(h, day));
   const met = dueToday.filter((h) => dayMet(h, logs, day)).length;
   const summary = dueToday.length
     ? study
       ? `${cap(numberWord(met))} of ${numberWord(dueToday.length)} kept today`
       : `${met} of ${dueToday.length} met today`
-    : "Nothing to keep today";
+    : paused.length ? "Resting today" : "Nothing to keep today";
 
   return (
     <AppShell>
@@ -61,8 +71,13 @@ export function HabitsScreen() {
                 {summary}
               </p>
             )}
+            <BreatherLine upcoming />
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {canRest && !breatherNow(day) && (
+              <button type="button" className="pill" onClick={() => openBreather()}>Take a breather</button>
+            )}
+            {resting && <button type="button" className="pill" onClick={() => endBreather(day)}>I’m back</button>}
             {active.length > 1 && (
               <button type="button" className="pill" aria-pressed={reorder} onClick={() => setReorder((r) => !r)}>
                 {reorder ? "Done" : "Reorder"}
@@ -83,8 +98,8 @@ export function HabitsScreen() {
           </div>
         ) : (
           <section aria-label="Habits" style={{ display: "flex", flexDirection: "column" }}>
-            {!phone && <p className="label" style={{ marginBottom: "0.75rem" }}>Today</p>}
-            {active.map((h, i) => (
+            {!phone && shown.length > 0 && <p className="label" style={{ marginBottom: "0.75rem" }}>Today</p>}
+            {shown.map((h, i) => (
               <HabitRow
                 key={h.id}
                 habit={h}
@@ -93,10 +108,19 @@ export function HabitsScreen() {
                 phone={phone}
                 reorder={reorder}
                 first={i === 0}
-                last={i === active.length - 1}
+                last={i === shown.length - 1}
               />
             ))}
             <div style={{ borderTop: study ? "3px double var(--border)" : "1px solid var(--rule)" }} />
+          </section>
+        )}
+
+        {!reorder && paused.length + pausedRepeats.length > 0 && (
+          <section aria-label="Paused" style={{ display: "flex", flexDirection: "column" }}>
+            <p className="label" style={{ marginBottom: "0.75rem" }}>Paused</p>
+            {paused.map((h) => <PausedRow key={h.id} type="habit" item={h} day={day} name={h.name} meta={describeSchedule(h, study)} />)}
+            {pausedRepeats.map((t) => <PausedRow key={t.id} type="task" item={t} day={day} name={t.title} meta={describeRecurrence(t.recurrence)} />)}
+            <div style={{ borderTop: "1px solid var(--rule)" }} />
           </section>
         )}
 
@@ -133,17 +157,45 @@ function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** A paused habit or recurring task: how long for, a way back, and a log for a habit kept anyway. */
+function PausedRow({ type, item, day, name, meta }: { type: "habit" | "task"; item: Habit | Task; day: string; name: string; meta: string }) {
+  const { openTask } = useUI();
+  const logs = useAll("habit_log");
+  const b = breakFor(item, day);
+  const habit = type === "habit" ? (item as Habit) : null;
+  const title = <span className="serif" style={{ fontSize: 20, color: "var(--done)", overflowWrap: "anywhere" }}>{name}</span>;
+  const done = habit ? slotsLogged(logs, habit.id, day) : null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--rule)" }}>
+      <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        {habit ? (
+          <Link href={`/habits/${item.id}`} style={{ textDecoration: "none" }}>{title}</Link>
+        ) : (
+          <button type="button" onClick={() => openTask(item.id)} style={{ border: "none", background: "transparent", padding: 0, textAlign: "left", cursor: "pointer" }}>{title}</button>
+        )}
+        <span className="quiet" style={{ fontSize: 13, whiteSpace: "pre-wrap" }}>{[meta, b ? describeBreak(b, day) : ""].filter(Boolean).join("  ·  ")}</span>
+      </span>
+      <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <button type="button" className="pill" style={{ height: 44 }} aria-label={`Resume ${name}`} onClick={() => resumeItem({ type, id: item.id }, day)}>Resume</button>
+        {habit && <LogButton h={habit} met={dayMet(habit, logs, day)} nextSlot={habit.kind === "slots" ? habit.slots.find((s) => !done!.has(s)) : undefined} />}
+      </span>
+    </div>
+  );
+}
+
 function HabitRow({
-  habit: h, logs, day, phone, reorder, first, last,
+  habit: stored, logs, day, phone, reorder, first, last,
 }: { habit: Habit; logs: HabitLog[]; day: string; phone: boolean; reorder: boolean; first: boolean; last: boolean }) {
   const { colour, study } = useTheme();
+  const h = habitOn(stored, day);
+  const lighter = h !== stored ? breakFor(stored, day) : null;
   const cat = h.category ? store.get("category", h.category) : undefined;
   const fill = cat ? colour(cat.colour) : "var(--text)";
   const scheduled = isScheduledOn(h, day);
   const count = countOn(logs, h.id, day);
   const done = slotsLogged(logs, h.id, day);
   const met = dayMet(h, logs, day);
-  const s = streak(h, logs, day);
+  const s = streak(stored, logs, day);
   const dots = h.kind === "slots" ? h.slots.map((x) => done.has(x)) : Array.from({ length: Math.max(1, Math.min(h.target, 12)) }, (_, i) => i < count);
   const nextSlot = h.kind === "slots" ? h.slots.find((x) => !done.has(x)) : undefined;
   const mins = minutesOn(logs, h.id, day);
@@ -181,7 +233,8 @@ function HabitRow({
         <span style={{ fontSize: 13, color: "var(--quiet)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", whiteSpace: "pre-wrap" }}>
           {cat && <span className="dot sm" style={{ background: colour(cat.colour) }} />}
           {meta}
-          {!scheduled && "  ·  not today"}
+          {lighter && `  ·  lighter ${describeBreak(lighter, day)}`}
+          {!scheduled && (isPausedOn(stored, day) ? "  ·  paused" : "  ·  not today")}
         </span>
       </Link>
 

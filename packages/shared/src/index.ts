@@ -8,6 +8,7 @@ export * from "./factories.ts";
 export * from "./parser.ts";
 export * from "./recurrence.ts";
 export * from "./sentence.ts";
+export * from "./breaks.ts";
 export * from "./habits.ts";
 export * from "./capture.ts";
 export * from "./slots.ts";

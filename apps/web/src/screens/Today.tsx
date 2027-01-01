@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
   addDays, dayName, daySentence, formatDuration, formatLongDate, formatLongDateStudy, formatTime,
-  fromDateStr, minutesOf, nowMinutes, progressLine, reviewTimeOf, setProperNouns, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr, zoneCity,
+  fromDateStr, habitOn, isScheduledOn, minutesOf, nowMinutes, progressLine, reviewTimeOf, setProperNouns, slotsLogged, tasksThisWeek, timeFromMinutes, toDateStr, zoneCity,
   type DayItem,
 } from "@hours/shared";
 import { AppShell } from "../components/AppShell.tsx";
 import { AddBar } from "../components/AddBar.tsx";
 import { DayLine, type DayBlock, type DaySlot } from "../components/DayLine.tsx";
+import { BreatherLine } from "../components/BreatherSheet.tsx";
 import { HabitStrip } from "../components/HabitStrip.tsx";
 import { HabitTimeRows, useHabitSessionBlocks, useOpenTimeHabits } from "../components/HabitTimeRows.tsx";
 import { AllDayLine } from "../components/AllDayLine.tsx";
@@ -18,7 +19,7 @@ import { SoftCircle } from "../components/SoftCircle.tsx";
 import { IconArrowRight } from "../components/icons.tsx";
 import { useIsPhone, useUI } from "../app/ui.tsx";
 import { runCarryOver, settings, toggleDone } from "../data/actions.ts";
-import { openLogged } from "../data/time.ts";
+import { asItHappened, openLogged } from "../data/time.ts";
 import { useDay, markPastEvents, type AgendaItem } from "../data/day.ts";
 import { useDueReminders } from "../data/reminders.ts";
 import { store, useAll } from "../data/store.ts";
@@ -75,15 +76,15 @@ export function TodayScreen() {
     : null;
 
   const blocks: DayBlock[] = [
-    ...timed.map((i) => ({ id: i.id, start: i.start!, end: i.end!, colour: colour(i.colour) })),
+    ...asItHappened(timed, day).map((i) => ({ id: i.id, start: i.start!, end: i.end!, colour: colour(i.colour) })),
     ...sessionBlocks.map((s) => ({ id: s.id, start: s.start, end: s.end, colour: colour(s.colour) })),
   ];
   const slots: DaySlot[] = habits
-    .filter((h) => !h.archived && h.kind === "slots")
+    .filter((h) => !h.archived && h.kind === "slots" && isScheduledOn(h, day))
     .flatMap((h) => {
       const done = slotsLogged(logs, h.id, day);
       const cat = h.category ? store.get("category", h.category) : undefined;
-      return h.slots.map((s) => ({ id: `${h.id}-${s}`, at: minutesOf(s), done: done.has(s), colour: cat ? colour(cat.colour) : undefined }));
+      return habitOn(h, day).slots.map((s) => ({ id: `${h.id}-${s}`, at: minutesOf(s), done: done.has(s), colour: cat ? colour(cat.colour) : undefined }));
     });
 
   const { zone, away } = useZone();
@@ -206,6 +207,8 @@ export function TodayScreen() {
               <HabitTimeRows habits={timeHabits} day={day} />
             </div>
           )}
+
+          <BreatherLine />
 
           {(weekCount > 0 || carried > 0) && (
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>

@@ -35,11 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutLocal = useCallback(async (wipe: boolean) => {
     sync.stop();
     const s = loadSession();
-    if (wipe && s) await store.wipe(s.userId);
-    else store.close();
     saveSession(null);
     setSession(null);
+    setFirstSyncDone(false);
     setStatus("signed_out");
+    if (wipe && s) await store.wipe(s.userId);
+    else await store.close();
   }, []);
 
   // Open the local store and start syncing once a session with a chosen password exists.

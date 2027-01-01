@@ -7,7 +7,7 @@
 // always allowed because totals are reported per category, project and habit.
 
 import {
-  actualBlocks, addDays, buildPlans, countOn, datesBetween, plannedBlocks, totals, dayMet, eventDays, eventLastDay, findFreeSlots, fuzzyScore, isHiddenMeeting, isScheduledOn, linkFor, minutesOf, minutesOn, slotsLogged, streak, taskState,
+  actualBlocks, addDays, breakOn, buildPlans, countOn, datesBetween, plannedBlocks, totals, dayMet, eventDays, eventLastDay, findFreeSlots, fuzzyScore, habitOn, isPausedOn, isTaskPaused, isHiddenMeeting, isScheduledOn, linkFor, minutesOf, minutesOn, slotsLogged, streak, taskState,
   timeFromMinutes,
   type BusyBlock, type GroupBy, type TimeBlock, type Calendar, type CalendarEvent, type Category, type DateStr, type EntityName, type Habit,
   type HabitLog, type MeetingLink, type Project, type Settings, type Task, type TimeEntry,
@@ -274,7 +274,7 @@ function taskForEvent(data: Records, e: CalendarEvent): Task | undefined {
 export function busyBlocks(data: Records, from: DateStr, to: DateStr): BusyBlock[] {
   const out: BusyBlock[] = [];
   for (const t of list<Task>(data, "task")) {
-    if (!t.date || !t.start_time || t.completed_at || t.date < from || t.date > to) continue;
+    if (!t.date || !t.start_time || t.completed_at || isTaskPaused(t) || t.date < from || t.date > to) continue;
     const s = minutesOf(t.start_time);
     out.push({ date: t.date, start: s, end: s + (t.duration ?? 30) });
   }
@@ -295,7 +295,7 @@ export function getSchedule(ctx: ToolCtx, args: { range?: unknown }) {
   const settings = settingsOf(ctx.data);
   const links = list<MeetingLink>(ctx.data, "meeting_link");
   for (const t of list<Task>(ctx.data, "task")) {
-    if (t.deleted || !t.date || t.date < from || t.date > to) continue;
+    if (t.deleted || !t.date || t.date < from || t.date > to || isTaskPaused(t)) continue;
     const cat = taskCat(t, projects);
     items.push({
       type: "task",
@@ -422,6 +422,9 @@ export function getHabits(ctx: ToolCtx, args: { range?: unknown }) {
     from,
     to,
     habits: habits.map((h) => {
+      // What is asked on the last day of the range: a breather may have lightened or paused it.
+      const asked = habitOn(h, last);
+      const brk = breakOn(h, last);
       let scheduled = 0;
       let met = 0;
       for (let d = from; d <= last; d = addDays(d, 1)) {
@@ -430,8 +433,10 @@ export function getHabits(ctx: ToolCtx, args: { range?: unknown }) {
         if (dayMet(h, logs, d)) met++;
       }
       return {
-        id: h.id, name: h.name, kind: h.kind, target: h.target, schedule: h.schedule.type, days_scheduled: scheduled, days_met: met, streak: streak(h, logs, ctx.today),
-        ...(h.kind === "slots" ? { slots: h.slots } : {}),
+        id: h.id, name: h.name, kind: h.kind, target: asked.target, schedule: asked.schedule.type, days_scheduled: scheduled, days_met: met, streak: streak(h, logs, ctx.today),
+        ...(h.kind === "slots" ? { slots: asked.slots } : {}),
+        // Paused days are not scheduled and never break a streak.
+        ...(brk ? { [brk.mode === "pause" ? "paused" : "lighter"]: { from: brk.from, to: brk.to } } : {}),
         // What is logged on the last day of the range (the day being reviewed, for one-day ranges).
         [`logged_on_${to}`]: h.kind === "duration" ? { minutes: minutesOn(logs, h.id, to) } : h.kind === "slots" ? { slots: [...slotsLogged(logs, h.id, to)] } : { count: countOn(logs, h.id, to) },
       };
@@ -448,7 +453,7 @@ export function searchTasks(ctx: ToolCtx, args: { query?: unknown; state?: unkno
     const st = taskState(t);
     if (state === "inbox" && (st !== "inbox" || t.completed_at)) continue;
     if (state === "open" && t.completed_at) continue;
-    if (state === "overdue" && !(t.date && t.date < ctx.today && !t.completed_at)) continue;
+    if (state === "overdue" && !(t.date && t.date < ctx.today && !t.completed_at && !isTaskPaused(t) && !isPausedOn(t, ctx.today))) continue;
     if (q) {
       const project = t.project ? projects.get(t.project)?.name ?? "" : "";
       const hay = [t.title, project, ...t.tags, showNotes(ctx.privacy) ? t.notes : ""].join(" ").toLowerCase();
@@ -467,6 +472,7 @@ export function searchTasks(ctx: ToolCtx, args: { query?: unknown; state?: unkno
       project: t.project ? projects.get(t.project)?.name ?? null : null,
       tags: t.tags,
       done: !!t.completed_at,
+      ...(isTaskPaused(t) ? { paused: true } : {}),
       ...(showTitles(ctx.privacy) ? { title: t.title } : {}),
       ...(showNotes(ctx.privacy) && t.notes ? { notes: t.notes } : {}),
     });

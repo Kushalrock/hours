@@ -3,7 +3,8 @@
 
 import type { DateStr, Habit, HabitLog } from "./types.ts";
 import { addDays, formatTime, fromDateStr, mondayOf, numberWord, toDateStr } from "./time.ts";
-import { countOn, dayMet, isScheduledOn, logsOn, minutesOn, minutesTarget } from "./habits.ts";
+import { countOn, dayMet, isScheduledOn, logsOn, minutesOn, minutesTarget, weekMet } from "./habits.ts";
+import { isPausedOn, weekTarget } from "./breaks.ts";
 
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -63,24 +64,24 @@ export function bestStreak(h: Habit, logs: HabitLog[], today: DateStr): number {
   let best = 0;
   let run = 0;
   if (h.schedule.type === "per_week") {
-    const times = h.schedule.times;
     for (let m = mondayOf(first); m <= today; m = addDays(m, 7)) {
-      let days = 0;
-      for (let i = 0; i < 7; i++) if (dayMet(h, logs, addDays(m, i))) days++;
-      if (days >= times) best = Math.max(best, ++run);
-      else run = 0;
+      if (weekMet(h, logs, m)) best = Math.max(best, ++run);
+      else if (!weekTarget(h, m).paused) run = 0;
     }
     return best;
   }
   for (let d = first; d <= today; d = addDays(d, 1)) {
-    if (!isScheduledOn(h, d)) continue;
+    if (!isScheduledOn(h, d)) {
+      if (isPausedOn(h, d) && dayMet(h, logs, d)) best = Math.max(best, ++run);
+      continue;
+    }
     if (dayMet(h, logs, d)) best = Math.max(best, ++run);
     else if (d !== today) run = 0;
   }
   return best;
 }
 
-export type DayState = "met" | "partly" | "missed" | "off" | "future";
+export type DayState = "met" | "partly" | "missed" | "off" | "paused" | "future";
 
 export interface MonthCell {
   date: DateStr;
@@ -107,6 +108,7 @@ export function dayState(h: Habit, logs: HabitLog[], day: DateStr, today: DateSt
   if (h.kind === "duration") {
     if (minutesOn(logs, h.id, day) > 0) return "partly";
   } else if (logsOn(logs, h.id, day).length > 0 && countOn(logs, h.id, day) > 0) return "partly";
+  if (isPausedOn(h, day)) return "paused";
   if (!isScheduledOn(h, day) || h.schedule.type === "per_week") return "off";
   return "missed";
 }

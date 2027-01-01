@@ -105,6 +105,10 @@ export interface Task extends SyncBase {
    * the habit with the task's duration; un-completing removes that log. Absent on older records.
    */
   habit?: string | null;
+  /** Recurring tasks: when it is paused (always mode "pause"). Carried to the next occurrence. */
+  breaks?: Break[];
+  /** What the last breather did with it, offered again next time. */
+  breather_choice?: BreakChoice | null;
 }
 
 export interface Subtask extends SyncBase {
@@ -188,6 +192,29 @@ export type HabitSchedule =
  */
 export type HabitKind = "counter" | "slots" | "duration";
 
+/** What a break asks of a habit. Only the fields that differ from usual are set. */
+export interface BreakChoice {
+  /** "keep" appears only in remembered choices, never in a break. */
+  mode: "keep" | "pause" | "lighter";
+  /** Lighter taps or minutes a day. */
+  target?: number;
+  /** The set times kept. */
+  slots?: TimeStr[];
+  /** Fewer days, or fewer times a week. */
+  schedule?: HabitSchedule;
+}
+
+/** Days when a habit or recurring task is paused or asks for less. See breaks.ts. */
+export interface Break extends BreakChoice {
+  id: string;
+  mode: "pause" | "lighter";
+  from: DateStr;
+  /** Last day, inclusive. Null: until ended by hand. */
+  to: DateStr | null;
+  /** The breather that made it, or null for a break on this one habit or task. */
+  breather: string | null;
+}
+
 export interface Habit extends SyncBase {
   name: string;
   category: string | null;
@@ -200,6 +227,10 @@ export interface Habit extends SyncBase {
   archived: boolean;
   /** First day the habit counts (shown, asked about, streaks). Null/missing: the day it was created. */
   start_date?: DateStr | null;
+  /** Past, current and planned breaks. Past ones stay, so history keeps its own targets. */
+  breaks?: Break[];
+  /** What the last breather did with it, offered again next time. */
+  breather_choice?: BreakChoice | null;
 }
 
 export interface HabitLog extends SyncBase {
@@ -274,6 +305,8 @@ export interface Settings extends SyncBase {
    */
   time_zone?: string | null;
   summaries: { morning: boolean; evening: boolean; sunday_review: boolean };
+  /** The latest breather. Over once `to` has passed; null when ended by hand. */
+  breather?: { id: string; from: DateStr; to: DateStr | null } | null;
   /**
    * Google series (`recurringEventId`) hidden from Hours: their meetings no longer show or count.
    * Only Hours changes; the meetings stay in Google.

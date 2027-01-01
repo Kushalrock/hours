@@ -2,7 +2,7 @@
 // and the rule-based planner that proposes slots for undated tasks.
 
 import {
-  addDays, eventDays, meetingCounts, minutesOf, minutesOn, minutesTarget, newTask, nowMinutes, planInto, taskCategory, timeFromMinutes, toDateStr,
+  addDays, eventDays, habitOn, isTaskPaused, meetingCounts, minutesOf, minutesOn, minutesTarget, newTask, nowMinutes, planInto, taskCategory, timeFromMinutes, toDateStr,
   type BusyBlock, type DateRange, type DateStr, type Habit, type Placement, type Task,
 } from "@hours/shared";
 import { store } from "./store.ts";
@@ -32,7 +32,7 @@ export function busyBlocks(range: DateRange, exclude: Set<string> = new Set()): 
   const out: BusyBlock[] = [];
   const dflt = settings().default_duration || 30;
   for (const t of store.all("task")) {
-    if (exclude.has(t.id) || !t.date || !t.start_time || t.date < range.from || t.date > range.to) continue;
+    if (exclude.has(t.id) || isTaskPaused(t) || !t.date || !t.start_time || t.date < range.from || t.date > range.to) continue;
     const s = minutesOf(t.start_time);
     out.push({ date: t.date, start: s, end: s + (t.duration ?? dflt) });
   }
@@ -102,7 +102,7 @@ export function applyPlacements(placements: Placement[]) {
 /** The earliest free gap today for the minutes still missing from a habit, or null when none fits. */
 export function proposeHabitSlot(h: Habit, now = new Date()): Placement | null {
   const day = toDateStr(now);
-  const left = minutesTarget(h) - minutesOn(store.all("habit_log"), h.id, day);
+  const left = minutesTarget(habitOn(h, day)) - minutesOn(store.all("habit_log"), h.id, day);
   if (left <= 0) return null;
   const c = h.category ? store.get("category", h.category) : undefined;
   const { placed } = planInto(

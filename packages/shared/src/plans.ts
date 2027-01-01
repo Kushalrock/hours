@@ -3,6 +3,7 @@
 // way: the app passes its store, the server passes the synced records (events already shifted
 // into the person's time zone).
 
+import { isTaskPaused } from "./breaks.ts";
 import type { Calendar, CalendarEvent, Category, DateStr, MeetingLink, Project, Task } from "./types.ts";
 import type { HiddenMeetings } from "./lifecycle.ts";
 import { hiddenWithProject, isHiddenMeeting } from "./lifecycle.ts";
@@ -40,8 +41,8 @@ export function buildPlans(d: PlanData, from: DateStr, to: DateStr): Map<DateStr
   const out = new Map<DateStr, TimePlan[]>();
   const push = (p: TimePlan) => (out.get(p.date) ?? out.set(p.date, []).get(p.date)!).push(p);
   // Open tasks left in a finished project are hidden with it; done ones keep their hours.
-  const tasks = d.tasks.filter((t) => !t.deleted && t.date && t.date >= from && t.date <= to && t.start_time && !hiddenWithProject(t, d.projects));
-  const hoursEvents = new Set(tasks.map((t) => t.google_event_id).filter(Boolean));
+  const tasks = d.tasks.filter((t) => !t.deleted && t.date && t.date >= from && t.date <= to && t.start_time && !hiddenWithProject(t, d.projects) && !isTaskPaused(t));
+  const hoursEvents = new Set([...tasks, ...d.tasks.filter((t) => isTaskPaused(t))].map((t) => t.google_event_id).filter(Boolean));
   for (const t of tasks) {
     const start = minutesOf(t.start_time!);
     push({

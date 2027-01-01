@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
-  addDays, countOn, dayMet, dayName, formatDuration, formatTime, minutesOn, slotsLogged, fromDateStr, hiddenWithProject, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
+  addDays, countOn, dayMet, dayName, formatDuration, formatTime, minutesOn, slotsLogged, fromDateStr, habitOn, hiddenWithProject, isPausedOn, isScheduledOn, mondayOf, monthName, nowMinutes, taskCategory,
   tasksThisWeek, timeFromMinutes, toDateStr, weekDays, weekSentence,
   type DateStr, type Placement, type Task, type WeekItem,
 } from "@hours/shared";
@@ -120,10 +120,20 @@ export function WeekScreen() {
   // A habit is on track when it met at least 70% of its scheduled days so far this week
   // ("X per week" habits: their target scaled to the days gone by).
   const elapsed = days.filter((d) => d < today);
-  const activeHabits = habits.filter((h) => !h.archived && habitInFilter(filter, h));
+  const activeHabits = habits.filter(
+    // Paused now and for every day so far: it says nothing about this week.
+    (h) => !h.archived && habitInFilter(filter, h) && !(isPausedOn(h, today) && elapsed.every((d) => isPausedOn(h, d))),
+  );
   const onTrack = activeHabits.filter((h) => {
     const met = elapsed.filter((d) => dayMet(h, logs, d)).length;
-    if (h.schedule.type === "per_week") return met >= Math.floor((h.schedule.times * elapsed.length) / 7);
+    if (h.schedule.type === "per_week") {
+      // Each day gone by adds its share of what was asked that day; paused days add nothing.
+      const asked = elapsed.filter((d) => !isPausedOn(h, d)).reduce((n, d) => {
+        const s = habitOn(h, d).schedule;
+        return n + (s.type === "per_week" ? s.times : 0);
+      }, 0);
+      return met >= Math.floor(asked / 7);
+    }
     const scheduled = elapsed.filter((d) => isScheduledOn(h, d)).length;
     return met >= Math.ceil(scheduled * 0.7);
   }).length;
@@ -609,7 +619,7 @@ function DayHabits({ date }: { date: DateStr }) {
       if (h.kind === "duration") return `${h.name} ${formatDuration(minutesOn(logs, h.id, date))}`;
       if (dayMet(h, logs, date)) return `${h.name} ✓`;
       const n = h.kind === "slots" ? slotsLogged(logs, h.id, date).size : countOn(logs, h.id, date);
-      return `${h.name} ${n} of ${h.kind === "slots" ? h.slots.length : h.target}`;
+      return `${h.name} ${n} of ${h.kind === "slots" ? habitOn(h, date).slots.length : habitOn(h, date).target}`;
     });
   if (!parts.length) return null;
   return (

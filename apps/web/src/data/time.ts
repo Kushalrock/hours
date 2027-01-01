@@ -6,7 +6,7 @@
 
 import { useMemo } from "react";
 import {
-  actualBlocks, addDays, buildPlans, datesBetween, isoAt, newId, newTask, newTimeEntry, nowMinutes, plannedBlocks,
+  actualBlocks, addDays, buildPlans, datesBetween, happenedSpan, isoAt, newId, newTask, newTimeEntry, nowMinutes, plannedBlocks,
   planEntryId, sumMinutes, taskCategory, timeFromMinutes, toDateStr, totals, unconfirmedBlocks,
   type DateStr, type DayTimeInput, type GroupBy, type ParsedAddedWork, type TimeBlock, type TimeEntry, type TimePlan, type TotalRow,
 } from "@hours/shared";
@@ -264,6 +264,23 @@ export function retimePlan(plan: TimePlan, start: number, end: number) {
       const t = store.get("task", plan.task);
       if (t && t.date === plan.date) store.update("task", t.id, { start_time: timeFromMinutes(s), duration: e - s });
     }
+  });
+}
+
+/**
+ * Timed agenda items as they really went, for the day line: "Didn't attend" and "Didn't happen" are
+ * left out, and "Different time" moves, lengthens or shortens the block. The calendar is not touched.
+ */
+export function asItHappened<T extends { id: string; kind: "task" | "event"; start: number | null; end: number | null; logged?: boolean }>(items: T[], day: DateStr): T[] {
+  // With this on, "Different time" already moved the task itself, which may have moved again since.
+  const taskMoves = settings().review_updates_calendar !== false;
+  return items.flatMap((i) => {
+    if (i.logged || i.start == null || i.end == null) return [i];
+    // Meetings running over several days use "<id>@<date>" after their first day.
+    const entry = store.get("time_entry", planEntryId(day, i.id)) ?? store.get("time_entry", planEntryId(day, `${i.id}@${day}`));
+    if (i.kind === "task" && taskMoves && !entry?.skipped) return [i];
+    const span = happenedSpan({ date: day, start: i.start, end: i.end }, entry);
+    return span ? [{ ...i, ...span }] : [];
   });
 }
 

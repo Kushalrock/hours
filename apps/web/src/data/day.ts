@@ -3,7 +3,7 @@
 
 import { useMemo } from "react";
 import {
-  compareToday, eventCoversDay, eventDayPosition, eventSpanOn, hiddenWithProject, isFinished, isHiddenMeeting, isWeekend, linkFor,
+  compareToday, eventCoversDay, eventDayPosition, eventSpanOn, hiddenWithProject, isFinished, isTaskPaused, isHiddenMeeting, isWeekend, linkFor,
   habitLogOfEntry, meetingCounts, minutesOf, nowMinutes, taskCategory, toDateStr,
   type CalendarEvent, type DateStr, type Task,
 } from "@hours/shared";
@@ -57,8 +57,10 @@ export function buildDay(day: DateStr, filter = "all", opts: { logged?: boolean 
 
   const hidden = settings();
   const links = store.all("meeting_link");
-  // Open tasks left in a finished project are hidden with it.
-  const tasks = store.all("task").filter((t) => t.date === day && !hiddenWithProject(t, projects)).sort(compareToday);
+  // Open tasks left in a finished project are hidden with it; so are paused recurring tasks.
+  const onDay = store.all("task").filter((t) => t.date === day);
+  const pausedEvents = new Set(onDay.filter((t) => isTaskPaused(t) && t.google_event_id).map((t) => t.google_event_id));
+  const tasks = onDay.filter((t) => !hiddenWithProject(t, projects) && !isTaskPaused(t)).sort(compareToday);
   for (const t of tasks) {
     const cat = taskCategory(t, projects);
     // Finished projects no longer label anything on Today or Week.
@@ -92,7 +94,7 @@ export function buildDay(day: DateStr, filter = "all", opts: { logged?: boolean 
     const cal = calendars.get(e.calendar);
     if (cal && !cal.visible) continue;
     // Events Hours created for a task are already shown as the task.
-    if (e.owned_by_hours && tasks.some((t) => t.google_event_id === e.google_event_id)) continue;
+    if (e.owned_by_hours && (pausedEvents.has(e.google_event_id) || tasks.some((t) => t.google_event_id === e.google_event_id))) continue;
     const cat = eventCategory(e);
     const start = span.start;
     const link = linkFor(e, links);

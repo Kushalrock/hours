@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import {
   addDays, countOn, dayName, dayState, habitMinutesByCategory, minutesOn, formatDuration, formatLongDate, formatLongDateStudy, formatTime, fromDateStr,
-  isScheduledOn, mondayOf, monthCells, monthName, numberWord, reviewSummary, slotsLogged, streak, sumMinutes,
+  habitOn, isPausedOn, isScheduledOn, mondayOf, monthCells, monthName, numberWord, reviewSummary, slotsLogged, streak, sumMinutes, weekTarget,
   timeFromMinutes, toDateStr, totals,
   type DateStr, type DayState, type GroupBy, type Habit, type HabitLog, type TimeBlock,
 } from "@hours/shared";
@@ -605,6 +605,7 @@ function HabitHistory({
   const elapsed = days.filter((d) => d <= today);
 
   const detail = (h: Habit): string => {
+    if (elapsed.length && elapsed.every((d) => isPausedOn(h, d) && dayState(h, logs, d, today) === "paused")) return "paused";
     if (h.kind === "duration") {
       // Takes time: the minutes in the period, then days met against days scheduled.
       const total = elapsed.reduce((s, d) => s + minutesOn(logs, h.id, d), 0);
@@ -614,17 +615,19 @@ function HabitHistory({
       return total > 0 ? `${formatDuration(total)} · ${days}` : "nothing yet";
     }
     if (h.kind === "counter" && h.target > 1) {
-      const n = elapsed.length ? elapsed.reduce((s, d) => s + countOn(logs, h.id, d), 0) / elapsed.length : 0;
+      const counted = elapsed.filter((d) => !isPausedOn(h, d) || countOn(logs, h.id, d) > 0);
+      const n = counted.length ? counted.reduce((s, d) => s + countOn(logs, h.id, d), 0) / counted.length : 0;
       return `${n.toFixed(1).replace(/\.0$/, "")} a day`;
     }
     if (h.kind === "slots") {
       const sched = elapsed.filter((d) => isScheduledOn(h, d));
-      const got = sched.reduce((s, d) => s + slotsLogged(logs, h.id, d).size, 0);
-      return study ? `${numberWord(got)} of ${numberWord(sched.length * h.slots.length)}` : `${got} of ${sched.length * h.slots.length}`;
+      const asked = sched.reduce((s, d) => s + habitOn(h, d).slots.length, 0);
+      const got = sched.reduce((s, d) => s + Math.min(slotsLogged(logs, h.id, d).size, habitOn(h, d).slots.length), 0);
+      return study ? `${numberWord(got)} of ${numberWord(asked)}` : `${got} of ${asked}`;
     }
     const met = elapsed.filter((d) => dayState(h, logs, d, today) === "met").length;
     if (h.schedule.type === "per_week") {
-      return period === "month" ? `${met} ${met === 1 ? "day" : "days"}` : study ? `${numberWord(met)} of ${numberWord(h.schedule.times)} a week` : `${met} of ${h.schedule.times} a week`;
+      return period === "month" ? `${met} ${met === 1 ? "day" : "days"}` : study ? `${numberWord(met)} of ${numberWord(weekTarget(h, from).times)} a week` : `${met} of ${weekTarget(h, from).times} a week`;
     }
     const s = streak(h, logs, today);
     if (s > 1 && to >= today) return study ? `${numberWord(s)} days running` : `${s}-day streak`;
@@ -680,6 +683,7 @@ function Dot({ state, fill }: { state: DayState; fill: string }) {
   if (state === "met") return <span style={{ ...base, background: fill }} />;
   if (state === "partly") return <span style={{ ...base, border: `1.5px solid ${fill}` }} />;
   if (state === "missed") return <span style={{ ...base, border: "1.5px solid var(--open-ring)" }} />;
+  if (state === "paused") return <span style={{ width: 10, height: 10, display: "flex", alignItems: "center", flex: "none" }}><span style={{ width: 10, height: 1.5, background: "var(--open-ring)" }} /></span>;
   if (state === "off") return <span style={{ ...base, border: "1px solid var(--rule)" }} />;
   return <span style={{ ...base, border: "1px dashed var(--border)" }} />;
 }

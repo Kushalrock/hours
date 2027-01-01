@@ -6,11 +6,13 @@ import { asUser } from "./db.ts";
 import { serverWrite } from "./sync.ts";
 import { hasSecretKey, signToken, verifyToken } from "./crypto.ts";
 import { GoogleError, consentUrl, exchangeCode, googleConfigured, publicUrl, userEmail } from "./google-api.ts";
-import { channelBelongsTo, clearCalendarEvents, disconnectAccount, requestSync, resetCalendarSync, saveConnection, syncUser, userFromChannelToken } from "./google-sync.ts";
+import { accountsOf, channelBelongsTo, clearCalendarEvents, disconnectAccount, requestSync, resetCalendarSync, saveConnection, syncUser, userFromChannelToken } from "./google-sync.ts";
 
 const NOT_SET_UP = "Google isn't set up on this server.";
 const SYNC_MODES = new Set(["two_way", "from_google", "to_google", "off"]);
 const STATE_TTL_SECONDS = 10 * 60;
+/** How long "sync now" waits for Google. A longer sync carries on, and devices pick it up later. */
+const SYNC_WAIT_MS = 20_000;
 
 /** Routes that need a signed-in user (mounted on the authed router). */
 export function googleRoutes() {
@@ -21,6 +23,17 @@ export function googleRoutes() {
     if (!hasSecretKey()) return c.json({ error: "SECRET_KEY isn't set on this server." }, 501);
     const state = signToken({ u: c.get("user").id, p: "google-connect" }, STATE_TTL_SECONDS);
     return c.json({ url: consentUrl(state) });
+  });
+
+  // Read every connected calendar now instead of waiting for a change notice or the regular check.
+  r.post("/google/sync", async (c) => {
+    const userId = c.get("user").id;
+    if (!googleConfigured() || !(await accountsOf(userId)).length) return c.json({ status: "not_connected" });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wait = new Promise<"running">((resolve) => (timer = setTimeout(() => resolve("running"), SYNC_WAIT_MS)));
+    const status = await Promise.race([syncUser(userId, { relist: true }).then((ok) => (ok ? "done" : "failed")), wait]);
+    clearTimeout(timer);
+    return c.json({ status });
   });
 
   // Disconnect a Google account. ?remove_events=1 also deletes the events Hours created in Google.
